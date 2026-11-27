@@ -14,6 +14,7 @@ import {
   FileCheck,
   FilePlus,
   FileSpreadsheet,
+  Flame,
   Medal,
   MessageSquare,
   Plus,
@@ -39,6 +40,12 @@ import {
 import { AVATAR_GANESH } from '../data/seedData';
 import { computeBatchOverview } from '../utils/logic';
 import { exportIndividualStudentDossier, exportConsolidatedBatchWorkbook } from '../utils/excelExporter';
+import {
+  computeLeaderboard,
+  LeaderboardDimension,
+  LeaderboardTimeWindow,
+  LeaderboardEntry,
+} from '../utils/leaderboardLogic';
 import { CompanyMonogram } from './Illustrations';
 
 interface AdminViewsProps {
@@ -124,6 +131,12 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
   // Students List Filter State
   const [studentQuery, setStudentQuery] = useState('');
   const [studentStatusFilter, setStudentStatusFilter] = useState<string>('All');
+
+  // Leaderboards State
+  const [leaderboardDimension, setLeaderboardDimension] = useState<LeaderboardDimension>('overall');
+  const [leaderboardTimeWindow, setLeaderboardTimeWindow] = useState<LeaderboardTimeWindow>('all-time');
+  const [leaderboardDept, setLeaderboardDept] = useState<string>('All');
+  const [leaderboardSearch, setLeaderboardSearch] = useState<string>('');
 
   // Announcements State
   const [annAudience, setAnnAudience] = useState('All 17 Batch Students');
@@ -2067,6 +2080,482 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             </p>
             <p className="text-xs text-[#5C7C89] mt-2">LeetCode, CF, CodeChef & GitHub linked</p>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // LEADERBOARDS & MULTI-DIMENSIONAL BATCH STANDINGS
+  // ============================================================================
+  if (activeTab === 'leaderboards') {
+    const rankedEntries = computeLeaderboard(students, {
+      dimension: leaderboardDimension,
+      timeWindow: leaderboardTimeWindow,
+      department: leaderboardDept,
+      searchQuery: leaderboardSearch,
+    });
+
+    const topThree = rankedEntries.slice(0, 3);
+    const departmentOptions = [
+      'All',
+      'Computer Science & Engineering',
+      'Information Technology',
+      'Artificial Intelligence & Data Science',
+      'Electronics & Communication',
+    ];
+
+    const dimensionTabs: { id: LeaderboardDimension; label: string; icon: any }[] = [
+      { id: 'overall', label: 'Overall Weighted Score', icon: Trophy },
+      { id: 'leetcode', label: 'LeetCode Solves', icon: Medal },
+      { id: 'codeforces', label: 'Codeforces Rating', icon: Award },
+      { id: 'codechef', label: 'CodeChef Stars', icon: Award },
+      { id: 'streaks', label: 'Consistency Streaks', icon: Flame },
+    ];
+
+    const timeWindowOptions: { id: LeaderboardTimeWindow; label: string }[] = [
+      { id: 'all-time', label: 'All-Time' },
+      { id: 'monthly', label: 'This Month' },
+      { id: 'weekly', label: 'This Week' },
+    ];
+
+    const handleExportLeaderboard = () => {
+      exportConsolidatedBatchWorkbook(students, commands);
+      onTriggerToast(
+        'success',
+        'Leaderboard Exported',
+        'Consolidated 17-student placement workbook downloaded (.xlsx).'
+      );
+    };
+
+    return (
+      <div className="space-y-6">
+        {/* Header Section */}
+        <section className="glass-card rounded-[26px] p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-2">
+                <Trophy className="w-3.5 h-3.5 text-[#D9A441]" />
+                <span>Multi-Platform Verified Rankings</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                Batch Leaderboards & Standings
+              </h1>
+              <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-1">
+                Transparent multi-dimensional tracking across our 17-student cohort with automated LeetCode, Codeforces & CodeChef verification.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Time Window Switcher */}
+              <div className="p-1 rounded-2xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/15 flex items-center gap-1">
+                {timeWindowOptions.map((tw) => (
+                  <button
+                    key={tw.id}
+                    type="button"
+                    onClick={() => setLeaderboardTimeWindow(tw.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                      leaderboardTimeWindow === tw.id
+                        ? 'bg-[#1F4959] text-white shadow-sm'
+                        : 'text-[#5C7C89] dark:text-[#89A7B3] hover:text-[#1F4959] dark:hover:text-white'
+                    }`}
+                  >
+                    {tw.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Export Button */}
+              <button
+                type="button"
+                onClick={handleExportLeaderboard}
+                className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-2 min-h-[42px] shadow-sm"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#D9A441]" />
+                <span>Export Leaderboard (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Dimension Selector Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto pt-5 mt-5 border-t border-[#1F4959]/10 dark:border-white/10 pb-1">
+            {dimensionTabs.map((dim) => {
+              const Icon = dim.icon;
+              const isActive = leaderboardDimension === dim.id;
+              return (
+                <button
+                  key={dim.id}
+                  type="button"
+                  onClick={() => setLeaderboardDimension(dim.id)}
+                  className={`px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all shrink-0 inline-flex items-center gap-2 min-h-[40px] ${
+                    isActive
+                      ? 'bg-[#1F4959] text-white shadow-sm ring-2 ring-[#1F4959]/20'
+                      : 'bg-white/60 dark:bg-white/5 border border-[#1F4959]/15 text-[#5C7C89] dark:text-[#89A7B3] hover:bg-white/90 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#D9A441]' : 'text-[#5C7C89]'}`} />
+                  <span>{dim.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Formula Transparency Card */}
+        <div className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#D9A441]/15 text-[#9E6F18] dark:text-[#D9A441] flex items-center justify-center font-bold">
+              ∑
+            </div>
+            <div>
+              <p className="font-semibold text-[#1F4959] dark:text-[#F6F1E9]">
+                Scoring Formula ({leaderboardDimension === 'overall' ? 'Weighted Comprehensive' : leaderboardDimension.toUpperCase()})
+              </p>
+              <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3] font-mono-num">
+                {leaderboardDimension === 'overall'
+                  ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 2) + (CC Solves × 1.5) + (Streak × 5)'
+                  : leaderboardDimension === 'leetcode'
+                  ? 'Ranked strictly by verified LeetCode problem solve count (with Hard problem tie-break)'
+                  : leaderboardDimension === 'codeforces'
+                  ? 'Ranked by official Codeforces contest rating and solved problems count'
+                  : leaderboardDimension === 'codechef'
+                  ? 'Ranked by verified CodeChef division rating and star tier'
+                  : 'Ranked by active consecutive daily coding streaks in IST'}
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-medium text-[#C9825B] shrink-0">
+            Showing {rankedEntries.length} of {students.length} students
+          </span>
+        </div>
+
+        {/* Podium Showcase (Top 3) */}
+        {topThree.length >= 3 && !leaderboardSearch && leaderboardDept === 'All' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-end">
+            {/* 2nd Place (Silver) */}
+            <div className="order-2 md:order-1 glass-card rounded-[26px] p-6 text-center border-t-4 border-[#89A7B3] flex flex-col items-center">
+              <div className="w-9 h-9 rounded-full bg-[#89A7B3]/20 text-[#5C7C89] dark:text-[#89A7B3] font-bold text-sm flex items-center justify-center mb-3">
+                #2
+              </div>
+              <img
+                src={topThree[1].student.avatarUrl}
+                alt={topThree[1].student.name}
+                className="w-20 h-20 rounded-full border-4 border-[#89A7B3]/50 shadow-md object-cover mb-2"
+              />
+              <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                {topThree[1].student.name}
+              </h2>
+              <p className="text-xs text-[#5C7C89] font-mono-num">{topThree[1].student.rollNo} · {topThree[1].student.department.split('&')[0]}</p>
+              
+              <div className="my-3 px-4 py-2 rounded-2xl bg-[#89A7B3]/10 w-full">
+                <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider">{topThree[1].primaryMetricLabel}</p>
+                <p className="text-2xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
+                  {topThree[1].primaryMetricValue}
+                </p>
+              </div>
+
+              <div className="w-full text-xs text-[#5C7C89] space-y-1 mb-4">
+                <p>LC Solved: <strong className="font-mono-num">{topThree[1].lcTotal}</strong></p>
+                <p>CF Solves: <strong className="font-mono-num">{topThree[1].cfSolves}</strong> (R: {topThree[1].cfRating})</p>
+                <p>Streak: <strong className="font-mono-num">{topThree[1].streakDays} Days</strong></p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectStudent(topThree[1].student);
+                  onNavigateTab('student-detail');
+                }}
+                className="w-full py-2 rounded-xl bg-white/70 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white border border-[#1F4959]/15 text-xs font-semibold transition-colors min-h-[38px] inline-flex items-center justify-center gap-1.5"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Inspect Dossier</span>
+              </button>
+            </div>
+
+            {/* 1st Place (Gold - Taller Card) */}
+            <div className="order-1 md:order-2 glass-card rounded-[28px] p-7 text-center border-t-4 border-[#D9A441] flex flex-col items-center shadow-lg relative -mt-4">
+              <div className="absolute -top-4 px-4 py-1 rounded-full bg-[#D9A441] text-white text-xs font-bold shadow-md inline-flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5 text-white" />
+                <span>Cohort Leader</span>
+              </div>
+              <div className="w-10 h-10 rounded-full bg-[#D9A441]/20 text-[#9E6F18] dark:text-[#D9A441] font-bold text-base flex items-center justify-center mb-3 mt-1">
+                #1
+              </div>
+              <img
+                src={topThree[0].student.avatarUrl}
+                alt={topThree[0].student.name}
+                className="w-24 h-24 rounded-full border-4 border-[#D9A441] shadow-xl object-cover mb-2"
+              />
+              <h2 className="text-xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                {topThree[0].student.name}
+              </h2>
+              <p className="text-xs text-[#5C7C89] font-mono-num">{topThree[0].student.rollNo} · {topThree[0].student.department.split('&')[0]}</p>
+
+              <div className="my-3 px-4 py-2.5 rounded-2xl bg-[#D9A441]/15 w-full">
+                <p className="text-[10px] text-[#9E6F18] dark:text-[#D9A441] uppercase tracking-wider font-semibold">
+                  {topThree[0].primaryMetricLabel}
+                </p>
+                <p className="text-3xl font-bold font-mono-num text-[#1F4959] dark:text-[#F6F1E9]">
+                  {topThree[0].primaryMetricValue}
+                </p>
+              </div>
+
+              <div className="w-full text-xs text-[#5C7C89] space-y-1 mb-4">
+                <p>LC Solved: <strong className="font-mono-num text-[#242424] dark:text-white">{topThree[0].lcTotal}</strong> (H: {topThree[0].lcHard})</p>
+                <p>CF Solves: <strong className="font-mono-num text-[#242424] dark:text-white">{topThree[0].cfSolves}</strong> (R: {topThree[0].cfRating})</p>
+                <p>Streak: <strong className="font-mono-num text-[#C9825B]">{topThree[0].streakDays} Days Flame</strong></p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectStudent(topThree[0].student);
+                  onNavigateTab('student-detail');
+                }}
+                className="w-full py-2.5 rounded-2xl bg-[#1F4959] text-white hover:bg-[#163744] text-xs font-semibold transition-colors min-h-[42px] inline-flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Inspect Dossier</span>
+              </button>
+            </div>
+
+            {/* 3rd Place (Bronze) */}
+            <div className="order-3 md:order-3 glass-card rounded-[26px] p-6 text-center border-t-4 border-[#C9825B] flex flex-col items-center">
+              <div className="w-9 h-9 rounded-full bg-[#C9825B]/20 text-[#C9825B] font-bold text-sm flex items-center justify-center mb-3">
+                #3
+              </div>
+              <img
+                src={topThree[2].student.avatarUrl}
+                alt={topThree[2].student.name}
+                className="w-20 h-20 rounded-full border-4 border-[#C9825B]/50 shadow-md object-cover mb-2"
+              />
+              <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                {topThree[2].student.name}
+              </h2>
+              <p className="text-xs text-[#5C7C89] font-mono-num">{topThree[2].student.rollNo} · {topThree[2].student.department.split('&')[0]}</p>
+
+              <div className="my-3 px-4 py-2 rounded-2xl bg-[#C9825B]/10 w-full">
+                <p className="text-[10px] text-[#C9825B] uppercase tracking-wider">{topThree[2].primaryMetricLabel}</p>
+                <p className="text-2xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
+                  {topThree[2].primaryMetricValue}
+                </p>
+              </div>
+
+              <div className="w-full text-xs text-[#5C7C89] space-y-1 mb-4">
+                <p>LC Solved: <strong className="font-mono-num">{topThree[2].lcTotal}</strong></p>
+                <p>CF Solves: <strong className="font-mono-num">{topThree[2].cfSolves}</strong> (R: {topThree[2].cfRating})</p>
+                <p>Streak: <strong className="font-mono-num">{topThree[2].streakDays} Days</strong></p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectStudent(topThree[2].student);
+                  onNavigateTab('student-detail');
+                }}
+                className="w-full py-2 rounded-xl bg-white/70 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white border border-[#1F4959]/15 text-xs font-semibold transition-colors min-h-[38px] inline-flex items-center justify-center gap-1.5"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Inspect Dossier</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Filter and Search Bar */}
+        <div className="glass-card rounded-[26px] p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 text-[#5C7C89] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={leaderboardSearch}
+                onChange={(e) => setLeaderboardSearch(e.target.value)}
+                placeholder="Search student or roll number..."
+                className="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-white/75 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-xs font-mono-num placeholder:font-sans"
+              />
+              {leaderboardSearch && (
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardSearch('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#5C7C89] hover:text-black"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+              {departmentOptions.map((dept) => (
+                <button
+                  key={dept}
+                  type="button"
+                  onClick={() => setLeaderboardDept(dept)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors shrink-0 ${
+                    leaderboardDept === dept
+                      ? 'bg-[#1F4959] text-white'
+                      : 'bg-white/60 dark:bg-white/5 border border-[#1F4959]/15 text-[#5C7C89] hover:bg-white/90'
+                  }`}
+                >
+                  {dept === 'All' ? 'All Depts' : dept.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Full Cohort Standings Table */}
+          {rankedEntries.length === 0 ? (
+            <div className="py-12 text-center text-xs text-[#5C7C89]">
+              No student found matching &ldquo;{leaderboardSearch}&rdquo; in {leaderboardDept}.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#1F4959]/10 dark:border-white/10 text-[#5C7C89] dark:text-[#89A7B3]">
+                    <th className="py-3 px-3 font-semibold w-14">Rank</th>
+                    <th className="py-3 px-3 font-semibold">Student</th>
+                    <th className="py-3 px-3 font-semibold">Department</th>
+                    <th className="py-3 px-3 font-semibold">LeetCode (E/M/H)</th>
+                    <th className="py-3 px-3 font-semibold">Codeforces</th>
+                    <th className="py-3 px-3 font-semibold">CodeChef</th>
+                    <th className="py-3 px-3 font-semibold">Streak</th>
+                    <th className="py-3 px-3 font-semibold text-right font-mono-num">
+                      {dimensionTabs.find((d) => d.id === leaderboardDimension)?.label || 'Score'}
+                    </th>
+                    <th className="py-3 px-3 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1F4959]/10 dark:divide-white/5">
+                  {rankedEntries.map((entry) => {
+                    const isPodium = entry.rank <= 3;
+                    return (
+                      <tr
+                        key={entry.student.id}
+                        className={`hover:bg-white/40 dark:hover:bg-white/5 transition-colors ${
+                          entry.badge === 'gold'
+                            ? 'bg-[#D9A441]/5'
+                            : entry.badge === 'silver'
+                            ? 'bg-[#89A7B3]/5'
+                            : entry.badge === 'bronze'
+                            ? 'bg-[#C9825B]/5'
+                            : ''
+                        }`}
+                      >
+                        {/* Rank Badge */}
+                        <td className="py-3.5 px-3">
+                          {entry.badge === 'gold' ? (
+                            <span className="w-7 h-7 rounded-full bg-[#D9A441] text-white font-bold text-xs inline-flex items-center justify-center shadow-sm">
+                              1
+                            </span>
+                          ) : entry.badge === 'silver' ? (
+                            <span className="w-7 h-7 rounded-full bg-[#89A7B3] text-white font-bold text-xs inline-flex items-center justify-center shadow-sm">
+                              2
+                            </span>
+                          ) : entry.badge === 'bronze' ? (
+                            <span className="w-7 h-7 rounded-full bg-[#C9825B] text-white font-bold text-xs inline-flex items-center justify-center shadow-sm">
+                              3
+                            </span>
+                          ) : (
+                            <span className="w-7 h-7 rounded-xl bg-black/5 dark:bg-white/10 text-[#5C7C89] font-mono-num font-semibold text-xs inline-flex items-center justify-center">
+                              {entry.rank}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Student Info */}
+                        <td className="py-3.5 px-3">
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={entry.student.avatarUrl}
+                              alt={entry.student.name}
+                              className="w-8 h-8 rounded-full object-cover border border-[#1F4959]/20"
+                            />
+                            <div>
+                              <p className="font-semibold text-[#1F4959] dark:text-[#F6F1E9]">
+                                {entry.student.name}
+                              </p>
+                              <p className="text-[10px] text-[#5C7C89] font-mono-num">
+                                {entry.student.rollNo}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Department */}
+                        <td className="py-3.5 px-3">
+                          <span className="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-white/10 text-[10px] font-medium border border-[#1F4959]/10">
+                            {entry.student.department.split('&')[0].trim()}
+                          </span>
+                        </td>
+
+                        {/* LeetCode Breakdown */}
+                        <td className="py-3.5 px-3 font-mono-num">
+                          <span className="font-bold text-[#1F4959] dark:text-white">
+                            {entry.lcTotal}
+                          </span>
+                          <span className="text-[10px] text-[#5C7C89] ml-1">
+                            ({entry.lcEasy}e/{entry.lcMedium}m/{entry.lcHard}h)
+                          </span>
+                        </td>
+
+                        {/* Codeforces */}
+                        <td className="py-3.5 px-3">
+                          <div>
+                            <span className="font-mono-num font-semibold">{entry.cfSolves} solves</span>
+                            <span className="text-[10px] text-[#5C7C89] block font-mono-num">
+                              Rating {entry.cfRating} · {entry.cfRank}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* CodeChef */}
+                        <td className="py-3.5 px-3">
+                          <div>
+                            <span className="font-mono-num font-semibold">{entry.ccSolves} solves</span>
+                            <span className="text-[10px] text-[#5C7C89] block font-mono-num">
+                              Rating {entry.ccRating} · {entry.ccStars}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Streak */}
+                        <td className="py-3.5 px-3">
+                          <div className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#C9825B]">
+                            <Flame className="w-3.5 h-3.5 text-[#C9825B]" />
+                            <span>{entry.streakDays}d</span>
+                          </div>
+                        </td>
+
+                        {/* Primary Metric Score */}
+                        <td className="py-3.5 px-3 text-right">
+                          <span className="text-sm font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
+                            {entry.primaryMetricValue}
+                          </span>
+                        </td>
+
+                        {/* Action */}
+                        <td className="py-3.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectStudent(entry.student);
+                              onNavigateTab('student-detail');
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl border border-[#1F4959]/20 hover:bg-[#1F4959] hover:text-white text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                          >
+                            <span>Inspect</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     );

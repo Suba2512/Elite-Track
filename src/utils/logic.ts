@@ -66,10 +66,24 @@ export function validateProfileInput(platform: string, rawInput: string): {
 }
 
 export function extractHandle(input: string): string {
-  const cleaned = input.trim().replace(/\/+$/, '');
-  const parts = cleaned.split('/');
-  const last = parts[parts.length - 1] || cleaned;
-  return last.replace(/^@/, '') || 'student_coder';
+  let cleaned = input.trim().replace(/\/+$/, '');
+  cleaned = cleaned.replace(/^@+/, '');
+  if (!cleaned.includes('/') && !cleaned.includes('.')) {
+    return cleaned || 'student_coder';
+  }
+
+  try {
+    const url = new URL(cleaned.startsWith('http') ? cleaned : `https://${cleaned}`);
+    const parts = url.pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p).replace(/^@+/, ''));
+    if (parts[0] === 'u' && parts[1]) return parts[1];
+    if (parts[0] === 'profile' && parts[1]) return parts[1];
+    if (parts[0] === 'users' && parts[1]) return parts[1];
+    return parts[parts.length - 1] || cleaned;
+  } catch {
+    const parts = cleaned.split('/');
+    const last = parts[parts.length - 1] || cleaned;
+    return last.replace(/^@+/, '') || 'student_coder';
+  }
 }
 
 /**

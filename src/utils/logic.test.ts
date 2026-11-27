@@ -9,6 +9,7 @@ import {
   updateCommandReply,
   validateProfileInput,
 } from './logic';
+import { calculateStudentOverallScore, computeLeaderboard } from './leaderboardLogic';
 import { MentorCommand, Opportunity } from '../types';
 
 test('extractHandle parses URLs and handles cleanly', () => {
@@ -217,4 +218,64 @@ test('computeBatchOverview summarizes batch metrics without rankings', () => {
   assert.equal(summary.activeThisWeek, 2);
   assert.equal(summary.totalProblemsThisWeek, 15);
   assert.equal(summary.completionRate, 75);
+});
+
+test('calculateStudentOverallScore follows transparent weighted formula', () => {
+  const student = {
+    problemsEasy: 100,
+    problemsMedium: 50,
+    problemsHard: 10,
+    streakDays: 14,
+    platforms: [
+      { platform: 'LeetCode', easySolved: 100, mediumSolved: 50, hardSolved: 10, solvedCount: 160 },
+      { platform: 'Codeforces', solvedCount: 60 },
+      { platform: 'CodeChef', solvedCount: 40 },
+    ],
+  };
+  // (100*1) + (50*3) + (10*5) + (60*2) + (40*1.5) + (14*5)
+  // 100 + 150 + 50 + 120 + 60 + 70 = 550
+  assert.equal(calculateStudentOverallScore(student), 550);
+});
+
+test('computeLeaderboard ranks students accurately and assigns podium badges', () => {
+  const s1 = {
+    id: 's1',
+    name: 'Top Student',
+    rollNo: '22CS01',
+    department: 'CSE',
+    streakDays: 20,
+    weeklyCurrentSolved: 15,
+    platforms: [
+      { platform: 'LeetCode', easySolved: 100, mediumSolved: 100, hardSolved: 50, solvedCount: 250 },
+      { platform: 'Codeforces', solvedCount: 100, rating: 1500 },
+      { platform: 'CodeChef', solvedCount: 80, rating: 1800 },
+    ],
+  };
+  const s2 = {
+    id: 's2',
+    name: 'Second Student',
+    rollNo: '22IT02',
+    department: 'IT',
+    streakDays: 10,
+    weeklyCurrentSolved: 5,
+    platforms: [
+      { platform: 'LeetCode', easySolved: 50, mediumSolved: 30, hardSolved: 5, solvedCount: 85 },
+      { platform: 'Codeforces', solvedCount: 20, rating: 1200 },
+      { platform: 'CodeChef', solvedCount: 10, rating: 1400 },
+    ],
+  };
+
+  const ranked = computeLeaderboard([s2, s1], { dimension: 'overall' });
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0].student.id, 's1');
+  assert.equal(ranked[0].rank, 1);
+  assert.equal(ranked[0].badge, 'gold');
+  assert.equal(ranked[1].student.id, 's2');
+  assert.equal(ranked[1].rank, 2);
+  assert.equal(ranked[1].badge, 'silver');
+
+  // Department filter
+  const itOnly = computeLeaderboard([s1, s2], { department: 'IT' });
+  assert.equal(itOnly.length, 1);
+  assert.equal(itOnly[0].student.id, 's2');
 });

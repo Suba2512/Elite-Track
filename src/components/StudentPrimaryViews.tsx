@@ -15,6 +15,7 @@ import {
   Sparkles,
   Terminal,
   TrendingUp,
+  Trophy,
   X,
 } from 'lucide-react';
 import {
@@ -31,6 +32,7 @@ import {
   calculateTotalSolvedAcrossPlatforms,
 } from '../utils/logic';
 import { syncPlatform, extractHandle } from '../utils/codingPlatformService';
+import { calculateStudentOverallScore } from '../utils/leaderboardLogic';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 
 interface StudentPrimaryViewsProps {
@@ -1001,7 +1003,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 {editingPlatformId === plat.id && (
                   <div className="p-3 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-2">
                     <label htmlFor={`edit-url-${plat.id}`} className="block text-xs font-semibold">
-                      Update {plat.platform} Profile Link
+                      Update {plat.platform} Profile Link or Handle
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -1009,23 +1011,68 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                         type="text"
                         value={editingUrlValue}
                         onChange={(e) => setEditingUrlValue(e.target.value)}
-                        className="flex-1 px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425]"
+                        placeholder={`https://${plat.platform.toLowerCase()}.com/username`}
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num"
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          const updated = student.platforms.map((p) =>
-                            p.id === plat.id
-                              ? { ...p, url: editingUrlValue, lastSynced: 'Updated just now' }
-                              : p
-                          );
-                          onUpdateStudent({ ...student, platforms: updated });
-                          setEditingPlatformId(null);
-                          onTriggerToast('success', 'Profile Link Updated', `Updated ${plat.platform} URL.`);
+                        disabled={syncingPlatformId === plat.id}
+                        onClick={async () => {
+                          setSyncingPlatformId(plat.id);
+                          try {
+                            const newHandle = extractHandle(plat.platform, editingUrlValue);
+                            const res = await syncPlatform(plat.platform, editingUrlValue);
+
+                            let easy = student.problemsEasy;
+                            let med = student.problemsMedium;
+                            let hard = student.problemsHard;
+
+                            const updated = student.platforms.map((p) => {
+                              if (p.id !== plat.id) return p;
+                              const count = res.success && res.solvedCount > 0 ? res.solvedCount : p.solvedCount;
+                              if (plat.platform === 'LeetCode' && res.easySolved !== undefined) {
+                                easy = res.easySolved;
+                                med = res.mediumSolved ?? med;
+                                hard = res.hardSolved ?? hard;
+                              }
+                              return {
+                                ...p,
+                                url: editingUrlValue,
+                                handle: res.handle || newHandle || p.handle,
+                                solvedCount: count,
+                                rating: res.rating || p.rating,
+                                rank: res.rank || p.rank,
+                                secondaryValue: res.rank || (res.rating ? `${res.rating} Rating` : p.secondaryValue),
+                                lastSynced: 'Just now',
+                                syncStatus: 'synced' as const,
+                              };
+                            });
+
+                            const newTotal = calculateTotalSolvedAcrossPlatforms(updated);
+                            onUpdateStudent({
+                              ...student,
+                              platforms: updated,
+                              totalSolved: newTotal,
+                              problemsSolved: newTotal,
+                              problemsEasy: easy,
+                              problemsMedium: med,
+                              problemsHard: hard,
+                            });
+                            setEditingPlatformId(null);
+                            onTriggerToast(
+                              'success',
+                              `${plat.platform} Profile Linked & Synced`,
+                              `Extracted @${res.handle || newHandle}. Total solved: ${newTotal}`
+                            );
+                          } catch (err: any) {
+                            onTriggerToast('error', 'Sync Failed', err.message || 'Unable to sync platform URL.');
+                          } finally {
+                            setSyncingPlatformId(null);
+                          }
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors disabled:opacity-50"
                       >
-                        Save
+                        {syncingPlatformId === plat.id ? 'Syncing...' : 'Save & Sync'}
                       </button>
                     </div>
                   </div>
@@ -1311,6 +1358,73 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           </div>
         </section>
       </div>
+
+      {/* Personal Placement Readiness Index & Leaderboard Score */}
+      <section className="glass-card rounded-[26px] p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
+              <Trophy className="w-3.5 h-3.5 text-[#D9A441]" />
+              <span>Transparent Cohort Placement Formula</span>
+            </div>
+            <h2 className="text-xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+              Your Weighted Placement Index
+            </h2>
+            <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
+              Calculated using the official batch formula: (LC Easy×1) + (LC Med×3) + (LC Hard×5) + (CF×2) + (CC×1.5) + (Streak×5)
+            </p>
+          </div>
+
+          <div className="text-right">
+            <p className="text-3xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
+              {calculateStudentOverallScore(student).toLocaleString()}
+            </p>
+            <p className="text-[11px] text-[#C9825B] font-semibold">Weighted Points</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
+            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">LeetCode Points</p>
+            <p className="text-xl font-bold font-mono-num text-[#1F4959] dark:text-white mt-0.5">
+              {((student.problemsEasy || 0) * 1 + (student.problemsMedium || 0) * 3 + (student.problemsHard || 0) * 5)}
+            </p>
+            <p className="text-[10px] text-[#5C7C89] font-mono-num">
+              {student.problemsEasy || 0}E · {student.problemsMedium || 0}M · {student.problemsHard || 0}H
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
+            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">Codeforces Points</p>
+            <p className="text-xl font-bold font-mono-num text-[#1F4959] dark:text-white mt-0.5">
+              {Math.round((student.platforms.find((p) => p.platform === 'Codeforces')?.solvedCount || 0) * 2)}
+            </p>
+            <p className="text-[10px] text-[#5C7C89] font-mono-num">
+              {student.platforms.find((p) => p.platform === 'Codeforces')?.solvedCount || 0} Solves (×2)
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
+            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">CodeChef Points</p>
+            <p className="text-xl font-bold font-mono-num text-[#1F4959] dark:text-white mt-0.5">
+              {Math.round((student.platforms.find((p) => p.platform === 'CodeChef')?.solvedCount || 0) * 1.5)}
+            </p>
+            <p className="text-[10px] text-[#5C7C89] font-mono-num">
+              {student.platforms.find((p) => p.platform === 'CodeChef')?.solvedCount || 0} Solves (×1.5)
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
+            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">Streak Bonus</p>
+            <p className="text-xl font-bold font-mono-num text-[#C9825B] mt-0.5">
+              {(student.streakDays || 0) * 5}
+            </p>
+            <p className="text-[10px] text-[#5C7C89] font-mono-num">
+              {student.streakDays || 0} Days Flame (×5)
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Consistency / Streak View + Contests vs Hackathons vs Practice Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

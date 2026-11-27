@@ -21,14 +21,17 @@ export interface PlatformSyncResult {
  * Cleanly extracts handle from URLs or raw username
  */
 export function extractHandle(platform: string, input: string): string {
-  const trimmed = input.trim();
+  let trimmed = input.trim();
+  if (!trimmed) return '';
+  trimmed = trimmed.replace(/^@+/, '');
+
   if (!trimmed.includes('/') && !trimmed.includes('.')) {
     return trimmed;
   }
 
   try {
     const url = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
-    const parts = url.pathname.split('/').filter(Boolean);
+    const parts = url.pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p).replace(/^@+/, ''));
 
     if (platform === 'LeetCode') {
       // https://leetcode.com/u/username or https://leetcode.com/username
@@ -55,7 +58,7 @@ export function extractHandle(platform: string, input: string): string {
 
     return parts[parts.length - 1] || trimmed;
   } catch {
-    return trimmed.replace(/^https?:\/\/(www\.)?[^/]+\//, '').replace(/\/.*$/, '');
+    return trimmed.replace(/^https?:\/\/(www\.)?[^/]+\//, '').replace(/\/.*$/, '').replace(/^@+/, '');
   }
 }
 
@@ -121,48 +124,63 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
  * Connects to live public LeetCode GraphQL / REST profile API
  */
 export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncResult> {
+  // Primary: Alfa LeetCode API (free, reliable public GraphQL mirror)
   try {
-    // Primary: Alfa LeetCode API (free, reliable public GraphQL mirror)
     const res = await fetch(`https://alfa-leetcode-api.onrender.com/userProfile/${encodeURIComponent(handle)}`);
-    
-    if (!res.ok) {
-      throw new Error(`LeetCode API status: ${res.status}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data.totalSolved === 'number') {
+        return {
+          success: true,
+          handle,
+          solvedCount: data.totalSolved,
+          easySolved: data.easySolved || 0,
+          mediumSolved: data.mediumSolved || 0,
+          hardSolved: data.hardSolved || 0,
+          rank: data.ranking ? `#${data.ranking}` : undefined,
+          extra: {
+            ranking: data.ranking,
+            reputation: data.reputation,
+            acceptanceRate: data.acceptanceRate,
+          },
+        };
+      }
     }
-
-    const data = await res.json();
-
-    if (typeof data.totalSolved !== 'number') {
-      return {
-        success: false,
-        handle,
-        solvedCount: 0,
-        error: 'LeetCode user statistics unavailable',
-      };
-    }
-
-    return {
-      success: true,
-      handle,
-      solvedCount: data.totalSolved,
-      easySolved: data.easySolved || 0,
-      mediumSolved: data.mediumSolved || 0,
-      hardSolved: data.hardSolved || 0,
-      rank: data.ranking ? `#${data.ranking}` : undefined,
-      extra: {
-        ranking: data.ranking,
-        reputation: data.reputation,
-        acceptanceRate: data.acceptanceRate,
-      },
-    };
-  } catch (err: any) {
-    // Architecture v3.3 Section 4: If LeetCode blocks automated API, report failure cleanly
-    return {
-      success: false,
-      handle,
-      solvedCount: 0,
-      error: `LeetCode API fetch error: ${err.message || 'Service unreachable'}. You can maintain self-reported verified status.`,
-    };
+  } catch {
+    // Continue to fallback mirror
   }
+
+  // Backup mirror: leetcode-stats-api
+  try {
+    const res = await fetch(`https://leetcode-stats-api.herokuapp.com/${encodeURIComponent(handle)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && (data.status === 'success' || typeof data.totalSolved === 'number')) {
+        return {
+          success: true,
+          handle,
+          solvedCount: data.totalSolved || 0,
+          easySolved: data.easySolved || 0,
+          mediumSolved: data.mediumSolved || 0,
+          hardSolved: data.hardSolved || 0,
+          rank: data.ranking ? `#${data.ranking}` : undefined,
+          extra: {
+            acceptanceRate: data.acceptanceRate,
+            contributionPoints: data.contributionPoints,
+          },
+        };
+      }
+    }
+  } catch {
+    // Continue to error return
+  }
+
+  return {
+    success: false,
+    handle,
+    solvedCount: 0,
+    error: 'LeetCode user statistics unavailable. Self-reported stats preserved.',
+  };
 }
 
 /**
