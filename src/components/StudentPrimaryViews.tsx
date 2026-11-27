@@ -124,6 +124,50 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     onTriggerToast('success', 'Technical Achievements Saved', 'Updated your core technical highlights.');
   };
 
+  // Inline "Coding Platforms (Other Options)" state (Image 4 Flow Alignment)
+  const [inlinePlatformName, setInlinePlatformName] = useState('');
+  const [inlinePlatformCount, setInlinePlatformCount] = useState('');
+
+  const handleAddInlinePlatform = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inlinePlatformName.trim()) {
+      onTriggerToast('error', 'Missing Platform Name', 'Please enter a platform name (e.g. AtCoder, TopCoder).');
+      return;
+    }
+    const count = parseInt(inlinePlatformCount, 10) || 0;
+    const newPlat: CodingPlatformProfile = {
+      id: `plat-custom-${Date.now()}`,
+      platform: inlinePlatformName.trim(),
+      handle: inlinePlatformName.toLowerCase().replace(/\s+/g, '_'),
+      url: `https://${inlinePlatformName.toLowerCase().replace(/\s+/g, '')}.com`,
+      solvedCount: count,
+      secondaryLabel: 'Self-reported count',
+      secondaryValue: `${count} solved`,
+      verificationType: 'Self-reported',
+      lastSynced: 'Just now',
+      syncStatus: 'synced',
+    };
+    onUpdateStudent({
+      ...student,
+      platforms: [...student.platforms, newPlat],
+      totalSolved: student.totalSolved + count,
+    });
+    setInlinePlatformName('');
+    setInlinePlatformCount('');
+    onTriggerToast('success', `Added ${newPlat.platform}`, `Recorded ${count} solved problems.`);
+  };
+
+  const handleRemoveCustomPlatform = (platId: string) => {
+    const target = student.platforms.find((p) => p.id === platId);
+    const updated = student.platforms.filter((p) => p.id !== platId);
+    onUpdateStudent({
+      ...student,
+      platforms: updated,
+      totalSolved: Math.max(0, student.totalSolved - (target?.solvedCount || 0)),
+    });
+    onTriggerToast('info', 'Platform Removed', `Removed ${target?.platform || 'platform'}.`);
+  };
+
   const handleAddMonthlyActivity = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newActivityTitle.trim()) {
@@ -439,6 +483,74 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 <span className="text-[10px] text-[#5C7C89]/70">Custom</span>
               </button>
             </div>
+
+            {/* Coding Platforms (Other Options) - Matching Image 4 User Flow Journey */}
+            <div className="mt-5 pt-4 border-t border-[#1F4959]/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] rounded-2xl p-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#1F4959] dark:text-[#CFE0E3] flex items-center gap-1.5">
+                    <Code2 className="w-3.5 h-3.5 text-[#C9825B]" />
+                    <span>Coding Platforms (Other Options)</span>
+                  </h3>
+                  <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
+                    Add additional platforms like AtCoder, TopCoder, HackerRank, GeeksforGeeks
+                  </p>
+                </div>
+                <form onSubmit={handleAddInlinePlatform} className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="text"
+                    placeholder="Platform Name"
+                    value={inlinePlatformName}
+                    onChange={(e) => setInlinePlatformName(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl border border-[#1F4959]/20 bg-white dark:bg-white/10 text-xs text-[#242424] dark:text-white placeholder:text-[#5C7C89] w-36 focus:outline-none focus:ring-1 focus:ring-[#1F4959]"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Count"
+                    min="0"
+                    value={inlinePlatformCount}
+                    onChange={(e) => setInlinePlatformCount(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl border border-[#1F4959]/20 bg-white dark:bg-white/10 text-xs text-[#242424] dark:text-white placeholder:text-[#5C7C89] w-20 focus:outline-none focus:ring-1 focus:ring-[#1F4959]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shadow-sm"
+                  >
+                    Add
+                  </button>
+                </form>
+              </div>
+
+              {/* Custom Platform Badges with Remove 'x' */}
+              <div className="flex flex-wrap items-center gap-2">
+                {student.platforms.filter((p) => !['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(p.platform)).length > 0 ? (
+                  student.platforms
+                    .filter((p) => !['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(p.platform))
+                    .map((plat) => (
+                      <span
+                        key={plat.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-white/10 text-[#1F4959] dark:text-[#CFE0E3] border border-[#1F4959]/15 shadow-sm"
+                      >
+                        <span>{plat.platform}</span>
+                        <span className="font-mono-num text-[#C9825B] font-bold">{plat.solvedCount}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCustomPlatform(plat.id)}
+                          className="ml-1 text-[#5C7C89] hover:text-red-500 hover:scale-125 transition-all font-bold px-1"
+                          aria-label={`Remove ${plat.platform}`}
+                          title={`Remove ${plat.platform}`}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                ) : (
+                  <span className="text-[11px] text-[#5C7C89] italic">
+                    No custom platforms logged yet. Type a name and count above to add.
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -641,7 +753,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Verified Hackathons & Tier-1 Contests
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Hand-verified by Ganesh Sir from Google, Nvidia, Flipkart, TCS, Zoho, Qualcomm & PayPal
+                Verified & approved by Dr. B. Shanmuga Priya (Lead Verifier · bsp@nec.edu.in) & Ganesh Sir · Auto-dispatched via WhatsApp
               </p>
             </div>
             <button
