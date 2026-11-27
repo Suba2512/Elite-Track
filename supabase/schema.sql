@@ -805,7 +805,7 @@ CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER AS $$
 DECLARE
   v_approved public.approved_users%ROWTYPE;
-  v_role public.app_role := 'student';
+  v_role public.profiles.role%TYPE := 'student';
   v_name TEXT;
 BEGIN
   -- 1. Check if the user is a registered faculty or super admin
