@@ -133,8 +133,32 @@ export default function App() {
 
   const handleAuthUser = async (user: any) => {
     const userEmail = user.email || '';
+
+    // 1. Check live database profile created by the trigger
+    let dbRole: string | null = null;
+    let dbName: string | null = null;
+
+    if (supabase && user.id) {
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role, full_name')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profile) {
+          dbRole = profile.role;
+          dbName = profile.full_name;
+        }
+      } catch (err) {
+        console.warn('Could not fetch user profile:', err);
+      }
+    }
+
+    // 2. Validate against allowlist verification
     const verification = await verifyUserEmail(userEmail);
-    const assignedRole = verification.role === 'faculty' ? 'admin' : 'student';
+    const assignedRole: UserRole = (dbRole === 'super_admin' || dbRole === 'faculty' || verification.role === 'faculty')
+      ? 'admin'
+      : 'student';
 
     setRole(assignedRole);
     setAuthScreen('authenticated');
@@ -143,7 +167,7 @@ export default function App() {
     localStorage.setItem('elite_track_email', userEmail);
     localStorage.setItem(
       'elite_track_name',
-      user.user_metadata?.full_name || verification.name || userEmail.split('@')[0]
+      dbName || user.user_metadata?.full_name || verification.name || userEmail.split('@')[0]
     );
   };
 
