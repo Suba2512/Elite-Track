@@ -42,10 +42,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
   onTriggerToast,
 }) => {
   // Login form state
-  const [email, setEmail] = useState(
-    role === 'student' ? 'ananya.22cs001@college.edu' : 'ganesh.mentor@college.edu'
-  );
-  const [password, setPassword] = useState('EliteBatch2026!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
 
@@ -154,12 +152,6 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
   const [whatsappNumber, setWhatsappNumber] = useState(student.whatsappNumber);
   const [whatsappConsent, setWhatsappConsent] = useState(student.whatsappConsent);
 
-  const handleRoleSwitch = (nextRole: UserRole) => {
-    onSelectRole(nextRole);
-    setEmail(nextRole === 'student' ? 'ananya.22cs001@college.edu' : 'ganesh@uniqshift.com');
-    setLoginError('');
-  };
-
   const handleGoogleLogin = async () => {
     setLoginError('');
     if (isSupabaseConfigured) {
@@ -178,7 +170,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         setEmail(targetEmail);
       }
 
-      const verification = await verifyUserEmail(targetEmail, role);
+      const verification = await verifyUserEmail(targetEmail);
       if (!verification.approved) {
         setLoginError(verification.message || 'Access Denied: Email not registered.');
         return;
@@ -207,8 +199,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       return;
     }
 
-    // Verify against database/allowlist (pass preferred role from tab)
-    const verification = await verifyUserEmail(email, role);
+    // Verify against database/allowlist (role is strictly derived from email)
+    const verification = await verifyUserEmail(email);
     if (!verification.approved) {
       setLoginError(verification.message || 'Access Denied.');
       return;
@@ -1054,7 +1046,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                 Sign in to your workspace
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Choose your role to preview the Student or Mentor/HOD experience
+                Single portal for Students and Mentors · Role is automatically determined by your verified college email
               </p>
             </div>
             <button
@@ -1066,46 +1058,12 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
             </button>
           </div>
 
-          {/* Role Selector (Segmented Control) */}
-          <div
-            className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#E8D8C3]/50 dark:bg-[#0b2b3c] mb-5"
-            role="tablist"
-            aria-label="Choose account role"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'student'}
-              onClick={() => handleRoleSwitch('student')}
-              className={`py-2.5 px-3 rounded-xl text-xs font-semibold transition-all min-h-[42px] ${
-                role === 'student'
-                  ? 'bg-[#1F4959] text-white shadow-sm'
-                  : 'text-[#242424] dark:text-[#CFE0E3] hover:bg-white/40'
-              }`}
-            >
-              Student (Batch of 17)
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'admin'}
-              onClick={() => handleRoleSwitch('admin')}
-              className={`py-2.5 px-3 rounded-xl text-xs font-semibold transition-all min-h-[42px] ${
-                role === 'admin'
-                  ? 'bg-[#1F4959] text-white shadow-sm'
-                  : 'text-[#242424] dark:text-[#CFE0E3] hover:bg-white/40'
-              }`}
-            >
-              Faculty / Mentor / HOD
-            </button>
-          </div>
-
           {/* Google OAuth Button */}
-          <div className="space-y-3 mb-5">
+          <div className="space-y-3 mb-6">
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="w-full py-3 px-4 rounded-2xl bg-white dark:bg-white/10 hover:bg-white/90 border border-[#1F4959]/20 text-[#1F4959] dark:text-[#F6F1E9] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-3 min-h-[48px]"
+              className="w-full py-3.5 px-4 rounded-2xl bg-white dark:bg-white/10 hover:bg-white/90 border border-[#1F4959]/20 text-[#1F4959] dark:text-[#F6F1E9] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-3 min-h-[48px]"
             >
               <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                 <path
@@ -1132,42 +1090,9 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
             </p>
           </div>
 
-          {/* Quick Roster Test Switcher Chips */}
-          <div className="mb-5 p-3 rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10">
-            <p className="text-[10px] font-bold text-[#5C7C89] uppercase tracking-wider mb-2">
-              Fast Preview Pre-Registered Roster:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { label: 'Ganesh Sir (Mentor)', mail: 'ganesh@uniqshift.com', role: 'admin' as const },
-                { label: 'Principal Sir', mail: 'principal@nec.edu.in', role: 'admin' as const },
-                { label: 'HOD CSE', mail: 'hodcse@nec.edu.in', role: 'admin' as const },
-                { label: 'Dr. J. Naskath', mail: 'naskat@nec.edu.in', role: 'admin' as const },
-                { label: 'Ananya (Student)', mail: 'ananya.22cs001@college.edu', role: 'student' as const },
-              ].map((chip) => (
-                <button
-                  key={chip.mail}
-                  type="button"
-                  onClick={() => {
-                    setEmail(chip.mail);
-                    onSelectRole(chip.role);
-                    setLoginError('');
-                  }}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all border ${
-                    email === chip.mail
-                      ? 'bg-[#1F4959] text-white border-[#1F4959]'
-                      : 'bg-white/70 dark:bg-white/10 text-[#1F4959] dark:text-[#CFE0E3] border-[#1F4959]/15 hover:bg-white'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="relative flex py-2 items-center mb-4">
+          <div className="relative flex py-2 items-center mb-5">
             <div className="flex-grow border-t border-[#1F4959]/15"></div>
-            <span className="flex-shrink mx-3 text-[11px] text-[#5C7C89]">or college password login</span>
+            <span className="flex-shrink mx-3 text-[11px] text-[#5C7C89]">or college email & password</span>
             <div className="flex-grow border-t border-[#1F4959]/15"></div>
           </div>
 

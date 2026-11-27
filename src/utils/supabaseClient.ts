@@ -67,15 +67,14 @@ export async function signInWithGoogle() {
 
 /**
  * Check if an email is registered in approved_users (from Supabase or local allowlist)
- * Supports custom developer & student emails gracefully.
+ * Role is strictly derived from the email identity — no manual switching.
  */
 export async function verifyUserEmail(
-  email: string,
-  preferredRole: 'student' | 'admin' = 'student'
+  email: string
 ): Promise<{ approved: boolean; role: 'student' | 'faculty'; name?: string; message?: string }> {
   const cleanEmail = email.trim().toLowerCase();
 
-  // 1. Check pre-registered faculty & super admin
+  // 1. Check pre-registered faculty & super admin allowlist
   if (checkFacultyAllowlist(cleanEmail)) {
     let facultyName = 'Faculty Member';
     if (cleanEmail === 'smslgr2512@gmail.com') facultyName = 'Suba (Super Admin)';
@@ -120,13 +119,13 @@ export async function verifyUserEmail(
     }
   }
 
-  // 3. Any user email during development/testing is granted access based on chosen role
+  // 3. Other valid email addresses default strictly to student
   if (cleanEmail.includes('@')) {
     const rawName = cleanEmail.split('@')[0];
     const formattedName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
     return {
       approved: true,
-      role: preferredRole === 'admin' ? 'faculty' : 'student',
+      role: 'student',
       name: formattedName,
     };
   }
