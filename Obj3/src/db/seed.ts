@@ -117,7 +117,7 @@ export function runSeeds(): void {
       email: 'siddharth.22cs029@college.edu',
       avatar_url: '/src/assets/images/avatar_student_karthik_1795067826730.jpg',
       whatsapp_number: '+91 94440 12890',
-      whatsapp_consent: 1,
+      whatsapp_consent: 0,
     },
     {
       id: 'stu-05',
@@ -258,6 +258,11 @@ export function runSeeds(): void {
         `INSERT INTO students (id, name, roll_no, department, email, avatar_url, whatsapp_number, whatsapp_consent, in_app_notifications, active_status, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'Active this week', ?)`,
         [st.id, st.name, st.roll_no, st.department, st.email, st.avatar_url, st.whatsapp_number, st.whatsapp_consent, now]
+      );
+    } else {
+      execute(
+        `UPDATE students SET whatsapp_consent = ?, name = ?, roll_no = ?, department = ?, email = ?, whatsapp_number = ? WHERE id = ?`,
+        [st.whatsapp_consent, st.name, st.roll_no, st.department, st.email, st.whatsapp_number, st.id]
       );
     }
   }

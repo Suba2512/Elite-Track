@@ -14,9 +14,11 @@ coverage/
 Obj3/data/*.db
 Obj3/data/*.db-wal
 Obj3/data/*.db-shm
+Obj3/data/*.bak*
 *.db
 *.db-wal
 *.db-shm
+*.bak*
 
 # Environment & secrets
 .env
