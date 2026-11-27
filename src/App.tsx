@@ -137,17 +137,19 @@ export default function App() {
     // 1. Check live database profile created by the trigger
     let dbRole: string | null = null;
     let dbName: string | null = null;
+    let dbOnboardingCompleted = true; // default true for faculty
 
     if (supabase && user.id) {
       try {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('role, full_name')
+          .select('role, full_name, onboarding_completed, roll_no, department')
           .eq('id', user.id)
           .maybeSingle();
         if (profile) {
           dbRole = profile.role;
           dbName = profile.full_name;
+          dbOnboardingCompleted = profile.onboarding_completed ?? false;
         }
       } catch (err) {
         console.warn('Could not fetch user profile:', err);
@@ -161,8 +163,16 @@ export default function App() {
       : 'student';
 
     setRole(assignedRole);
-    setAuthScreen('authenticated');
-    localStorage.setItem('elite_track_auth', 'authenticated');
+
+    // If student has not completed first-time registration, route to onboarding
+    if (assignedRole === 'student' && !dbOnboardingCompleted) {
+      setAuthScreen('onboarding');
+      localStorage.setItem('elite_track_auth', 'onboarding');
+    } else {
+      setAuthScreen('authenticated');
+      localStorage.setItem('elite_track_auth', 'authenticated');
+    }
+
     localStorage.setItem('elite_track_role', assignedRole);
     localStorage.setItem('elite_track_email', userEmail);
     localStorage.setItem(

@@ -781,7 +781,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 REVOKE ALL ON FUNCTION public.bootstrap_initial_super_admin FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.bootstrap_initial_super_admin TO service_role;
 
--- 7. PRE-SEED APPROVED ROSTER (Super Admin, Faculty & 17 Students)
+-- 7. PRE-SEED APPROVED ROSTER (Super Admin & 10 Faculty Members)
 INSERT INTO public.approved_users (email, role, full_name, notes) VALUES
   ('smslgr2512@gmail.com', 'super_admin', 'Suba', 'Lead Developer & Super Admin'),
   ('ganesh@uniqshift.com', 'faculty', 'Prof. Ganesh Sir', 'Lead Placement Mentor'),
@@ -790,58 +790,51 @@ INSERT INTO public.approved_users (email, role, full_name, notes) VALUES
   ('hodcse@nec.edu.in', 'faculty', 'Dr. V. Gomathi', 'HOD - CSE'),
   ('hodai@nec.edu.in', 'faculty', 'Dr. L. Jerart Julus', 'HOD - AI&DS'),
   ('hodit@nec.edu.in', 'faculty', 'Dr. D. Manimegalai', 'HOD - IT'),
-  ('bsp@nec.edu.in', 'faculty', 'Dr. B. Shanmuga Priya', 'Associate Professor - IT'),
+  ('bsp@nec.edu.in', 'faculty', 'Dr. B. Shanmuga Priya', 'Associate Professor - IT (Lead Verifier)'),
   ('anithait@nec.edu.in', 'faculty', 'Prof. Anitha', 'Senior Faculty - IT'),
   ('rampriya-aids@nec.edu.in', 'faculty', 'Prof. Rampriya', 'Senior Faculty - AI&DS'),
-  ('naskat@nec.edu.in', 'faculty', 'Dr. J. Naskath', 'Associate Professor - AI&DS'),
-  ('ananya.22cs001@college.edu', 'student', 'Ananya Sundaram', 'Roll No: 22CS001 | Dept: CSE'),
-  ('karthik.22cs002@college.edu', 'student', 'KarthikeyaSubramanian', 'Roll No: 22CS002 | Dept: CSE'),
-  ('divya.22cs003@college.edu', 'student', 'Divya Bharathi M', 'Roll No: 22CS003 | Dept: CSE'),
-  ('harish.22cs004@college.edu', 'student', 'Harishankar V', 'Roll No: 22CS004 | Dept: IT'),
-  ('meghna.22cs005@college.edu', 'student', 'Meghna Krishnan', 'Roll No: 22CS005 | Dept: CSE'),
-  ('pranav.22cs006@college.edu', 'student', 'Pranav Raghavan', 'Roll No: 22CS006 | Dept: CSE'),
-  ('rithika.22cs007@college.edu', 'student', 'Rithika Natarajan', 'Roll No: 22CS007 | Dept: IT'),
-  ('siddharth.22cs008@college.edu', 'student', 'Siddharth Jayaraman', 'Roll No: 22CS008 | Dept: CSE'),
-  ('sneha.22cs009@college.edu', 'student', 'Sneha Venkatesh', 'Roll No: 22CS009 | Dept: CSE'),
-  ('tarun.22ec010@college.edu', 'student', 'Taruneshwar B', 'Roll No: 22CS010 | Dept: ECE'),
-  ('vaishnavi.22cs011@college.edu', 'student', 'Vaishnavi Chandrasekar', 'Roll No: 22CS011 | Dept: CSE'),
-  ('vishal.22it012@college.edu', 'student', 'Vishal Parthasarathy', 'Roll No: 22CS012 | Dept: IT'),
-  ('aarthi.22cs013@college.edu', 'student', 'Aarthi Balasubramanian', 'Roll No: 22CS013 | Dept: CSE'),
-  ('deepak.22cs014@college.edu', 'student', 'Deepak Rajendran', 'Roll No: 22CS014 | Dept: CSE'),
-  ('janani.22ad015@college.edu', 'student', 'Janani Sivakumar', 'Roll No: 22CS015 | Dept: AI&DS'),
-  ('madhan.22it016@college.edu', 'student', 'Madhan Kumar S', 'Roll No: 22CS016 | Dept: IT'),
-  ('nandhini.22cs017@college.edu', 'student', 'Nandhini Govindarajan', 'Roll No: 22CS017 | Dept: CSE')
-ON CONFLICT (email) DO NOTHING;
+  ('naskat@nec.edu.in', 'faculty', 'Dr. J. Naskath', 'Associate Professor - AI&DS')
+ON CONFLICT (email) DO UPDATE SET
+  role = EXCLUDED.role,
+  full_name = EXCLUDED.full_name,
+  notes = EXCLUDED.notes;
 
--- 8. AUTH TRIGGER: GOOGLE OAUTH ALLOWLIST GATE & PROFILE PROVISIONING
+-- 8. AUTH TRIGGER: DYNAMIC SELF-REGISTRATION & FACULTY RECOGNITION
+-- Welcomes any student signing in via Google and provisions their profile for first-time onboarding.
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER AS $$
 DECLARE
   v_approved public.approved_users%ROWTYPE;
+  v_role public.app_role := 'student';
+  v_name TEXT;
 BEGIN
-  -- 1. Check email against approved_users allowlist
+  -- 1. Check if the user is a registered faculty or super admin
   SELECT * INTO v_approved
   FROM public.approved_users
   WHERE LOWER(email) = LOWER(NEW.email);
 
-  -- 2. Reject unapproved emails immediately (rolls back auth transaction)
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Access Denied: % is not authorized to access Elite Track.', NEW.email;
+  IF FOUND THEN
+    v_role := v_approved.role;
+    v_name := v_approved.full_name;
+  ELSE
+    -- Any student signing in via Google is welcomed automatically
+    v_role := 'student';
+    v_name := COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.raw_user_meta_data->>'name', split_part(NEW.email, '@', 1));
   END IF;
 
-  -- 3. Idempotently insert into public.profiles with database-assigned role
+  -- 2. Provision profile row in public.profiles
   INSERT INTO public.profiles (
     id, email, role, full_name, avatar_url, roll_no, department,
     onboarding_completed, whatsapp_opt_in
   ) VALUES (
     NEW.id,
     LOWER(NEW.email),
-    v_approved.role,
-    COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.raw_user_meta_data->>'name', v_approved.full_name),
+    v_role,
+    v_name,
     NEW.raw_user_meta_data->>'avatar_url',
     NULL,
     NULL,
-    CASE WHEN v_approved.role = 'faculty' THEN TRUE ELSE FALSE END,
+    CASE WHEN v_role = 'faculty' OR v_role = 'super_admin' THEN TRUE ELSE FALSE END,
     FALSE -- Privacy-first: WhatsApp consent is strictly opt-in by student
   )
   ON CONFLICT (id) DO UPDATE SET
