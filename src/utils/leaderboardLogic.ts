@@ -26,8 +26,36 @@ export interface LeaderboardEntry {
 }
 
 /**
- * Transparent Weighted Scoring Formula from ARCHITECTURE.md:
- * Score = (LC_Easy * 1) + (LC_Medium * 3) + (LC_Hard * 5) + (CF_Solves * 2) + (CC_Solves * 1.5) + (Streak * 5)
+ * Eligible Departments for Elite Placement Cohort (Strictly CSE, IT, AI&DS - ECE Excluded)
+ */
+export const ELIGIBLE_DEPARTMENTS = [
+  'Computer Science & Engineering',
+  'Information Technology',
+  'Artificial Intelligence & Data Science',
+];
+
+export function isEligibleDepartment(dept: string): boolean {
+  if (!dept) return false;
+  const lower = dept.toLowerCase();
+  // Exclude ECE explicitly
+  if (lower.includes('electronics') || lower.includes('communication') || lower.includes('ece')) {
+    return false;
+  }
+  return (
+    lower.includes('computer') ||
+    lower.includes('cse') ||
+    lower.includes('information') ||
+    lower.includes('it') ||
+    lower.includes('artificial') ||
+    lower.includes('data') ||
+    lower.includes('ai')
+  );
+}
+
+/**
+ * Transparent Weighted Scoring Formula from ARCHITECTURE.md (v3.4):
+ * Higher weightage for Codeforces (4x), reduced for CodeChef (1x):
+ * Score = (LC_Easy * 1) + (LC_Medium * 3) + (LC_Hard * 5) + (CF_Solves * 4) + (CC_Solves * 1) + (Streak * 5)
  */
 export function calculateStudentOverallScore(student: StudentRecord): number {
   const lcPlat = student.platforms.find((p) => p.platform === 'LeetCode');
@@ -46,8 +74,8 @@ export function calculateStudentOverallScore(student: StudentRecord): number {
     lcEasy * 1 +
     lcMedium * 3 +
     lcHard * 5 +
-    cfSolves * 2 +
-    ccSolves * 1.5 +
+    cfSolves * 4 +
+    ccSolves * 1 +
     streak * 5;
 
   return Math.round(rawScore);
@@ -87,8 +115,11 @@ export function computeLeaderboard(
 
   const q = searchQuery.trim().toLowerCase();
 
-  // 1. Filter students
+  // 1. Filter students (Only CSE, IT, AI&DS are eligible - ECE excluded)
   const filtered = students.filter((s) => {
+    if (!isEligibleDepartment(s.department)) {
+      return false;
+    }
     if (department !== 'All' && s.department !== department) {
       return false;
     }

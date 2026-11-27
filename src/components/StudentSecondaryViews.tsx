@@ -521,11 +521,15 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
         <section className="glass-card rounded-[26px] p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2E6F5E]" />
+                <span>Verified & Approved by Dr. B. Shanmuga Priya (bsp@nec.edu.in)</span>
+              </div>
               <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Opportunity Hub & Challenges
+                Opportunity Hub & Verified Challenges
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                Every listing is verified by Ganesh Sir before distribution. Separated into Company Hackathons and Competitive Programming Contests.
+                All opportunities are showcased here for our cohort. Verified listings are approved by Dr. B. Shanmuga Priya and dispatched to students' WhatsApp numbers ({student.whatsappNumber}).
               </p>
             </div>
 

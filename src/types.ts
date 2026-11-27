@@ -162,6 +162,16 @@ export interface ActivityNotification {
   actionTab?: StudentTab;
 }
 
+export interface MonthlyTechnicalActivity {
+  id: string;
+  month: string; // e.g. "November 2026", "October 2026", "September 2026"
+  title: string;
+  category: 'Hackathon' | 'Competitive Programming' | 'Project / Open Source' | 'Certification' | 'Research / Paper';
+  description?: string;
+  proofUrl?: string;
+  dateAdded: string;
+}
+
 export interface StudentRecord {
   id: string;
   name: string;
@@ -170,6 +180,8 @@ export interface StudentRecord {
   email: string;
   avatarUrl: string;
   careerObjective: string;
+  technicalAchievements?: string;
+  monthlyActivities?: MonthlyTechnicalActivity[];
   whatsappNumber: string;
   whatsappConsent: boolean;
   inAppNotifications: boolean;

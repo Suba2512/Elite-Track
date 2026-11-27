@@ -327,8 +327,8 @@ export default function App() {
     if (nextStage === 'Approved' && target) {
       const notif: ActivityNotification = {
         id: `notif-${Date.now()}`,
-        title: `Verified Opportunity: ${target.title}`,
-        message: `Approved by Ganesh Sir (${target.company}) · Deadline ${target.deadline}.`,
+        title: `Opportunity Hub: ${target.title}`,
+        message: `Approved by Dr. B. Shanmuga Priya (bsp@nec.edu.in) · Deadline ${target.deadline}. Dispatched to WhatsApp.`,
         timestamp: 'Just now',
         timeBucket: 'today',
         type: 'opportunity',
@@ -340,8 +340,8 @@ export default function App() {
       const waCount = res.distribution?.whatsappQueuedCount ?? 16;
       triggerToast(
         'success',
-        `${target.company} Opportunity Approved!`,
-        `Published to all 17 students and dispatched via WhatsApp to ${waCount} consented students.`
+        `${target.company} Approved by Dr. B. Shanmuga Priya (bsp@nec.edu.in)!`,
+        `Showcased in Opportunity Hub and dispatched via WhatsApp to ${waCount} consented students at their profile numbers.`
       );
     } else {
       triggerToast(

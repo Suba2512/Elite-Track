@@ -232,9 +232,9 @@ test('calculateStudentOverallScore follows transparent weighted formula', () => 
       { platform: 'CodeChef', solvedCount: 40 },
     ],
   };
-  // (100*1) + (50*3) + (10*5) + (60*2) + (40*1.5) + (14*5)
-  // 100 + 150 + 50 + 120 + 60 + 70 = 550
-  assert.equal(calculateStudentOverallScore(student), 550);
+  // (100*1) + (50*3) + (10*5) + (60*4) + (40*1) + (14*5)
+  // 100 + 150 + 50 + 240 + 40 + 70 = 650
+  assert.equal(calculateStudentOverallScore(student), 650);
 });
 
 test('computeLeaderboard ranks students accurately and assigns podium badges', () => {
@@ -242,7 +242,7 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
     id: 's1',
     name: 'Top Student',
     rollNo: '22CS01',
-    department: 'CSE',
+    department: 'Computer Science & Engineering',
     streakDays: 20,
     weeklyCurrentSolved: 15,
     platforms: [
@@ -255,7 +255,7 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
     id: 's2',
     name: 'Second Student',
     rollNo: '22IT02',
-    department: 'IT',
+    department: 'Information Technology',
     streakDays: 10,
     weeklyCurrentSolved: 5,
     platforms: [
@@ -264,8 +264,20 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
       { platform: 'CodeChef', solvedCount: 10, rating: 1400 },
     ],
   };
+  const s3Ece = {
+    id: 's3',
+    name: 'ECE Student',
+    rollNo: '22EC03',
+    department: 'Electronics & Communication',
+    streakDays: 30,
+    weeklyCurrentSolved: 25,
+    platforms: [
+      { platform: 'LeetCode', easySolved: 150, mediumSolved: 150, hardSolved: 80, solvedCount: 380 },
+    ],
+  };
 
-  const ranked = computeLeaderboard([s2, s1], { dimension: 'overall' });
+  // ECE is excluded - only s1 and s2 are included
+  const ranked = computeLeaderboard([s2, s3Ece, s1], { dimension: 'overall' });
   assert.equal(ranked.length, 2);
   assert.equal(ranked[0].student.id, 's1');
   assert.equal(ranked[0].rank, 1);
@@ -275,7 +287,7 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
   assert.equal(ranked[1].badge, 'silver');
 
   // Department filter
-  const itOnly = computeLeaderboard([s1, s2], { department: 'IT' });
+  const itOnly = computeLeaderboard([s1, s2, s3Ece], { department: 'Information Technology' });
   assert.equal(itOnly.length, 1);
   assert.equal(itOnly[0].student.id, 's2');
 });

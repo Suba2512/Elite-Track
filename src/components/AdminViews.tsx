@@ -703,11 +703,15 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
         <section className="glass-card rounded-[26px] p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2E6F5E]" />
+                <span>Approval Mentor: Dr. B. Shanmuga Priya (bsp@nec.edu.in)</span>
+              </div>
               <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Opportunity Verification Pipeline
+                Opportunity Verification & Approval Hub
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                Automated discovery: Devpost, MyCareernet, Codeforces, LeetCode, CodeChef & CodeGalatta → Verify → Explicit Mentor Approval.
+                Multi-source discovery (Devpost, MyCareernet, Codeforces, LeetCode, CodeChef). Approved exclusively by Dr. B. Shanmuga Priya to showcase in Opportunity Hub and dispatch to student WhatsApp numbers.
               </p>
             </div>
 
@@ -2102,7 +2106,6 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
       'Computer Science & Engineering',
       'Information Technology',
       'Artificial Intelligence & Data Science',
-      'Electronics & Communication',
     ];
 
     const dimensionTabs: { id: LeaderboardDimension; label: string; icon: any }[] = [
@@ -2213,7 +2216,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
               </p>
               <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3] font-mono-num">
                 {leaderboardDimension === 'overall'
-                  ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 2) + (CC Solves × 1.5) + (Streak × 5)'
+                  ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 4) + (CC Solves × 1) + (Streak × 5) · Eligible Cohort: CSE, IT & AI&DS'
                   : leaderboardDimension === 'leetcode'
                   ? 'Ranked strictly by verified LeetCode problem solve count (with Hard problem tie-break)'
                   : leaderboardDimension === 'codeforces'

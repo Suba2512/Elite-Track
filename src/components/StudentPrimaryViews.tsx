@@ -2,18 +2,23 @@ import React, { useState } from 'react';
 import {
   ArrowUpRight,
   Award,
+  BookOpen,
+  Briefcase,
   Calendar,
   CheckCircle2,
   Code2,
   Edit3,
   ExternalLink,
   Flame,
+  FolderPlus,
   GitBranch,
   Plus,
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Target,
   Terminal,
+  Trash2,
   TrendingUp,
   Trophy,
   X,
@@ -22,6 +27,7 @@ import {
   AchievementItem,
   CodingPlatformProfile,
   MentorCommand,
+  MonthlyTechnicalActivity,
   Opportunity,
   StudentRecord,
   StudentTab,
@@ -87,6 +93,72 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
   // Empty state preview toggle for Coding Profiles
   const [previewEmptyProfiles, setPreviewEmptyProfiles] = useState(false);
+
+  // Profile Career Objective & Technical Achievements state
+  const [careerObjectiveText, setCareerObjectiveText] = useState(student.careerObjective || '');
+  const [technicalAchievementsText, setTechnicalAchievementsText] = useState(
+    student.technicalAchievements || ''
+  );
+  const [activeActivityMonth, setActiveActivityMonth] = useState<string>('All');
+  const [showAddActivityForm, setShowAddActivityForm] = useState(false);
+  const [newActivityMonth, setNewActivityMonth] = useState('November 2026');
+  const [newActivityTitle, setNewActivityTitle] = useState('');
+  const [newActivityCategory, setNewActivityCategory] =
+    useState<MonthlyTechnicalActivity['category']>('Competitive Programming');
+  const [newActivityDescription, setNewActivityDescription] = useState('');
+  const [newActivityProofUrl, setNewActivityProofUrl] = useState('');
+
+  const handleSaveCareerObjective = () => {
+    onUpdateStudent({
+      ...student,
+      careerObjective: careerObjectiveText.trim(),
+    });
+    onTriggerToast('success', 'Career Objective Saved', 'Updated your placement profile header.');
+  };
+
+  const handleSaveTechnicalAchievements = () => {
+    onUpdateStudent({
+      ...student,
+      technicalAchievements: technicalAchievementsText.trim(),
+    });
+    onTriggerToast('success', 'Technical Achievements Saved', 'Updated your core technical highlights.');
+  };
+
+  const handleAddMonthlyActivity = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newActivityTitle.trim()) {
+      onTriggerToast('error', 'Missing Title', 'Enter an achievement or activity title.');
+      return;
+    }
+    const newAct: MonthlyTechnicalActivity = {
+      id: `act-${Date.now()}`,
+      month: newActivityMonth,
+      title: newActivityTitle.trim(),
+      category: newActivityCategory,
+      description: newActivityDescription.trim() || undefined,
+      proofUrl: newActivityProofUrl.trim() || undefined,
+      dateAdded: 'Just now',
+    };
+    const existing = student.monthlyActivities || [];
+    onUpdateStudent({
+      ...student,
+      monthlyActivities: [newAct, ...existing],
+    });
+    setNewActivityTitle('');
+    setNewActivityDescription('');
+    setNewActivityProofUrl('');
+    setShowAddActivityForm(false);
+    onTriggerToast('success', 'Activity Logged!', `Saved accomplishment under ${newActivityMonth}.`);
+  };
+
+  const handleRemoveMonthlyActivity = (id: string) => {
+    const updated = (student.monthlyActivities || []).filter((a) => a.id !== id);
+    onUpdateStudent({
+      ...student,
+      monthlyActivities: updated,
+    });
+    onTriggerToast('info', 'Activity Removed', 'Removed achievement from monthly log.');
+  };
 
   const weeklyPct = calculateProgressPercentage(
     student.weeklyCurrentSolved,
@@ -782,10 +854,33 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 </div>
               </div>
 
-              {/* Career Objective Bio */}
-              <p className="text-xs sm:text-sm text-[#242424]/90 dark:text-[#F6F1E9]/90 leading-relaxed max-w-2xl">
-                {student.careerObjective}
-              </p>
+              {/* Live Fetched Coding Counts Badge Row */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {student.platforms.slice(0, 4).map((plat) => (
+                  <span
+                    key={plat.id}
+                    className="px-2.5 py-1 rounded-xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/15 text-[11px] font-medium"
+                  >
+                    <strong className="text-[#1F4959] dark:text-[#CFE0E3]">{plat.platform}:</strong>{' '}
+                    <span className="font-mono-num font-semibold">{plat.solvedCount}</span>
+                    {plat.platform === 'LeetCode' && plat.hardSolved !== undefined && (
+                      <span className="text-[10px] text-[#5C7C89] ml-1">
+                        ({plat.easySolved}e/{plat.mediumSolved}m/{plat.hardSolved}h)
+                      </span>
+                    )}
+                    {plat.platform === 'Codeforces' && plat.rating && (
+                      <span className="text-[10px] text-[#C9825B] ml-1 font-mono-num">
+                        · {plat.rating} R
+                      </span>
+                    )}
+                    {plat.platform === 'CodeChef' && plat.secondaryValue && (
+                      <span className="text-[10px] text-[#D9A441] ml-1">
+                        · {plat.rank || '3★'}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -814,6 +909,376 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               ))}
             </div>
           </div>
+        </section>
+
+        {/* Side-by-Side: Career Objective (Left) & Technical Achievements (Right) */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left Column: Career Objective */}
+          <div className="glass-card rounded-[26px] p-6 space-y-3.5 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] flex items-center justify-center">
+                    <Target className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                      Career Objective & Placement Target
+                    </h2>
+                    <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
+                      Target companies, tech stack focus & career aspirations
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <textarea
+                rows={4}
+                value={careerObjectiveText}
+                onChange={(e) => setCareerObjectiveText(e.target.value)}
+                placeholder="Type your career objective here... e.g. Targeting product engineering roles at Google, Zoho, PayPal specializing in distributed systems."
+                className="w-full mt-2 p-3.5 rounded-2xl bg-white/75 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-xs text-[#242424] dark:text-[#F6F1E9] focus:outline-none focus:ring-2 focus:ring-[#1F4959]/20 leading-relaxed resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-[11px] text-[#5C7C89]">
+                Visible to Placement Mentors & HODs
+              </span>
+              <button
+                type="button"
+                onClick={handleSaveCareerObjective}
+                className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[38px] shadow-sm"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#D9A441]" />
+                <span>Save Objective</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column: Core Technical Achievements */}
+          <div className="glass-card rounded-[26px] p-6 space-y-3.5 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-[#C9825B]/15 text-[#C9825B] flex items-center justify-center">
+                    <Trophy className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                      Core Technical Achievements
+                    </h2>
+                    <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
+                      Hackathon wins, contest ratings, papers & key certifications
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <textarea
+                rows={4}
+                value={technicalAchievementsText}
+                onChange={(e) => setTechnicalAchievementsText(e.target.value)}
+                placeholder="Type your technical achievements here... e.g. Smart India Hackathon Finalist · 240+ LeetCode problems · AWS Cloud Practitioner · Top 5% in college contest."
+                className="w-full mt-2 p-3.5 rounded-2xl bg-white/75 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-xs text-[#242424] dark:text-[#F6F1E9] focus:outline-none focus:ring-2 focus:ring-[#C9825B]/30 leading-relaxed resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-[11px] text-[#5C7C89]">
+                Highlights for campus recruitment dossiers
+              </span>
+              <button
+                type="button"
+                onClick={handleSaveTechnicalAchievements}
+                className="px-4 py-2 rounded-xl bg-[#C9825B] text-white text-xs font-semibold hover:bg-[#b5714c] transition-colors inline-flex items-center gap-1.5 min-h-[38px] shadow-sm"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                <span>Save Achievements</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Month-Wise Technical Activity Log & Achievements Timeline */}
+        <section className="glass-card rounded-[28px] p-6 sm:p-7 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#C9825B]" />
+                <span>Monthly Preparation Progression</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                Month-Wise Technical Activity Log
+              </h2>
+              <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
+                Review and record technical activities, hackathon rounds, and milestones achieved each month.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddActivityForm(!showAddActivityForm)}
+              className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto min-h-[42px] shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{showAddActivityForm ? 'Close Form' : 'Log Monthly Activity'}</span>
+            </button>
+          </div>
+
+          {/* Inline Add Activity Form */}
+          {showAddActivityForm && (
+            <form
+              onSubmit={handleAddMonthlyActivity}
+              className="p-5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-4 shadow-sm"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#1F4959]/10">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#1F4959] dark:text-[#CFE0E3]">
+                  Add Technical Achievement to Monthly Record
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowAddActivityForm(false)}
+                  className="text-xs text-[#5C7C89] hover:text-black"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="act-month" className="block text-xs font-semibold mb-1">
+                    Month & Year
+                  </label>
+                  <select
+                    id="act-month"
+                    value={newActivityMonth}
+                    onChange={(e) => setNewActivityMonth(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs"
+                  >
+                    <option value="November 2026">November 2026</option>
+                    <option value="October 2026">October 2026</option>
+                    <option value="September 2026">September 2026</option>
+                    <option value="August 2026">August 2026</option>
+                    <option value="July 2026">July 2026</option>
+                    <option value="June 2026">June 2026</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="act-cat" className="block text-xs font-semibold mb-1">
+                    Category
+                  </label>
+                  <select
+                    id="act-cat"
+                    value={newActivityCategory}
+                    onChange={(e) =>
+                      setNewActivityCategory(e.target.value as MonthlyTechnicalActivity['category'])
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs"
+                  >
+                    <option value="Competitive Programming">Competitive Programming</option>
+                    <option value="Hackathon">Hackathon</option>
+                    <option value="Project / Open Source">Project / Open Source</option>
+                    <option value="Certification">Certification</option>
+                    <option value="Research / Paper">Research / Paper</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="act-title" className="block text-xs font-semibold mb-1">
+                  Achievement / Activity Title *
+                </label>
+                <input
+                  id="act-title"
+                  type="text"
+                  value={newActivityTitle}
+                  onChange={(e) => setNewActivityTitle(e.target.value)}
+                  placeholder="e.g. Solved 50 Graph BFS/DFS problems on LeetCode or Won 2nd in Hackathon"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="act-desc" className="block text-xs font-semibold mb-1">
+                    Description & Key Learnings (Optional)
+                  </label>
+                  <textarea
+                    id="act-desc"
+                    rows={2}
+                    value={newActivityDescription}
+                    onChange={(e) => setNewActivityDescription(e.target.value)}
+                    placeholder="Briefly describe what you built, algorithmic patterns solved, or contest rank..."
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="act-url" className="block text-xs font-semibold mb-1">
+                    Verification / Proof URL (Optional)
+                  </label>
+                  <input
+                    id="act-url"
+                    type="url"
+                    value={newActivityProofUrl}
+                    onChange={(e) => setNewActivityProofUrl(e.target.value)}
+                    placeholder="https://github.com/... or https://leetcode.com/..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs font-mono-num"
+                  />
+                  <p className="text-[10px] text-[#5C7C89] mt-1">
+                    Direct link to GitHub PR, LeetCode profile, or certificate
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddActivityForm(false)}
+                  className="px-4 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-black/5"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5"
+                >
+                  <FolderPlus className="w-3.5 h-3.5" />
+                  <span>Log Activity</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Month Selector Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1">
+            {(() => {
+              const acts = student.monthlyActivities || [];
+              const rawMonths = acts.map((a) => a.month).filter(Boolean);
+              const standardMonths = ['November 2026', 'October 2026', 'September 2026'];
+              const uniqueMonths = ['All', ...Array.from(new Set([...standardMonths, ...rawMonths]))];
+
+              return uniqueMonths.map((m) => {
+                const count = m === 'All' ? acts.length : acts.filter((a) => a.month === m).length;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setActiveActivityMonth(m)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors shrink-0 inline-flex items-center gap-1.5 ${
+                      activeActivityMonth === m
+                        ? 'bg-[#1F4959] text-white shadow-sm'
+                        : 'bg-white/60 dark:bg-white/5 border border-[#1F4959]/15 text-[#5C7C89] hover:bg-white/90'
+                    }`}
+                  >
+                    <span>{m}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono-num ${
+                        activeActivityMonth === m
+                          ? 'bg-white/20 text-white'
+                          : 'bg-black/5 dark:bg-white/10 text-[#5C7C89]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              });
+            })()}
+          </div>
+
+          {/* Activity Cards List */}
+          {(() => {
+            const acts = student.monthlyActivities || [];
+            const displayActs =
+              activeActivityMonth === 'All'
+                ? acts
+                : acts.filter((a) => a.month === activeActivityMonth);
+
+            if (displayActs.length === 0) {
+              return (
+                <div className="p-8 text-center rounded-2xl bg-white/40 dark:bg-white/5 border border-dashed border-[#1F4959]/20">
+                  <BookOpen className="w-8 h-8 text-[#5C7C89] mx-auto mb-2 opacity-60" />
+                  <p className="text-sm font-bold font-serif-display text-[#1F4959] dark:text-[#CFE0E3]">
+                    No activities logged for {activeActivityMonth}
+                  </p>
+                  <p className="text-xs text-[#5C7C89] mt-1 max-w-sm mx-auto">
+                    Record your hackathons, coding practice streaks, or projects to keep your placement portfolio fresh.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeActivityMonth !== 'All') setNewActivityMonth(activeActivityMonth);
+                      setShowAddActivityForm(true);
+                    }}
+                    className="mt-3.5 px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Log Activity for {activeActivityMonth === 'All' ? 'This Month' : activeActivityMonth}</span>
+                  </button>
+                </div>
+              );
+            }
+
+            return (
+              <div className="space-y-3">
+                {displayActs.map((act) => (
+                  <div
+                    key={act.id}
+                    className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 hover:border-[#1F4959]/30 transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1.5 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#1F4959]/10 dark:bg-white/10 text-[#1F4959] dark:text-[#CFE0E3] text-[10px] font-bold">
+                          {act.month}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-lg bg-[#C9825B]/15 text-[#C9825B] text-[10px] font-semibold">
+                          {act.category}
+                        </span>
+                        <span className="text-[10px] text-[#5C7C89]">
+                          Logged {act.dateAdded}
+                        </span>
+                      </div>
+
+                      <h3 className="text-sm font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                        {act.title}
+                      </h3>
+
+                      {act.description && (
+                        <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] leading-relaxed">
+                          {act.description}
+                        </p>
+                      )}
+
+                      {act.proofUrl && (
+                        <a
+                          href={act.proofUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F4959] dark:text-[#CFE0E3] hover:underline pt-0.5"
+                        >
+                          <span>View Verification / Artifact</span>
+                          <ExternalLink className="w-3 h-3 text-[#C9825B]" />
+                        </a>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label={`Remove ${act.title}`}
+                      onClick={() => handleRemoveMonthlyActivity(act.id)}
+                      className="p-2 rounded-xl text-[#5C7C89] hover:text-[#C9825B] hover:bg-black/5 self-end sm:self-start transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </section>
 
         {/* Instagram Post-Style 3-Column Achievements Grid */}
