@@ -469,7 +469,7 @@ export default function App() {
             <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
               {/* Notification Bell Dropdown */}
               <NotificationBellDropdown
-                role={role === 'student' ? 'student' : 'admin'}
+                role={role}
                 notifications={notifications}
                 onMarkAllRead={() => {
                   setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));

@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, CheckCheck, Sparkles, Zap, Trophy, MessageSquare, ExternalLink, ShieldCheck, X } from 'lucide-react';
-import { ActivityNotification, StudentTab, AdminTab } from '../types';
+import { Bell, CheckCheck, Briefcase, Zap, Trophy, MessageSquare, ExternalLink, ShieldCheck, X } from 'lucide-react';
+import { ActivityNotification, StudentTab, AdminTab, UserRole } from '../types';
 
 interface NotificationBellDropdownProps {
-  role: 'student' | 'admin';
+  role: UserRole | 'admin' | string;
   notifications: ActivityNotification[];
   onMarkAllRead: () => void;
   onNavigateStudentTab?: (tab: StudentTab) => void;
@@ -43,41 +43,7 @@ export const NotificationBellDropdown: React.FC<NotificationBellDropdownProps> =
     };
   }, [isOpen]);
 
-  // Specific role notifications
-  const mentorSpecificNotifications: ActivityNotification[] = [
-    {
-      id: 'mentor-notif-1',
-      title: 'New Student Registration',
-      message: 'Ananya Sharma (717822P101 · AI & DS) registered and linked LeetCode (248) & GitHub (12 repos).',
-      timestamp: '15m ago',
-      timeBucket: 'today',
-      type: 'milestone',
-      unread: true,
-      actionTab: 'students' as any,
-    },
-    {
-      id: 'mentor-notif-2',
-      title: 'Command Submission Received',
-      message: 'Karthik Raja submitted solution for “Dynamic Programming: Grid & Knapsack”. Passed 8/8 tests.',
-      timestamp: '1h ago',
-      timeBucket: 'today',
-      type: 'command',
-      unread: true,
-      actionTab: 'issue-command' as any,
-    },
-    {
-      id: 'mentor-notif-3',
-      title: 'Opportunity Awaiting Verification',
-      message: 'Flipkart GRiD 7.0 Robotics & Software Track is queued for placement cell review and WhatsApp broadcast.',
-      timestamp: '3h ago',
-      timeBucket: 'today',
-      type: 'opportunity',
-      unread: false,
-      actionTab: 'opportunities-pipeline' as any,
-    },
-  ];
-
-  const activeList = role === 'admin' ? mentorSpecificNotifications : notifications;
+  const activeList = notifications || [];
   const unreadCount = activeList.filter((n) => n.unread).length;
 
   const handleNotificationClick = (item: ActivityNotification) => {
@@ -86,7 +52,7 @@ export const NotificationBellDropdown: React.FC<NotificationBellDropdownProps> =
 
     if (role === 'student' && onNavigateStudentTab && item.actionTab) {
       onNavigateStudentTab(item.actionTab);
-    } else if (role === 'admin' && onNavigateAdminTab && item.actionTab) {
+    } else if (onNavigateAdminTab && item.actionTab) {
       onNavigateAdminTab(item.actionTab as any);
     }
 
@@ -100,7 +66,7 @@ export const NotificationBellDropdown: React.FC<NotificationBellDropdownProps> =
       case 'command':
         return <Zap className="w-4 h-4 text-[#1F4959] dark:text-[#CFE0E3]" />;
       case 'opportunity':
-        return <Sparkles className="w-4 h-4 text-[#C9825B]" />;
+        return <Briefcase className="w-4 h-4 text-[#C9825B]" />;
       case 'whatsapp':
         return <MessageSquare className="w-4 h-4 text-[#2E6F5E]" />;
       default:
@@ -137,7 +103,7 @@ export const NotificationBellDropdown: React.FC<NotificationBellDropdownProps> =
           <div className="flex items-center justify-between pb-3 border-b border-[#1F4959]/10 dark:border-white/10">
             <div className="flex items-center gap-2">
               <h4 className="font-serif-display font-bold text-sm text-[#1F4959] dark:text-[#F6F1E9]">
-                {role === 'admin' ? 'Faculty Alerts' : 'Student Notifications'}
+                {role === 'super_admin' ? 'Institutional Activity' : role === 'student' ? 'Student Notifications' : 'Faculty Alerts'}
               </h4>
               {unreadCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-[#C9825B]/15 text-[#C9825B] text-[10px] font-bold">
@@ -223,9 +189,11 @@ export const NotificationBellDropdown: React.FC<NotificationBellDropdownProps> =
           {/* Footer */}
           <div className="pt-2 border-t border-[#1F4959]/10 dark:border-white/10 text-center">
             <span className="text-[10px] text-[#5C7C89]">
-              {role === 'admin'
-                ? 'Faculty & Placement Cell Central Notification Feed'
-                : 'Directives & Opportunities synched with WhatsApp'}
+              {role === 'super_admin' || role === 'principal'
+                ? 'Institutional System Notifications'
+                : role === 'student'
+                ? 'Directives & Opportunities Feed'
+                : 'Faculty & Placement Cell Feed'}
             </span>
           </div>
         </div>
