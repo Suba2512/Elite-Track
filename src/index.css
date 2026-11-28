@@ -52,7 +52,7 @@
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   .btn-tactile {
-    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   }
 
   button:not(:disabled):hover,
@@ -64,7 +64,21 @@
   button:not(:disabled):active,
   [role="button"]:not([aria-disabled="true"]):active,
   .btn-tactile:active {
-    transform: scale(0.96) translateY(0px) !important;
+    transform: scale(0.97) translateY(0px) !important;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed !important;
+    opacity: 0.55 !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Accessible high-contrast focus rings */
+  *:focus-visible {
+    outline: 2px solid #C9825B !important;
+    outline-offset: 2px !important;
   }
 
   h1, h2, h3, .font-serif-display {
@@ -76,6 +90,21 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Institutional Clean Card Tokens */
+.institutional-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dark .institutional-card {
+  background-color: #0E2033;
+  border-color: #1E293B;
+  box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.4);
 }
 
 /* Warm Glassmorphism Surface Tokens */
@@ -132,20 +161,6 @@
 
 .story-ring-amber {
   background: linear-gradient(135deg, #D9A441 0%, #C9825B 100%);
-}
-
-/* Floating animation for cloud popups */
-@keyframes cloud-float {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(0.6deg);
-  }
-}
-
-.animate-cloud-float {
-  animation: cloud-float 3.5s ease-in-out infinite;
 }
 
 /* Subtle Film-Grain Texture Overlay */
