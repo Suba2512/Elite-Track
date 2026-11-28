@@ -67,6 +67,13 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { CompanyMonogram } from './components/Illustrations';
 import { api, DiscoveryObservabilityStats } from './utils/apiClient';
 import { supabase, isSupabaseConfigured, verifyUserEmail } from './utils/supabaseClient';
+import {
+  fetchLiveStudentProfile,
+  persistStudentProfile,
+  fetchLiveCommands,
+  submitCommandReply,
+  createBlankStudentRecord,
+} from './utils/supabaseDataService';
 
 export default function App() {
   // Check localStorage for active session, otherwise default to login
@@ -179,6 +186,47 @@ export default function App() {
       'elite_track_name',
       dbName || user.user_metadata?.full_name || verification.name || userEmail.split('@')[0]
     );
+
+    // 3. Fetch real live student profile and real commands from Supabase
+    if (user?.id) {
+      if (assignedRole === 'student') {
+        const studentRecord = await fetchLiveStudentProfile(
+          user.id,
+          userEmail,
+          dbName || user.user_metadata?.full_name,
+          user.user_metadata?.avatar_url
+        );
+        if (studentRecord) {
+          setStudents((prev) => {
+            const rest = prev.filter((s) => s.id !== studentRecord.id && s.email !== userEmail);
+            return [studentRecord, ...rest];
+          });
+          setSelectedAdminStudent(studentRecord);
+        }
+      } else if (assignedRole === 'admin' && supabase) {
+        try {
+          const { data: dbStudents } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('role', 'student');
+          if (dbStudents && dbStudents.length > 0) {
+            const mappedStudents: StudentRecord[] = dbStudents.map((p) =>
+              createBlankStudentRecord(p.id, p.email, p.full_name, p.avatar_url)
+            );
+            setStudents(mappedStudents);
+            if (mappedStudents.length > 0) {
+              setSelectedAdminStudent(mappedStudents[0]);
+            }
+          }
+        } catch (e) {
+          console.warn('Could not query students in admin view:', e);
+        }
+      }
+
+      // Fetch live commands from Supabase (empty [] if none issued yet!)
+      const liveCmds = await fetchLiveCommands(user.id);
+      setCommands(liveCmds);
+    }
   };
 
   // Core Shared Domain State (End-to-End Wired between Student and Mentor/Admin)
@@ -186,7 +234,9 @@ export default function App() {
   const [selectedAdminStudent, setSelectedAdminStudent] = useState<StudentRecord>(
     INITIAL_STUDENTS[0]
   );
-  const [commands, setCommands] = useState<MentorCommand[]>(INITIAL_COMMANDS);
+  const [commands, setCommands] = useState<MentorCommand[]>(
+    isSupabaseConfigured ? [] : INITIAL_COMMANDS
+  );
   const [opportunities, setOpportunities] = useState<Opportunity[]>(INITIAL_OPPORTUNITIES);
   const [achievements] = useState<AchievementItem[]>(INITIAL_ACHIEVEMENTS);
   const [notifications, setNotifications] = useState<ActivityNotification[]>(
@@ -273,11 +323,14 @@ export default function App() {
     }, 4200);
   };
 
-  const handleUpdateCurrentStudent = (updated: StudentRecord) => {
+  const handleUpdateCurrentStudent = async (updated: StudentRecord) => {
     setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    if (updated.id) {
+      await persistStudentProfile(updated, updated.id);
+    }
   };
 
-  const handleReplyCommand = (
+  const handleReplyCommand = async (
     commandId: string,
     newStatus: CommandStatus,
     newComment: string
@@ -294,10 +347,11 @@ export default function App() {
         'Just now'
       )
     );
+    await submitCommandReply(commandId, currentStudent.id, newStatus, newComment);
     triggerToast(
       'success',
-      `Command marked as "${newStatus}"`,
-      'Ganesh Sir can now see your updated progress note.'
+      `Directive marked as "${newStatus}"`,
+      'Placement mentors can now review your updated progress note.'
     );
   };
 
@@ -305,7 +359,7 @@ export default function App() {
     setCommands((prev) => [newCmd, ...prev]);
     const newNotif: ActivityNotification = {
       id: `notif-${Date.now()}`,
-      title: `Ganesh Sir issued: ${newCmd.title}`,
+      title: `New Directive: ${newCmd.title}`,
       message: `${newCmd.description} · Due ${newCmd.dueDate}. WhatsApp reminder also dispatched.`,
       timestamp: 'Just now',
       timeBucket: 'today',
@@ -373,7 +427,7 @@ export default function App() {
     const notif: ActivityNotification = {
       id: `notif-${Date.now()}`,
       title: `New ${newOpp.company} ${newOpp.category}: ${newOpp.title}`,
-      message: `Added by Ganesh Sir · Deadline ${newOpp.deadline}.`,
+      message: `Verified by Placement Cell · Deadline ${newOpp.deadline}.`,
       timestamp: 'Just now',
       timeBucket: 'today',
       type: 'opportunity',
@@ -1194,7 +1248,7 @@ export default function App() {
             </div>
 
             <div className="flex items-center justify-between text-xs text-[#5C7C89]">
-              <span>Verified by Ganesh Sir (Placement Mentor)</span>
+              <span>Verified by Placement Faculty</span>
               <button
                 type="button"
                 onClick={() => setSelectedAchievement(null)}

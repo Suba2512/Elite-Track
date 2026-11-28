@@ -54,17 +54,25 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
 
   // 6-step Onboarding state
   const [step, setStep] = useState<number>(1);
-  const [name, setName] = useState(student.name);
-  const [rollNo, setRollNo] = useState(student.rollNo);
-  const [department, setDepartment] = useState(student.department);
-  const [careerObjective, setCareerObjective] = useState(student.careerObjective);
+  const [name, setName] = useState(
+    student.name && student.name !== 'Ananya Sundaram' ? student.name : ''
+  );
+  const [rollNo, setRollNo] = useState(
+    student.rollNo && student.rollNo !== '22CS001' ? student.rollNo : ''
+  );
+  const [department, setDepartment] = useState(student.department || 'Computer Science & Engineering');
+  const [careerObjective, setCareerObjective] = useState(
+    student.careerObjective && !student.careerObjective.includes('Fintech software engineer')
+      ? student.careerObjective
+      : ''
+  );
   const [onboardingError, setOnboardingError] = useState('');
 
-  // Coding profile URL inputs with live validation states
-  const [lcUrl, setLcUrl] = useState('https://leetcode.com/u/ananya_sundaram');
-  const [cfUrl, setCfUrl] = useState('https://codeforces.com/profile/ananya_cf');
-  const [ccUrl, setCcUrl] = useState('https://www.codechef.com/users/ananya_cc22');
-  const [ghUrl, setGhUrl] = useState('https://github.com/ananya-dev');
+  // Coding profile URL inputs with live validation states (starts completely clean & empty)
+  const [lcUrl, setLcUrl] = useState('');
+  const [cfUrl, setCfUrl] = useState('');
+  const [ccUrl, setCcUrl] = useState('');
+  const [ghUrl, setGhUrl] = useState('');
   const [checkingPlatform, setCheckingPlatform] = useState<string | null>(null);
   const [platformSyncData, setPlatformSyncData] = useState<Record<string, {
     verified: boolean;
@@ -76,12 +84,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     rating?: number;
     rank?: string;
     message?: string;
-  }>>({
-    LeetCode: { verified: true, handle: 'ananya_sundaram', solvedCount: 248, easySolved: 110, mediumSolved: 110, hardSolved: 28, message: 'Verified @ananya_sundaram · 248 problems solved' },
-    Codeforces: { verified: true, handle: 'ananya_cf', solvedCount: 112, rating: 1342, rank: 'Pupil', message: 'Verified @ananya_cf · 112 problems solved · 1,342 Rating' },
-    CodeChef: { verified: true, handle: 'ananya_cc22', solvedCount: 94, rating: 1680, rank: '3 Star', message: 'Verified @ananya_cc22 · 94 problems solved · 3 Star (1,680)' },
-    GitHub: { verified: true, handle: 'ananya-dev', solvedCount: 42, message: 'Verified @ananya-dev · 42 public repos & contributions' },
-  });
+  }>>({});
 
   const handleVerifyPlatform = async (platformName: string, url: string) => {
     if (!url.trim()) {
@@ -138,18 +141,18 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     }
   };
 
-  // Step 4: Other platforms manual chips
-  const [otherPlatforms, setOtherPlatforms] = useState<{ name: string; count: number }[]>([
-    { name: 'AtCoder', count: 18 },
-    { name: 'TopCoder', count: 7 },
-    { name: 'HackerRank', count: 35 },
-  ]);
+  // Step 4: Other platforms manual chips (starts clean)
+  const [otherPlatforms, setOtherPlatforms] = useState<{ name: string; count: number }[]>([]);
   const [newPlatName, setNewPlatName] = useState('');
   const [newPlatCount, setNewPlatCount] = useState('');
 
   // Step 5: Notifications & WhatsApp
   const [inAppEnabled, setInAppEnabled] = useState(student.inAppNotifications);
-  const [whatsappNumber, setWhatsappNumber] = useState(student.whatsappNumber);
+  const [whatsappNumber, setWhatsappNumber] = useState(
+    student.whatsappNumber && !student.whatsappNumber.includes('98401')
+      ? student.whatsappNumber
+      : ''
+  );
   const [whatsappConsent, setWhatsappConsent] = useState(student.whatsappConsent);
 
   const handleGoogleLogin = async () => {
@@ -255,54 +258,54 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         platform: 'LeetCode',
         handle: lcData?.handle || extractHandle('LeetCode', lcUrl),
         url: lcUrl,
-        solvedCount: lcData?.solvedCount ?? 248,
+        solvedCount: lcData?.solvedCount ?? 0,
         secondaryLabel: 'Contest Rating & Rank',
-        secondaryValue: lcData?.rank || 'Top 15%',
-        verificationType: 'Auto-verified',
-        lastSynced: 'Just now',
+        secondaryValue: lcData?.rank || 'Unrated',
+        verificationType: lcData?.verified ? 'Auto-verified' : 'Self-reported',
+        lastSynced: lcData?.verified ? 'Just now' : 'Pending sync',
         syncStatus: 'synced',
-        easySolved: lcData?.easySolved ?? 110,
-        mediumSolved: lcData?.mediumSolved ?? 110,
-        hardSolved: lcData?.hardSolved ?? 28,
+        easySolved: lcData?.easySolved ?? 0,
+        mediumSolved: lcData?.mediumSolved ?? 0,
+        hardSolved: lcData?.hardSolved ?? 0,
       },
       {
         id: 'plat-cf',
         platform: 'Codeforces',
         handle: cfData?.handle || extractHandle('Codeforces', cfUrl),
         url: cfUrl,
-        solvedCount: cfData?.solvedCount ?? 112,
+        solvedCount: cfData?.solvedCount ?? 0,
         secondaryLabel: 'Peak Rating',
-        secondaryValue: cfData?.rating ? `${cfData.rating} · ${cfData.rank || 'Pupil'}` : '1,342 · Pupil',
-        verificationType: 'Auto-verified',
-        lastSynced: 'Just now',
+        secondaryValue: cfData?.rating ? `${cfData.rating} · ${cfData.rank || 'Unrated'}` : 'Unrated',
+        verificationType: cfData?.verified ? 'Auto-verified' : 'Self-reported',
+        lastSynced: cfData?.verified ? 'Just now' : 'Pending sync',
         syncStatus: 'synced',
-        rating: cfData?.rating ?? 1342,
-        rank: cfData?.rank ?? 'Pupil',
+        rating: cfData?.rating,
+        rank: cfData?.rank,
       },
       {
         id: 'plat-cc',
         platform: 'CodeChef',
         handle: ccData?.handle || extractHandle('CodeChef', ccUrl),
         url: ccUrl,
-        solvedCount: ccData?.solvedCount ?? 94,
+        solvedCount: ccData?.solvedCount ?? 0,
         secondaryLabel: 'Division & Stars',
-        secondaryValue: ccData?.rating ? `${ccData.rank || '3 Star'} (${ccData.rating})` : '3 Star · Div 2 (1,680)',
-        verificationType: 'Auto-verified',
-        lastSynced: 'Just now',
+        secondaryValue: ccData?.rating ? `${ccData.rank || '1 Star'} (${ccData.rating})` : 'Unrated',
+        verificationType: ccData?.verified ? 'Auto-verified' : 'Self-reported',
+        lastSynced: ccData?.verified ? 'Just now' : 'Pending sync',
         syncStatus: 'synced',
-        rating: ccData?.rating ?? 1680,
-        rank: ccData?.rank ?? '3 Star',
+        rating: ccData?.rating,
+        rank: ccData?.rank,
       },
       {
         id: 'plat-gh',
         platform: 'GitHub',
         handle: ghData?.handle || extractHandle('GitHub', ghUrl),
         url: ghUrl,
-        solvedCount: ghData?.solvedCount ?? 42,
+        solvedCount: ghData?.solvedCount ?? 0,
         secondaryLabel: 'Public Repos & PRs',
-        secondaryValue: `${ghData?.solvedCount ?? 42} Repos`,
-        verificationType: 'Auto-verified',
-        lastSynced: 'Just now',
+        secondaryValue: `${ghData?.solvedCount ?? 0} Repos`,
+        verificationType: ghData?.verified ? 'Auto-verified' : 'Self-reported',
+        lastSynced: ghData?.verified ? 'Just now' : 'Pending sync',
         syncStatus: 'synced',
       },
     ];
@@ -368,7 +371,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
             Track. Participate. Achieve.
           </p>
           <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] mt-3 leading-relaxed">
-            Personal placement-prep companion for our 17-student batch, mentored by Ganesh Sir & Department HODs.
+            Institutional placement tracking portal for student cohorts, faculty mentors, and department heads.
           </p>
 
           <div className="w-full mt-7 space-y-2.5">
@@ -641,10 +644,10 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                 <WarmIllustration variant="welcome" className="w-28 h-28 shrink-0" />
                 <div className="space-y-2">
                   <h2 className="text-lg font-semibold font-serif-display">
-                    Your personal space—zero leaderboards, zero peer pressure.
+                    Your personal workspace — track progress, contests, and directives.
                   </h2>
                   <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] leading-relaxed">
-                    Ganesh Sir and your HODs designed Elite Track for our 17-student batch so you can track your own milestones, receive verified Tier-1 hackathons (Google, Nvidia, Zoho, Flipkart), and reply to weekly mentor commands.
+                    Designed for competitive placement tracking: monitor milestones, access faculty-verified opportunities, and manage assigned directives with full clarity.
                   </p>
                 </div>
               </div>
@@ -655,8 +658,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                   <p className="text-[#5C7C89] mt-1">LeetCode, Codeforces, CodeChef & GitHub rings update automatically.</p>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10">
-                  <p className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">2. Mentor Commands</p>
-                  <p className="text-[#5C7C89] mt-1">Reply directly to Ganesh Sir’s weekly problem sets and LLD tasks.</p>
+                  <p className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">2. Mentor Directives</p>
+                  <p className="text-[#5C7C89] mt-1">Track and respond directly to faculty directives and assigned problem sets.</p>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10">
                   <p className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">3. Verified Alerts</p>
@@ -881,7 +884,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                 <div>
                   <p className="text-sm font-semibold">In-App Activity Feed Notifications</p>
                   <p className="text-xs text-[#5C7C89]">
-                    Instant alerts when Ganesh Sir issues a command or approves a hackathon.
+                    Instant notifications when faculty mentors issue directives or verify opportunities.
                   </p>
                 </div>
                 <button
@@ -905,7 +908,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                     <div>
                       <p className="text-sm font-semibold">WhatsApp Deadline & Command Reminders</p>
                       <p className="text-xs text-[#5C7C89]">
-                        Receive official placement reminders from Ganesh Sir on WhatsApp.
+                        Receive official placement alerts and deadline reminders on WhatsApp.
                       </p>
                     </div>
                   </div>
@@ -1026,7 +1029,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
               Track. Participate. Achieve.
             </h1>
             <p className="text-xs sm:text-sm text-[#CFE0E3] mt-3 leading-relaxed">
-              A warm, distraction-free placement workspace crafted for our 17-student college batch, Ganesh Sir, and Department HODs.
+              Institutional placement preparation and progress tracking portal.
             </p>
           </div>
 
@@ -1163,11 +1166,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
               className="w-full py-3 px-5 rounded-2xl bg-[#1F4959] text-white text-sm font-semibold hover:bg-[#163744] transition-colors flex items-center justify-center gap-2 min-h-[48px]"
             >
               <UserCheck className="w-4 h-4" />
-              <span>
-                {role === 'student'
-                  ? 'Sign In as Student (Ananya)'
-                  : 'Sign In as Mentor (Ganesh Sir)'}
-              </span>
+              <span>Sign In to Portal</span>
             </button>
           </form>
 

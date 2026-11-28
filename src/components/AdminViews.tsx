@@ -87,6 +87,8 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
   onPreviewWhatsApp,
   onViewEvidence,
 }) => {
+  const loggedInAdminName =
+    (typeof window !== 'undefined' && localStorage.getItem('elite_track_name')) || 'Placement Mentor';
   const batchStats = computeBatchOverview(students);
   const pendingOpportunities = opportunities.filter(
     (o) => o.pipelineStage === 'Fetched' || o.pipelineStage === 'Verified'
@@ -160,7 +162,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
       title: cmdTitle.trim(),
       description: cmdDescription.trim(),
       dueDate: cmdDueDate.trim() || 'Nov 28, 6:00 PM',
-      assignedBy: 'Ganesh Sir',
+      assignedBy: loggedInAdminName,
       assignedByRole: 'Placement Mentor',
       targetType: cmdTargetType,
       targetStudentId: cmdTargetType === 'individual' ? cmdTargetStudentId : undefined,
@@ -215,7 +217,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
       contestRatingType: newOppCategory === 'Contest' ? (newOppRatingType as any) : undefined,
       eventStart: newOppCategory === 'Contest' ? newOppEventStart : undefined,
       durationText: newOppCategory === 'Contest' ? newOppDuration : undefined,
-      description: `Manually verified and approved by Dr. R. Ganesh for the 17-student batch.`,
+      description: `Verified and approved by Placement Cell.`,
       saved: false,
       remindMe: false,
       tags: ['Mentor Verified', targetPlatform],
@@ -250,17 +252,17 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             <div className="p-1 rounded-full story-ring-active shrink-0">
               <img
                 src={AVATAR_GANESH}
-                alt="Ganesh Sir"
+                alt={loggedInAdminName}
                 referrerPolicy="no-referrer"
                 className="w-16 h-16 rounded-full object-cover"
               />
             </div>
             <div>
               <p className="text-xs font-semibold text-[#C9825B]">
-                Placement Mentor & HOD Console · Batch of 17 Students
+                Placement Mentor & HOD Console
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Welcome, Ganesh Sir
+                Welcome, {loggedInAdminName}
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
                 {batchStats.activeThisWeek} of {batchStats.totalStudents} students logged coding activity this week · {pendingOpportunities.length} opportunities awaiting verification.
@@ -654,7 +656,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             <div className="p-4 rounded-2xl bg-white/70 dark:bg-white/5 border border-[#1F4959]/15 space-y-2">
               <div className="flex items-center justify-between text-xs text-[#5C7C89]">
                 <span className="font-bold text-[#1F4959] dark:text-[#CFE0E3]">
-                  Ganesh Sir (Placement Mentor)
+                  {loggedInAdminName} (Placement Mentor)
                 </span>
                 <span className="text-[#C9825B] font-semibold">Due {cmdDueDate}</span>
               </div>
@@ -669,7 +671,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 <span>
                   Target:{' '}
                   {cmdTargetType === 'all'
-                    ? 'All 17 Students'
+                    ? 'All Cohort Students'
                     : `${targetStudentObj?.name} (${targetStudentObj?.rollNo})`}
                 </span>
                 <span>Attachment: {cmdAttachment || 'None'}</span>
@@ -681,7 +683,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 Automated WhatsApp Dispatch Preview
               </p>
               <p className="text-[#242424]/85 dark:text-[#F6F1E9]/85">
-                “[Elite Track] Ganesh Sir issued a new command: *{cmdTitle || 'Weekly Task'}* (Due {cmdDueDate}). Reply in the app once completed.”
+                “[Elite Track] New placement directive: *{cmdTitle || 'Weekly Task'}* (Due {cmdDueDate}). Reply in the app once completed.”
               </p>
             </div>
           </div>
@@ -1268,7 +1270,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
 
               <div className="p-4 rounded-2xl bg-[#EFEAE2] dark:bg-[#075E54]/20 border border-[#25D366]/30 text-xs text-[#128C7E] dark:text-[#E8F5E9] font-mono whitespace-pre-wrap leading-relaxed">
                 {previewText ||
-                  `*NEW COMPANY HACKATHON*\n\n*Event:* ${previewOpp.title}\n*Company:* ${previewOpp.company}\n*Eligibility:* ${previewOpp.eligibility}\n*Registration Deadline:* ${previewOpp.deadline}\n\n*Registration Link:*\n${previewOpp.registrationUrl}\n\n_Approved by Elite Track Mentor (Dr. R. Ganesh)_`}
+                  `*NEW COMPANY HACKATHON*\n\n*Event:* ${previewOpp.title}\n*Company:* ${previewOpp.company}\n*Eligibility:* ${previewOpp.eligibility}\n*Registration Deadline:* ${previewOpp.deadline}\n\n*Registration Link:*\n${previewOpp.registrationUrl}\n\n_Approved by Elite Track Placement Faculty_`}
               </div>
 
               <p className="text-[11px] text-[#5C7C89]">
@@ -2025,7 +2027,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                   WhatsApp Template Preview ({annAudience})
                 </p>
                 <p className="font-mono-num text-[11px] leading-relaxed">
-                  *{annTitle}* — {annBody} — Ganesh Sir, Placement Cell
+                  *{annTitle}* — {annBody} — Placement Cell
                 </p>
               </div>
             )}

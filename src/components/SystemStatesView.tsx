@@ -38,10 +38,10 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
     },
     '403': {
       variant: '403',
-      badge: 'Error 403 · Mentor / HOD Restricted Area',
-      title: 'Access reserved for Ganesh Sir & HODs',
+      badge: 'Error 403 · Restricted Area',
+      title: 'Access Restricted to Authorized Faculty',
       message:
-        'This section requires Placement Mentor or Head of Department permissions. Switch to the Admin role if you need to issue commands or approve opportunities.',
+        'This section requires Placement Mentor or Administration permissions. Only verified faculty accounts can access this area.',
       primaryAction: 'Back to My Workspace',
     },
     '500': {
@@ -81,7 +81,7 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
       badge: 'Permission Notice · Notification Channel',
       title: 'WhatsApp & Browser Push Permissions Paused',
       message:
-        'You opted out of WhatsApp or browser push alerts. You will still receive all command updates from Ganesh Sir inside your in-app activity feed.',
+        'You opted out of WhatsApp or browser push alerts. You will still receive all command updates inside your in-app activity feed.',
       primaryAction: 'Update Preferences & Return',
     },
   };

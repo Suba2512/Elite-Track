@@ -650,10 +650,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                    Active Commands from Ganesh Sir & HODs
+                    Active Mentor Directives
                   </h2>
                   <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                    Update your status or leave a solution note before the cutoff
+                    Tasks and problem sets assigned by placement faculty
                   </p>
                 </div>
                 <button
@@ -666,48 +666,58 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               </div>
 
               <div className="space-y-3">
-                {commands.slice(0, 2).map((cmd) => (
-                  <div
-                    key={cmd.id}
-                    className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                        <span className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
-                          {cmd.assignedBy}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>Due {cmd.dueDate}</span>
-                        <span aria-hidden="true">·</span>
-                        <span
-                          className={`font-semibold ${
-                            cmd.myStatus === 'Done'
-                              ? 'text-[#2E6F5E] dark:text-[#7CD4B8]'
-                              : cmd.myStatus === 'In progress'
-                              ? 'text-[#D9A441]'
-                              : 'text-[#C9825B]'
-                          }`}
-                        >
-                          Status: {cmd.myStatus}
-                        </span>
-                      </div>
-                      <h3 className="text-sm sm:text-base font-semibold text-[#242424] dark:text-[#F6F1E9]">
-                        {cmd.title}
-                      </h3>
-                      <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] line-clamp-1">
-                        {cmd.myComment ? `Your reply: “${cmd.myComment}”` : cmd.description}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onOpenCommandReply(cmd)}
-                      className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shrink-0 min-h-[40px]"
+                {commands.length > 0 ? (
+                  commands.slice(0, 2).map((cmd) => (
+                    <div
+                      key={cmd.id}
+                      className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
-                      Reply / Status
-                    </button>
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C7C89] dark:text-[#89A7B3]">
+                          <span className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
+                            {cmd.assignedBy}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>Due {cmd.dueDate}</span>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={`font-semibold ${
+                              cmd.myStatus === 'Done'
+                                ? 'text-[#2E6F5E] dark:text-[#7CD4B8]'
+                                : cmd.myStatus === 'In progress'
+                                ? 'text-[#D9A441]'
+                                : 'text-[#C9825B]'
+                            }`}
+                          >
+                            Status: {cmd.myStatus}
+                          </span>
+                        </div>
+                        <h3 className="text-sm sm:text-base font-semibold text-[#242424] dark:text-[#F6F1E9]">
+                          {cmd.title}
+                        </h3>
+                        <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] line-clamp-1">
+                          {cmd.myComment ? `Your reply: “${cmd.myComment}”` : cmd.description}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenCommandReply(cmd)}
+                        className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shrink-0 min-h-[40px]"
+                      >
+                        Reply / Status
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-6 rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10 text-center py-7">
+                    <CheckCircle2 className="w-6 h-6 text-[#5C7C89]/60 mx-auto mb-2" />
+                    <p className="text-xs font-bold text-[#1F4959] dark:text-[#F6F1E9]">No Active Directives</p>
+                    <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
+                      No commands have been issued yet. When a faculty mentor assigns a task, it will appear here.
+                    </p>
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
@@ -753,7 +763,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Verified Hackathons & Tier-1 Contests
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Verified & approved by Dr. B. Shanmuga Priya (Lead Verifier · bsp@nec.edu.in) & Ganesh Sir · Auto-dispatched via WhatsApp
+                Verified by Dr. B. Shanmuga Priya (Lead Verifier · bsp@nec.edu.in) · Auto-dispatched to student WhatsApp
               </p>
             </div>
             <button
@@ -916,7 +926,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <span aria-hidden="true"> · </span>
                     <span>{student.department}</span>
                     <span aria-hidden="true"> · </span>
-                    <span>Mentor: Ganesh Sir</span>
+                    <span>Placement Cell Track</span>
                   </p>
                 </div>
 
@@ -1502,7 +1512,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               No coding platforms linked yet
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
-              Connect your LeetCode, Codeforces, CodeChef, or GitHub URLs so Ganesh Sir can track your weekly progress automatically.
+              Connect your LeetCode, Codeforces, CodeChef, or GitHub profiles to track your solved counts and ratings automatically.
             </p>
             <button
               type="button"

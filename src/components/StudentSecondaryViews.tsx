@@ -148,7 +148,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 Mentor & HOD Commands
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                Tasks assigned by Ganesh Sir and Department HODs. Reply with your status and solution notes.
+                Directives and problem sets assigned by department faculty and mentors. Submit your progress and notes.
               </p>
             </div>
 
@@ -200,7 +200,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               No {commandTab} commands right now
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
-              You’re all caught up on Ganesh Sir’s problem sets! Use this free window to upsolve your latest Codeforces or LeetCode contest.
+              No directives in this view. Check back when placement mentors issue tasks, or practice on your connected coding profiles.
             </p>
             {previewEmptyCommands && (
               <button
@@ -2135,7 +2135,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               Your first achievement tile is right around the corner
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
-              Complete your first 7-day coding streak or finish Ganesh Sir’s weekly DP command to unlock your first verified post tile.
+              Complete coding consistency streaks and problem set directives to unlock your verified milestone tiles.
             </p>
             <button
               type="button"
@@ -2198,7 +2198,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               Activity & Mentor Alerts
             </h1>
             <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-              Commands from Ganesh Sir, newly approved Tier-1 hackathons, and WhatsApp reminder logs.
+              Mentor directives, verified opportunities, and official notification logs.
             </p>
           </div>
           <button
@@ -2440,7 +2440,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               Sign out of your student session?
             </h3>
             <p className="text-xs text-[#5C7C89] mt-2 leading-relaxed">
-              Your coding profile rings and command replies are synced. You can sign back in as a Student or as Ganesh Sir (Admin).
+              Your profile data and coding metrics are securely saved. You can sign back in anytime.
             </p>
             <div className="mt-5 flex gap-2.5">
               <button

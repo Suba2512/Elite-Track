@@ -124,7 +124,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
 
             <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#242424]/85 dark:text-[#F6F1E9]/85">
               <p>
-                Add <strong>Elite Track</strong> to your phone or desktop for instant command alerts from Ganesh Sir and offline access to your coding stats:
+                Add <strong>Elite Track</strong> to your phone or desktop for instant placement alerts, mentor directives, and offline access to your coding stats:
               </p>
               <ol className="list-decimal list-inside space-y-1.5 text-xs bg-white/50 dark:bg-black/25 p-3.5 rounded-2xl border border-[#1F4959]/10 dark:border-white/10">
                 <li>
