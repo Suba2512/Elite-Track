@@ -2623,10 +2623,10 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
               access: 'Branch-Wide Oversight · IT Student Monitoring',
             },
             {
-              designation: 'Faculty Mentor (IT)',
+              designation: 'Faculty Mentor (CSE)',
               role: 'Faculty',
               email: 'bsp@nec.edu.in',
-              dept: 'Information Technology',
+              dept: 'Computer Science & Engineering',
               access: 'Student Cohort Mentorship & Verification',
             },
             {

@@ -762,7 +762,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Verified Hackathons & Tier-1 Contests
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Verified by Dr. B. Shanmuga Priya (Lead Verifier · bsp@nec.edu.in) · Auto-dispatched to student WhatsApp
+                Verified by Dr. B. Shanmuga Priya (CSE Faculty · bsp@nec.edu.in) · Auto-dispatched to student WhatsApp
               </p>
             </div>
             <button

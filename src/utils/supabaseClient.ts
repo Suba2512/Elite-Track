@@ -78,8 +78,8 @@ export const INSTITUTIONAL_ALLOWLIST: ApprovedUserRecord[] = [
   {
     email: 'bsp@nec.edu.in',
     role: 'faculty',
-    department: 'Information Technology',
-    designation: 'Faculty - Information Technology',
+    department: 'Computer Science & Engineering',
+    designation: 'Faculty - Computer Science & Engineering',
   },
   {
     email: 'anithait@nec.edu.in',

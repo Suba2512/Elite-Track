@@ -208,7 +208,7 @@ INSERT INTO public.approved_users (email, role, department, notes) VALUES
   ('hodcse@nec.edu.in', 'hod', 'Computer Science & Engineering', 'HOD - Computer Science & Engineering'),
   ('hodai@nec.edu.in', 'hod', 'Artificial Intelligence & Data Science', 'HOD - Artificial Intelligence & Data Science'),
   ('hodit@nec.edu.in', 'hod', 'Information Technology', 'HOD - Information Technology'),
-  ('bsp@nec.edu.in', 'faculty', 'Information Technology', 'Faculty - Information Technology'),
+  ('bsp@nec.edu.in', 'faculty', 'Computer Science & Engineering', 'Faculty - Computer Science & Engineering'),
   ('anithait@nec.edu.in', 'faculty', 'Information Technology', 'Faculty - Information Technology'),
   ('rampriya-aids@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science'),
   ('naskat@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science')
