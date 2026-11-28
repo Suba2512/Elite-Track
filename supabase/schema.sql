@@ -8,7 +8,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 DO $$ BEGIN
-  CREATE TYPE user_role AS ENUM ('student', 'faculty', 'super_admin');
+  CREATE TYPE user_role AS ENUM ('student', 'faculty', 'hod', 'principal', 'super_admin');
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
@@ -781,34 +781,37 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 REVOKE ALL ON FUNCTION public.bootstrap_initial_super_admin FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.bootstrap_initial_super_admin TO service_role;
 
--- 7. PRE-SEED APPROVED ROSTER (Super Admin & 10 Faculty Members)
-INSERT INTO public.approved_users (email, role, full_name, notes) VALUES
-  ('smslgr2512@gmail.com', 'super_admin', 'Suba', 'Lead Developer & Super Admin'),
-  ('ganesh@uniqshift.com', 'faculty', 'Prof. Ganesh Sir', 'Lead Placement Mentor'),
-  ('principal@nec.edu.in', 'faculty', 'Dr. K. Kalidasa Murugavel', 'Principal'),
-  ('deanrd@nec.edu.in', 'faculty', 'Dr. Shenbagavalli', 'Dean R&D'),
-  ('hodcse@nec.edu.in', 'faculty', 'Dr. V. Gomathi', 'HOD - CSE'),
-  ('hodai@nec.edu.in', 'faculty', 'Dr. L. Jerart Julus', 'HOD - AI&DS'),
-  ('hodit@nec.edu.in', 'faculty', 'Dr. D. Manimegalai', 'HOD - IT'),
-  ('bsp@nec.edu.in', 'faculty', 'Dr. B. Shanmuga Priya', 'Associate Professor - IT (Lead Verifier)'),
-  ('anithait@nec.edu.in', 'faculty', 'Prof. Anitha', 'Senior Faculty - IT'),
-  ('rampriya-aids@nec.edu.in', 'faculty', 'Prof. Rampriya', 'Senior Faculty - AI&DS'),
-  ('naskat@nec.edu.in', 'faculty', 'Dr. J. Naskath', 'Associate Professor - AI&DS')
+-- 7. PRE-SEED APPROVED ROSTER (Super Admin, Principal, HODs, & Faculty Mentors)
+ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS department TEXT;
+
+INSERT INTO public.approved_users (email, role, full_name, department, notes) VALUES
+  ('smslgr2512@gmail.com', 'super_admin', 'Suba', 'Administration', 'Lead Developer & Root Super Admin'),
+  ('principal@nec.edu.in', 'principal', 'Dr. K. Kalidasa Murugavel', 'Administration', 'Principal & Institutional Head'),
+  ('deanrd@nec.edu.in', 'faculty', 'Dr. Shenbagavalli', 'Research & Development', 'Dean R&D'),
+  ('hodcse@nec.edu.in', 'hod', 'Dr. V. Gomathi', 'Computer Science & Engineering', 'HOD - Computer Science & Engineering'),
+  ('hodai@nec.edu.in', 'hod', 'Dr. L. Jerart Julus', 'Artificial Intelligence & Data Science', 'HOD - Artificial Intelligence & Data Science'),
+  ('hodit@nec.edu.in', 'hod', 'Dr. D. Manimegalai', 'Information Technology', 'HOD - Information Technology'),
+  ('bsp@nec.edu.in', 'faculty', 'Dr. B. Shanmuga Priya', 'Information Technology', 'Associate Professor - IT (Lead Verifier)'),
+  ('ganesh@uniqshift.com', 'faculty', 'Prof. Ganesh', 'Placement Cell', 'Lead Placement Mentor'),
+  ('anithait@nec.edu.in', 'faculty', 'Prof. Anitha', 'Information Technology', 'Senior Faculty - IT'),
+  ('rampriya-aids@nec.edu.in', 'faculty', 'Prof. Rampriya', 'Artificial Intelligence & Data Science', 'Senior Faculty - AI&DS'),
+  ('naskat@nec.edu.in', 'faculty', 'Dr. J. Naskath', 'Artificial Intelligence & Data Science', 'Associate Professor - AI&DS')
 ON CONFLICT (email) DO UPDATE SET
   role = EXCLUDED.role,
   full_name = EXCLUDED.full_name,
+  department = EXCLUDED.department,
   notes = EXCLUDED.notes;
 
--- 8. AUTH TRIGGER: DYNAMIC SELF-REGISTRATION & FACULTY RECOGNITION
--- Welcomes any student signing in via Google and provisions their profile for first-time onboarding.
+-- 8. AUTH TRIGGER: DYNAMIC SELF-REGISTRATION & INSTITUTIONAL ROLE RESOLUTION
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER AS $$
 DECLARE
   v_approved public.approved_users%ROWTYPE;
   v_role public.profiles.role%TYPE := 'student';
   v_name TEXT;
+  v_dept TEXT := 'Computer Science & Engineering';
 BEGIN
-  -- 1. Check if the user is a registered faculty or super admin
+  -- 1. Check if the user is a registered faculty, HOD, principal, or super admin
   SELECT * INTO v_approved
   FROM public.approved_users
   WHERE LOWER(email) = LOWER(NEW.email);
@@ -816,8 +819,9 @@ BEGIN
   IF FOUND THEN
     v_role := v_approved.role;
     v_name := v_approved.full_name;
+    v_dept := COALESCE(v_approved.department, 'Administration');
   ELSE
-    -- Any student signing in via Google is welcomed automatically
+    -- Any student signing in via Google or Email is welcomed automatically
     v_role := 'student';
     v_name := COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.raw_user_meta_data->>'name', split_part(NEW.email, '@', 1));
   END IF;
@@ -833,13 +837,14 @@ BEGIN
     v_name,
     NEW.raw_user_meta_data->>'avatar_url',
     NULL,
-    NULL,
-    CASE WHEN v_role = 'faculty' OR v_role = 'super_admin' THEN TRUE ELSE FALSE END,
+    v_dept,
+    CASE WHEN v_role IN ('faculty', 'hod', 'principal', 'super_admin') THEN TRUE ELSE FALSE END,
     FALSE -- Privacy-first: WhatsApp consent is strictly opt-in by student
   )
   ON CONFLICT (id) DO UPDATE SET
     avatar_url = COALESCE(EXCLUDED.avatar_url, public.profiles.avatar_url),
     full_name = COALESCE(EXCLUDED.full_name, public.profiles.full_name),
+    department = COALESCE(public.profiles.department, EXCLUDED.department),
     updated_at = NOW();
 
   RETURN NEW;

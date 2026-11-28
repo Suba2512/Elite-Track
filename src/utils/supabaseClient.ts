@@ -1,59 +1,124 @@
 /**
- * Elite Track Supabase Client Configuration
- * Safely handles live Supabase connectivity with offline/demo resilience.
+ * Elite Track Supabase Client Configuration & Secure Identity Engine
+ * Complies with PRODUCTION_READINESS_AUDIT.md (SEC-01, SEC-02, SEC-03, SEC-04)
  */
 
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
+import { UserRole } from '../types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+const supabaseAnonKey =
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  '';
 
 export const isSupabaseConfigured = Boolean(
-  supabaseUrl && 
-  supabaseAnonKey && 
+  supabaseUrl &&
+  supabaseAnonKey &&
   !supabaseUrl.includes('your-project-id')
 );
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
   : null;
 
 /**
- * Approved Faculty & Super Admin Allowlist for instant validation & fallback
+ * Institutional Pre-Registered Allowlist
  */
-export const PRE_REGISTERED_FACULTY_EMAILS = [
-  'smslgr2512@gmail.com', // Project Owner & Super Admin
-  'ganesh@uniqshift.com',
-  'principal@nec.edu.in',
-  'deanrd@nec.edu.in',
-  'hodcse@nec.edu.in',
-  'hodai@nec.edu.in',
-  'hodit@nec.edu.in',
-  'bsp@nec.edu.in',
-  'anithait@nec.edu.in',
-  'rampriya-aids@nec.edu.in',
-  'naskat@nec.edu.in',
-];
-
-/**
- * Validates whether an email is allowlisted as faculty / admin
- */
-export function checkFacultyAllowlist(email: string): boolean {
-  return PRE_REGISTERED_FACULTY_EMAILS.includes(email.trim().toLowerCase());
+export interface ApprovedUserRecord {
+  email: string;
+  role: UserRole;
+  name: string;
+  department: string;
 }
+
+export const INSTITUTIONAL_ALLOWLIST: ApprovedUserRecord[] = [
+  {
+    email: 'smslgr2512@gmail.com',
+    role: 'super_admin',
+    name: 'Suba',
+    department: 'Administration',
+  },
+  {
+    email: 'principal@nec.edu.in',
+    role: 'principal',
+    name: 'Dr. K. Kalidasa Murugavel',
+    department: 'Administration',
+  },
+  {
+    email: 'deanrd@nec.edu.in',
+    role: 'faculty',
+    name: 'Dr. Shenbagavalli',
+    department: 'Research & Development',
+  },
+  {
+    email: 'hodcse@nec.edu.in',
+    role: 'hod',
+    name: 'Dr. V. Gomathi',
+    department: 'Computer Science & Engineering',
+  },
+  {
+    email: 'hodai@nec.edu.in',
+    role: 'hod',
+    name: 'Dr. L. Jerart Julus',
+    department: 'Artificial Intelligence & Data Science',
+  },
+  {
+    email: 'hodit@nec.edu.in',
+    role: 'hod',
+    name: 'Dr. D. Manimegalai',
+    department: 'Information Technology',
+  },
+  {
+    email: 'bsp@nec.edu.in',
+    role: 'faculty',
+    name: 'Dr. B. Shanmuga Priya',
+    department: 'Information Technology',
+  },
+  {
+    email: 'ganesh@uniqshift.com',
+    role: 'faculty',
+    name: 'Prof. Ganesh',
+    department: 'Placement Cell',
+  },
+  {
+    email: 'anithait@nec.edu.in',
+    role: 'faculty',
+    name: 'Prof. Anitha',
+    department: 'Information Technology',
+  },
+  {
+    email: 'rampriya-aids@nec.edu.in',
+    role: 'faculty',
+    name: 'Prof. Rampriya',
+    department: 'Artificial Intelligence & Data Science',
+  },
+  {
+    email: 'naskat@nec.edu.in',
+    role: 'faculty',
+    name: 'Dr. J. Naskath',
+    department: 'Artificial Intelligence & Data Science',
+  },
+];
 
 /**
  * Sign in using Supabase Google OAuth
  */
 export async function signInWithGoogle() {
   if (!supabase) {
-    throw new Error('Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.');
+    throw new Error('Supabase client is not configured.');
   }
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: window.location.origin,
+      redirectTo: `${window.location.origin}`,
       queryParams: {
         access_type: 'offline',
         prompt: 'consent',
@@ -66,72 +131,123 @@ export async function signInWithGoogle() {
 }
 
 /**
- * Check if an email is registered in approved_users (from Supabase or local allowlist)
- * Role is strictly derived from the email identity — no manual switching.
+ * Real email and password authentication
  */
-export async function verifyUserEmail(
-  email: string
-): Promise<{ approved: boolean; role: 'student' | 'faculty'; name?: string; message?: string }> {
-  const cleanEmail = email.trim().toLowerCase();
-
-  // 1. Check pre-registered faculty & super admin allowlist
-  if (checkFacultyAllowlist(cleanEmail)) {
-    let facultyName = 'Faculty Member';
-    if (cleanEmail === 'smslgr2512@gmail.com') facultyName = 'Suba (Super Admin)';
-    else if (cleanEmail === 'ganesh@uniqshift.com') facultyName = 'Prof. Ganesh (Placement Mentor)';
-    else if (cleanEmail === 'principal@nec.edu.in') facultyName = 'Dr. K. Kalidasa Murugavel';
-    else if (cleanEmail === 'deanrd@nec.edu.in') facultyName = 'Dr. Shenbagavalli';
-    else if (cleanEmail === 'hodcse@nec.edu.in') facultyName = 'Dr. V. Gomathi';
-    else if (cleanEmail === 'hodai@nec.edu.in') facultyName = 'Dr. L. Jerart Julus';
-    else if (cleanEmail === 'hodit@nec.edu.in') facultyName = 'Dr. D. Manimegalai';
-    else if (cleanEmail === 'bsp@nec.edu.in') facultyName = 'Dr. B. Shanmuga Priya';
-    else if (cleanEmail === 'anithait@nec.edu.in') facultyName = 'Prof. Anitha';
-    else if (cleanEmail === 'rampriya-aids@nec.edu.in') facultyName = 'Prof. Rampriya';
-    else if (cleanEmail === 'naskat@nec.edu.in') facultyName = 'Dr. J. Naskath';
-
-    return {
-      approved: true,
-      role: 'faculty',
-      name: facultyName,
-    };
+export async function signInWithPasswordAuth(email: string, pass: string) {
+  if (!supabase) {
+    throw new Error('Supabase client is not configured.');
   }
 
-  // 2. If Supabase is connected, query the approved_users table
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password: pass,
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Request password recovery email with institutional redirect
+ */
+export async function requestPasswordReset(email: string) {
+  if (!supabase) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const redirectUrl = `${window.location.origin}/?reset=true`;
+  const { data, error } = await supabase.auth.resetPasswordForEmail(
+    email.trim().toLowerCase(),
+    { redirectTo: redirectUrl }
+  );
+
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Updates password for an authenticated or recovery-linked session
+ */
+export async function updateUserPassword(newPass: string) {
+  if (!supabase) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const { data, error } = await supabase.auth.updateUser({
+    password: newPass,
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Resolves verified institutional role from Supabase database or institutional allowlist
+ */
+export async function resolveUserIdentity(user: User): Promise<{
+  role: UserRole;
+  fullName: string;
+  department: string;
+  onboardingCompleted: boolean;
+}> {
+  const cleanEmail = (user.email || '').trim().toLowerCase();
+
+  // 1. Check database profile first
   if (supabase) {
     try {
-      const { data, error } = await supabase
-        .from('approved_users')
-        .select('role, is_active, full_name')
-        .eq('email', cleanEmail)
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('role, full_name, department, onboarding_completed')
+        .eq('id', user.id)
         .maybeSingle();
 
-      if (error) {
-        console.warn('Supabase query error:', error.message);
-      } else if (data && data.is_active) {
+      if (!error && profile && profile.role) {
         return {
-          approved: true,
-          role: data.role === 'student' ? 'student' : 'faculty',
-          name: data.full_name || undefined,
+          role: profile.role as UserRole,
+          fullName: profile.full_name || cleanEmail.split('@')[0],
+          department: profile.department || 'Computer Science & Engineering',
+          onboardingCompleted: profile.onboarding_completed ?? false,
         };
       }
-    } catch (e) {
-      console.warn('Could not query approved_users:', e);
+    } catch (err) {
+      console.warn('[resolveUserIdentity] Error querying profiles:', err);
     }
   }
 
-  // 3. Other valid email addresses default strictly to student
-  if (cleanEmail.includes('@')) {
-    const rawName = cleanEmail.split('@')[0];
-    const formattedName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  // 2. Check institutional allowlist
+  const allowlisted = INSTITUTIONAL_ALLOWLIST.find(
+    (u) => u.email.toLowerCase() === cleanEmail
+  );
+
+  if (allowlisted) {
     return {
-      approved: true,
-      role: 'student',
-      name: formattedName,
+      role: allowlisted.role,
+      fullName: allowlisted.name,
+      department: allowlisted.department,
+      onboardingCompleted: true,
     };
   }
 
+  // 3. Default for all other verified college student Google/Email accounts
+  const rawName =
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name ||
+    cleanEmail.split('@')[0];
+  const formattedName =
+    rawName.charAt(0).toUpperCase() + rawName.slice(1);
+
   return {
-    approved: false,
-    message: 'Please enter a valid email address.',
+    role: 'student',
+    fullName: formattedName,
+    department: 'Computer Science & Engineering',
+    onboardingCompleted: false,
   };
+}
+
+/**
+ * Validates email format
+ */
+export function isValidCollegeEmail(email: string): boolean {
+  const trimmed = email.trim().toLowerCase();
+  return trimmed.includes('@') && trimmed.includes('.');
 }

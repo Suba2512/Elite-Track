@@ -1,25 +1,26 @@
-export type UserRole = 'student' | 'faculty' | 'super_admin' | 'admin';
+export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'super_admin';
 
 export type AuthScreen =
-  | 'splash'
   | 'login'
   | 'forgot-password'
-  | 'otp-verify'
-  | 'reset-success'
-  | 'session-expired'
+  | 'reset-password'
   | 'onboarding'
   | 'authenticated';
 
 export type StudentTab =
   | 'home'
   | 'profile'
+  | 'academic'
   | 'coding-profiles'
-  | 'analytics'
+  | 'skills'
+  | 'projects'
+  | 'certifications'
+  | 'achievements'
   | 'commands'
   | 'opportunities'
   | 'calendar'
-  | 'achievements'
   | 'notifications'
+  | 'analytics'
   | 'settings';
 
 export type AdminTab =
@@ -32,6 +33,23 @@ export type AdminTab =
   | 'announcements'
   | 'analytics'
   | 'leaderboards'
+  | 'settings';
+
+export type HodTab =
+  | 'overview'
+  | 'cohort'
+  | 'faculty-oversight'
+  | 'directives'
+  | 'reports'
+  | 'opportunities'
+  | 'settings';
+
+export type PrincipalTab =
+  | 'overview'
+  | 'departments'
+  | 'placement-readiness'
+  | 'contests-hackathons'
+  | 'institutional-reports'
   | 'settings';
 
 export type SystemStateScreen =
@@ -61,6 +79,8 @@ export interface CodingPlatformProfile {
   easySolved?: number;
   mediumSolved?: number;
   hardSolved?: number;
+  rating?: number;
+  rank?: string;
   streakDays?: number;
 }
 
@@ -82,7 +102,8 @@ export interface MentorCommand {
   dueDate: string;
   assignedBy: string;
   assignedByRole: string;
-  targetType: 'all' | 'individual';
+  targetType: 'all' | 'individual' | 'department';
+  targetDepartment?: string;
   targetStudentId?: string;
   attachments: string[];
   createdAt: string;
@@ -91,7 +112,7 @@ export interface MentorCommand {
   studentReplies: StudentCommandReply[];
 }
 
-export type OpportunityCategory = 'Hackathon' | 'Contest';
+export type OpportunityCategory = 'Hackathon' | 'Contest' | 'Hiring Challenge' | 'Internship' | 'Workshop';
 export type PipelineStage = 'Fetched' | 'Verified' | 'Approved' | 'Rejected';
 
 export type EventStatus =
@@ -139,25 +160,99 @@ export interface Opportunity {
   confidenceScore?: number;
 }
 
+export interface AcademicRecord {
+  id: string;
+  studentId: string;
+  semester: number;
+  gpa: number;
+  cgpa: number;
+  standing: 'Good Standing' | 'Academic Probation' | 'Distinction' | 'Dean\'s List';
+  arrearsCount: number;
+  remarks?: string;
+  updatedAt: string;
+}
+
+export interface StudentSkill {
+  id: string;
+  studentId: string;
+  skillName: string;
+  category: 'Core Programming' | 'Web & Cloud' | 'AI & Data Science' | 'Systems & Networking' | 'Tools & DevOps';
+  proficiency: 'Beginner' | 'Intermediate' | 'Advanced' | 'Proficient';
+  verifiedByMentor: boolean;
+  verifierId?: string;
+}
+
+export interface StudentProject {
+  id: string;
+  studentId: string;
+  title: string;
+  description: string;
+  techStack: string[];
+  githubUrl?: string;
+  demoUrl?: string;
+  verifiedByMentor: boolean;
+  verifierId?: string;
+  createdAt: string;
+}
+
+export interface StudentCertification {
+  id: string;
+  studentId: string;
+  title: string;
+  issuingOrg: string;
+  issueDate?: string;
+  expiryDate?: string;
+  credentialId?: string;
+  credentialUrl?: string;
+  verifiedByMentor: boolean;
+}
+
 export interface AchievementItem {
   id: string;
+  studentId?: string;
   title: string;
   subtitle: string;
   date: string;
   platform: string;
-  category: 'Milestone' | 'Hackathon' | 'Streak' | 'Contest';
+  category: 'Milestone' | 'Hackathon' | 'Streak' | 'Contest' | 'Paper / Research' | 'Project Exhibition' | 'Honor / Award';
   metricText: string;
   reflection: string;
   verifiedByMentor: boolean;
+  status?: 'pending_verification' | 'verified' | 'rejected';
+}
+
+export interface PersistentContest {
+  id: string;
+  externalId: string;
+  platform: 'LeetCode' | 'Codeforces' | 'CodeChef';
+  title: string;
+  startTime: string; // ISO UTC
+  endTime: string;   // ISO UTC
+  durationSeconds: number;
+  officialUrl: string;
+  status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
+  ratingType: 'Rated' | 'Unrated';
+  lastSyncedAt: string;
+}
+
+export interface ContestReminder {
+  id: string;
+  studentId: string;
+  contestId: string;
+  reminderOffsetMinutes: 10 | 30 | 60 | 1440;
+  channel: 'in_app' | 'email';
+  scheduledAt: string;
+  status: 'pending' | 'delivered' | 'cancelled';
 }
 
 export interface ActivityNotification {
   id: string;
+  recipientId?: string;
   title: string;
   message: string;
   timestamp: string;
   timeBucket: 'today' | 'earlier';
-  type: 'command' | 'opportunity' | 'milestone' | 'whatsapp';
+  type: 'directive' | 'opportunity' | 'achievement' | 'contest_reminder' | 'announcement' | 'whatsapp';
   unread: boolean;
   actionTab?: StudentTab;
 }
@@ -181,9 +276,15 @@ export interface StudentRecord {
   avatarUrl: string;
   careerObjective: string;
   technicalAchievements?: string;
+  academicCgpa?: number;
+  academicRecords?: AcademicRecord[];
+  skills?: StudentSkill[];
+  projects?: StudentProject[];
+  certifications?: StudentCertification[];
   monthlyActivities?: MonthlyTechnicalActivity[];
   whatsappNumber: string;
   whatsappConsent: boolean;
+  whatsappVerified?: boolean;
   inAppNotifications: boolean;
   streakDays: number;
   weeklyTargetSolved: number;

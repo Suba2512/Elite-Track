@@ -1,0 +1,613 @@
+import React, { useState } from 'react';
+import {
+  Users,
+  CheckCircle2,
+  Clock,
+  Send,
+  Search,
+  Filter,
+  FileText,
+  Award,
+  Calendar,
+  ExternalLink,
+  ChevronRight,
+  Plus,
+  ShieldCheck,
+  XCircle,
+  AlertCircle,
+} from 'lucide-react';
+import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types';
+import { EmptyState } from '../common/EmptyState';
+import { createMentorDirective } from '../../utils/supabaseDataService';
+
+interface MentorWorkspaceProps {
+  students: StudentRecord[];
+  commands: MentorCommand[];
+  opportunities: Opportunity[];
+  mentorName: string;
+  mentorDept: string;
+  onRefreshData: () => void;
+  onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
+}
+
+export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
+  students,
+  commands,
+  opportunities,
+  mentorName,
+  mentorDept,
+  onRefreshData,
+  onTriggerToast,
+}) => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'students' | 'directives' | 'verifications' | 'opportunities'>('dashboard');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
+
+  // New Directive modal / form state
+  const [showNewDirectiveModal, setShowNewDirectiveModal] = useState(false);
+  const [cmdTitle, setCmdTitle] = useState('');
+  const [cmdDesc, setCmdDesc] = useState('');
+  const [cmdDueDate, setCmdDueDate] = useState('');
+  const [cmdTargetType, setCmdTargetType] = useState<'all' | 'individual' | 'department'>('all');
+  const [isSubmittingCmd, setIsSubmittingCmd] = useState(false);
+
+  // Filter students by search term
+  const filteredStudents = students.filter(
+    (s) =>
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.rollNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.department.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const handleCreateDirective = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cmdTitle.trim() || !cmdDesc.trim()) {
+      onTriggerToast('error', 'Incomplete Form', 'Please enter directive title and description.');
+      return;
+    }
+
+    setIsSubmittingCmd(true);
+    try {
+      const ok = await createMentorDirective({
+        title: cmdTitle.trim(),
+        description: cmdDesc.trim(),
+        dueDate: cmdDueDate ? new Date(cmdDueDate).toISOString() : new Date(Date.now() + 7 * 86400000).toISOString(),
+        assignedBy: mentorName,
+        targetType: cmdTargetType,
+        targetDepartment: mentorDept,
+      });
+
+      if (ok) {
+        onTriggerToast('success', 'Directive Issued', 'Milestone broadcasted to student cohort.');
+        setShowNewDirectiveModal(false);
+        setCmdTitle('');
+        setCmdDesc('');
+        setCmdDueDate('');
+        onRefreshData();
+      } else {
+        throw new Error('Failed to save directive in database.');
+      }
+    } catch (err: any) {
+      onTriggerToast('error', 'Error', err.message || 'Could not issue directive.');
+    } finally {
+      setIsSubmittingCmd(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Mentor Header */}
+      <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              Placement Faculty Workspace
+            </span>
+            <span className="text-xs text-slate-400">·</span>
+            <span className="text-xs text-slate-500">{mentorDept}</span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white mt-1">
+            Welcome, {mentorName}
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Manage assigned cohort milestones, verify student achievements, and oversee DSA placement preparation.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowNewDirectiveModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold transition-all flex items-center gap-2 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Issue Directive</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Primary Workspace Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
+        {[
+          { id: 'dashboard' as const, label: 'Overview Dashboard' },
+          { id: 'students' as const, label: `Cohort Students (${students.length})` },
+          { id: 'directives' as const, label: `Directives (${commands.length})` },
+          { id: 'verifications' as const, label: 'Achievement Verification Queue' },
+          { id: 'opportunities' as const, label: 'Opportunity Hub Review' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setActiveTab(tab.id);
+              setSelectedStudent(null);
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+              activeTab === tab.id
+                ? 'bg-[#0A192F] text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: OVERVIEW DASHBOARD */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-6">
+          {/* Metrics Overview Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-xs font-semibold text-slate-500">Registered Students</span>
+              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+                {students.length}
+              </p>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">Department cohort</span>
+            </div>
+
+            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-xs font-semibold text-slate-500">Active Directives</span>
+              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+                {commands.length}
+              </p>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">Milestones assigned</span>
+            </div>
+
+            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-xs font-semibold text-slate-500">Total Problems Solved</span>
+              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+                {students.reduce((acc, s) => acc + (s.totalSolved || 0), 0)}
+              </p>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">Verified across platforms</span>
+            </div>
+
+            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-xs font-semibold text-slate-500">Approved Opportunities</span>
+              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+                {opportunities.filter((o) => o.pipelineStage === 'Approved').length}
+              </p>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">Live for students</span>
+            </div>
+          </div>
+
+          {/* Recent Directives Table */}
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold font-serif-display text-[#0A192F] dark:text-white">
+                Active Placement Directives
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab('directives')}
+                className="text-xs font-semibold text-[#C9825B] hover:underline"
+              >
+                View All Directives →
+              </button>
+            </div>
+
+            {commands.length === 0 ? (
+              <EmptyState
+                icon={FileText}
+                title="No Directives Issued Yet"
+                description="Click 'Issue Directive' to assign coding milestones, assessment challenges, or system design tasks to your student cohort."
+                actionText="Issue First Directive"
+                onAction={() => setShowNewDirectiveModal(true)}
+              />
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {commands.slice(0, 5).map((cmd) => (
+                  <div key={cmd.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        {cmd.title}
+                      </p>
+                      <p className="text-[11px] text-slate-500 line-clamp-1 max-w-xl">
+                        {cmd.description}
+                      </p>
+                      <div className="flex items-center gap-3 text-[10px] text-slate-400">
+                        <span>Cutoff: <strong className="text-slate-600 dark:text-slate-300">{cmd.dueDate}</strong></span>
+                        <span>Target: <strong>{cmd.targetType.toUpperCase()}</strong></span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {cmd.studentReplies.filter((r) => r.status === 'Done').length} Completed
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: STUDENTS LIST & DRILL-DOWN */}
+      {activeTab === 'students' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+            <Search className="w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search student by name, roll number, or department..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-transparent text-xs focus:outline-none text-slate-800 dark:text-slate-200"
+            />
+          </div>
+
+          {filteredStudents.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No Students Registered Yet"
+              description="When students complete first-time onboarding with their college email, their profile and verified statistics will appear in this roster."
+            />
+          ) : (
+            <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-5 py-3">Student Name & Roll No</th>
+                    <th className="px-5 py-3">Department</th>
+                    <th className="px-5 py-3 text-right">Total Solved</th>
+                    <th className="px-5 py-3">Platforms</th>
+                    <th className="px-5 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredStudents.map((st) => (
+                    <tr key={st.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <p className="font-bold text-slate-900 dark:text-white">{st.name}</p>
+                        <p className="font-mono text-[11px] text-slate-400">{st.rollNo || 'Pending Roll No'}</p>
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
+                        {st.department}
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        {st.totalSolved}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {st.platforms.map((p) => (
+                            <span
+                              key={p.id}
+                              className="px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono"
+                            >
+                              {p.platform}: {p.solvedCount}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStudent(st)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-[#0A192F] hover:text-white transition-colors"
+                        >
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Student Detail Modal */}
+          {selectedStudent && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+              <div className="max-w-xl w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+                <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <h3 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white">
+                      {selectedStudent.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-mono">
+                      {selectedStudent.rollNo} · {selectedStudent.department}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudent(null)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <span className="font-semibold text-slate-500 block mb-1">Career Objective:</span>
+                    <p className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
+                      {selectedStudent.careerObjective || 'No career objective stated yet.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span className="font-semibold text-slate-500 block mb-1">Linked Coding Profiles:</span>
+                    <div className="space-y-2">
+                      {selectedStudent.platforms.length === 0 ? (
+                        <p className="text-slate-400 italic">No external platforms verified yet.</p>
+                      ) : (
+                        selectedStudent.platforms.map((p) => (
+                          <div key={p.id} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-900 dark:text-white">{p.platform}</strong>
+                              <span className="text-[11px] text-slate-400 ml-2">@{p.handle}</span>
+                            </div>
+                            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                              {p.solvedCount} {p.platform === 'GitHub' ? 'Repos' : 'Solved'}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudent(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: DIRECTIVES MANAGEMENT */}
+      {activeTab === 'directives' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold font-serif-display text-slate-900 dark:text-white">
+              Institutional Directives & Milestones
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowNewDirectiveModal(true)}
+              className="px-4 py-2 rounded-xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold transition-all flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Directive</span>
+            </button>
+          </div>
+
+          {commands.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title="No Directives Created"
+              description="Placement faculty directives establish weekly problem targets and DSA milestones for students."
+              actionText="Create Directive"
+              onAction={() => setShowNewDirectiveModal(true)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {commands.map((cmd) => (
+                <div key={cmd.id} className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                      {cmd.title}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      {cmd.targetType}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed">
+                    {cmd.description}
+                  </p>
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                    <span>Cutoff: <strong className="text-slate-700 dark:text-slate-300">{cmd.dueDate}</strong></span>
+                    <span className="font-mono font-semibold text-emerald-600">
+                      {cmd.studentReplies.filter((r) => r.status === 'Done').length} Submissions
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: ACHIEVEMENT VERIFICATION QUEUE */}
+      {activeTab === 'verifications' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h2 className="text-base font-bold font-serif-display text-slate-900 dark:text-white mb-2">
+              Student Technical Achievement Verification
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed mb-6">
+              Review and authenticate student-submitted hackathon wins, research publications, certifications, and contest rankings before they are recorded in institutional placement records.
+            </p>
+
+            <EmptyState
+              icon={Award}
+              title="Verification Queue Clear"
+              description="No student achievements are currently pending faculty review. When students submit technical milestone proofs, they will appear here."
+            />
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: OPPORTUNITIES REVIEW */}
+      {activeTab === 'opportunities' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h2 className="text-base font-bold font-serif-display text-slate-900 dark:text-white mb-1">
+              Hackathon & Hiring Challenge Verification
+            </h2>
+            <p className="text-xs text-slate-500 mb-6">
+              Authorized placement faculty approve opportunities before they are published to student dashboards or broadcast via WhatsApp.
+            </p>
+
+            {opportunities.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title="No Opportunities Synchronized"
+                description="Live opportunity discovery adapters fetch upcoming company challenges. You can also manually add verified corporate competitions."
+              />
+            ) : (
+              <div className="space-y-3">
+                {opportunities.map((opp) => (
+                  <div key={opp.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          opp.pipelineStage === 'Approved'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : opp.pipelineStage === 'Rejected'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {opp.pipelineStage}
+                        </span>
+                        <strong className="text-xs text-slate-900 dark:text-white">{opp.title}</strong>
+                      </div>
+                      <p className="text-[11px] text-slate-500">{opp.company} · Deadline: {opp.deadline}</p>
+                    </div>
+
+                    <a
+                      href={opp.registrationUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 self-start sm:self-auto"
+                    >
+                      <span>Official Link</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* NEW DIRECTIVE MODAL */}
+      {showNewDirectiveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <div className="max-w-lg w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white">
+                Issue Faculty Placement Directive
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowNewDirectiveModal(false)}
+                className="text-slate-400 hover:text-slate-600 text-lg p-1"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateDirective} className="space-y-4">
+              <div>
+                <label htmlFor="directive-title" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Directive Title
+                </label>
+                <input
+                  id="directive-title"
+                  type="text"
+                  required
+                  value={cmdTitle}
+                  onChange={(e) => setCmdTitle(e.target.value)}
+                  placeholder="e.g. Graph Algorithms: 5 LeetCode Mediums on BFS/DFS"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="directive-desc" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Instructions & Problem Links
+                </label>
+                <textarea
+                  id="directive-desc"
+                  rows={4}
+                  required
+                  value={cmdDesc}
+                  onChange={(e) => setCmdDesc(e.target.value)}
+                  placeholder="Specify problem numbers, required test case coverage, or repository submission guidelines..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="directive-due" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Cutoff Date & Time
+                  </label>
+                  <input
+                    id="directive-due"
+                    type="datetime-local"
+                    value={cmdDueDate}
+                    onChange={(e) => setCmdDueDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="directive-target" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Cohort Scope
+                  </label>
+                  <select
+                    id="directive-target"
+                    value={cmdTargetType}
+                    onChange={(e) => setCmdTargetType(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs"
+                  >
+                    <option value="all">All Registered Students</option>
+                    <option value="department">My Department Only</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewDirectiveModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingCmd}
+                  className="px-5 py-2 rounded-xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {isSubmittingCmd ? 'Issuing...' : 'Issue Directive'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

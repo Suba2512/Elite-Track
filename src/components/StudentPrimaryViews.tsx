@@ -93,9 +93,6 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // Analytics date range state
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '6m'>('7d');
 
-  // Empty state preview toggle for Coding Profiles
-  const [previewEmptyProfiles, setPreviewEmptyProfiles] = useState(false);
-
   // Profile Career Objective & Technical Achievements state
   const [careerObjectiveText, setCareerObjectiveText] = useState(student.careerObjective || '');
   const [technicalAchievementsText, setTechnicalAchievementsText] = useState(
@@ -1474,7 +1471,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // 3. CODING PROFILES SCREEN
   // ============================================================================
   if (activeTab === 'coding-profiles') {
-    const displayedPlatforms = previewEmptyProfiles ? [] : student.platforms;
+    const displayedPlatforms = student.platforms || [];
 
     return (
       <div className="space-y-6">
@@ -1485,32 +1482,18 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Linked Coding Profiles
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-1">
-                Auto-verified handles sync every hour. Additional platforms can be logged as self-reported entries.
+                Auto-verified handles sync regularly. Additional platforms can be logged as self-reported entries.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setPreviewEmptyProfiles(!previewEmptyProfiles)}
-                className="px-3 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-medium hover:bg-black/5 min-h-[40px]"
-              >
-                {previewEmptyProfiles ? 'Show Linked Profiles' : 'Preview Empty State'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onTriggerSystemState('sync-failed')}
-                className="px-3 py-2 rounded-xl border border-[#C9825B]/40 text-[#C9825B] text-xs font-semibold hover:bg-[#C9825B]/10 min-h-[40px]"
-              >
-                Simulate Sync Failed
-              </button>
-              <button
-                type="button"
                 onClick={() => setShowAddPlatformSheet(true)}
                 className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[40px]"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Other Platform</span>
+                <span>Add Platform</span>
               </button>
             </div>
           </div>
@@ -1527,10 +1510,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </p>
             <button
               type="button"
-              onClick={() => setPreviewEmptyProfiles(false)}
+              onClick={() => setShowAddPlatformSheet(true)}
               className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[44px]"
             >
-              Restore My Linked Platforms
+              Add Your First Platform
             </button>
           </div>
         ) : (

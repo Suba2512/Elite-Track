@@ -1,14 +1,29 @@
+/**
+ * Elite Track Supabase Data Service
+ * Live relational persistence engine across all institutional tables.
+ * Complies with PRODUCTION_READINESS_AUDIT.md and ARCHITECTURE.md v4.0.
+ */
+
 import { supabase } from './supabaseClient';
 import {
   StudentRecord,
   CodingPlatformProfile,
   MentorCommand,
   CommandStatus,
-  MonthlyTechnicalActivity,
+  Opportunity,
+  AcademicRecord,
+  StudentSkill,
+  StudentProject,
+  StudentCertification,
+  AchievementItem,
+  PersistentContest,
+  ContestReminder,
+  ActivityNotification,
+  UserRole,
 } from '../types';
 
 /**
- * Creates a clean default StudentRecord for an authenticated user
+ * Creates a clean blank StudentRecord for an authenticated user without fabricated data
  */
 export function createBlankStudentRecord(
   userId: string,
@@ -28,6 +43,11 @@ export function createBlankStudentRecord(
       `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80`,
     careerObjective: '',
     technicalAchievements: '',
+    academicCgpa: 0,
+    academicRecords: [],
+    skills: [],
+    projects: [],
+    certifications: [],
     monthlyActivities: [],
     whatsappNumber: '',
     whatsappConsent: false,
@@ -52,16 +72,12 @@ export function createBlankStudentRecord(
       { day: 'Sat', problems: 0, commits: 0 },
       { day: 'Sun', problems: 0, commits: 0 },
     ],
-    cumulativeHistory: [
-      { month: 'Sep', total: 0 },
-      { month: 'Oct', total: 0 },
-      { month: 'Nov', total: 0 },
-    ],
+    cumulativeHistory: [],
   };
 }
 
 /**
- * Loads the authenticated user's real student record from Supabase
+ * Loads authenticated student profile and related records from Supabase
  */
 export async function fetchLiveStudentProfile(
   userId: string,
@@ -69,7 +85,6 @@ export async function fetchLiveStudentProfile(
   fallbackName: string = '',
   fallbackAvatar: string = ''
 ): Promise<StudentRecord> {
-  // If offline or Supabase not initialized, return clean blank record
   if (!supabase) {
     const cached = localStorage.getItem(`elite_track_student_${userId}`);
     if (cached) {
@@ -83,7 +98,7 @@ export async function fetchLiveStudentProfile(
   }
 
   try {
-    // 1. Fetch profile row from public.profiles
+    // 1. Fetch profile row
     const { data: profile, error: profErr } = await supabase
       .from('profiles')
       .select('*')
@@ -92,13 +107,11 @@ export async function fetchLiveStudentProfile(
 
     if (profErr) throw profErr;
 
-    // 2. Fetch coding profiles from public.coding_profiles
-    const { data: codingRows, error: codingErr } = await supabase
+    // 2. Fetch coding profiles
+    const { data: codingRows } = await supabase
       .from('coding_profiles')
       .select('*')
       .eq('student_id', userId);
-
-    if (codingErr) throw codingErr;
 
     const platforms: CodingPlatformProfile[] = (codingRows || []).map((row) => ({
       id: row.id,
@@ -117,6 +130,85 @@ export async function fetchLiveStudentProfile(
       easySolved: Number(row.easy_solved || 0),
       mediumSolved: Number(row.medium_solved || 0),
       hardSolved: Number(row.hard_solved || 0),
+      rating: Number(row.rating || 0),
+      rank: row.global_rank ? `#${row.global_rank}` : undefined,
+    }));
+
+    // 3. Fetch academic records
+    const { data: academicRows } = await supabase
+      .from('academic_records')
+      .select('*')
+      .eq('student_id', userId)
+      .order('semester', { ascending: true });
+
+    const academicRecords: AcademicRecord[] = (academicRows || []).map((r) => ({
+      id: r.id,
+      studentId: r.student_id,
+      semester: r.semester,
+      gpa: Number(r.gpa || 0),
+      cgpa: Number(r.cgpa || 0),
+      standing: r.standing || 'Good Standing',
+      arrearsCount: Number(r.arrears_count || 0),
+      remarks: r.remarks,
+      updatedAt: r.updated_at,
+    }));
+
+    // Calculate current CGPA from latest semester record or profile
+    const latestCgpa = academicRecords.length > 0
+      ? academicRecords[academicRecords.length - 1].cgpa
+      : Number(profile?.academic_cgpa || 0);
+
+    // 4. Fetch skills
+    const { data: skillRows } = await supabase
+      .from('student_skills')
+      .select('*')
+      .eq('student_id', userId);
+
+    const skills: StudentSkill[] = (skillRows || []).map((s) => ({
+      id: s.id,
+      studentId: s.student_id,
+      skillName: s.skill_name,
+      category: s.category,
+      proficiency: s.proficiency,
+      verifiedByMentor: s.verified_by_mentor ?? false,
+      verifierId: s.verifier_id,
+    }));
+
+    // 5. Fetch projects
+    const { data: projectRows } = await supabase
+      .from('student_projects')
+      .select('*')
+      .eq('student_id', userId);
+
+    const projects: StudentProject[] = (projectRows || []).map((p) => ({
+      id: p.id,
+      studentId: p.student_id,
+      title: p.title,
+      description: p.description,
+      techStack: p.tech_stack || [],
+      githubUrl: p.github_url,
+      demoUrl: p.demo_url,
+      verifiedByMentor: p.verified_by_mentor ?? false,
+      verifierId: p.verifier_id,
+      createdAt: p.created_at,
+    }));
+
+    // 6. Fetch certifications
+    const { data: certRows } = await supabase
+      .from('student_certifications')
+      .select('*')
+      .eq('student_id', userId);
+
+    const certifications: StudentCertification[] = (certRows || []).map((c) => ({
+      id: c.id,
+      studentId: c.student_id,
+      title: c.title,
+      issuingOrg: c.issuing_org,
+      issueDate: c.issue_date,
+      expiryDate: c.expiry_date,
+      credentialId: c.credential_id,
+      credentialUrl: c.credential_url,
+      verifiedByMentor: c.verified_by_mentor ?? false,
     }));
 
     const totalSolved = platforms.reduce((acc, p) => acc + (p.solvedCount || 0), 0);
@@ -134,13 +226,19 @@ export async function fetchLiveStudentProfile(
       rollNo: profile?.roll_no || '',
       department: profile?.department || 'Computer Science & Engineering',
       careerObjective: profile?.career_objective || '',
+      technicalAchievements: profile?.technical_achievements || '',
+      academicCgpa: latestCgpa,
+      academicRecords,
+      skills,
+      projects,
+      certifications,
       whatsappNumber: profile?.phone_number || '',
       whatsappConsent: profile?.whatsapp_opt_in ?? false,
+      whatsappVerified: profile?.whatsapp_verified ?? false,
       platforms,
       totalSolved,
     };
 
-    // Cache locally
     localStorage.setItem(`elite_track_student_${userId}`, JSON.stringify(loadedRecord));
     return loadedRecord;
   } catch (err) {
@@ -150,13 +248,12 @@ export async function fetchLiveStudentProfile(
 }
 
 /**
- * Saves or updates student profile to Supabase and localStorage
+ * Saves or updates student profile to Supabase
  */
 export async function persistStudentProfile(
   student: StudentRecord,
   userId: string
 ): Promise<boolean> {
-  // Always update local storage
   localStorage.setItem(`elite_track_student_${userId}`, JSON.stringify(student));
   localStorage.setItem('elite_track_name', student.name);
 
@@ -171,6 +268,8 @@ export async function persistStudentProfile(
         roll_no: student.rollNo.trim() || null,
         department: student.department,
         career_objective: student.careerObjective,
+        technical_achievements: student.technicalAchievements,
+        academic_cgpa: student.academicCgpa,
         phone_number: student.whatsappNumber.trim() || null,
         whatsapp_opt_in: student.whatsappConsent,
         onboarding_completed: true,
@@ -198,6 +297,7 @@ export async function persistStudentProfile(
           easy_solved: plat.easySolved || 0,
           medium_solved: plat.mediumSolved || 0,
           hard_solved: plat.hardSolved || 0,
+          rating: plat.rating || null,
           verification_status:
             plat.verificationType === 'Auto-verified' ? 'auto_verified' : 'self_reported',
           updated_at: new Date().toISOString(),
@@ -214,46 +314,124 @@ export async function persistStudentProfile(
 }
 
 /**
- * Loads real commands from Supabase.
- * Returns empty array if mentors haven't issued any commands yet.
+ * Loads all real student records for faculty/HOD/Principal oversight
+ * Scopes by department if HOD
  */
-export async function fetchLiveCommands(studentId?: string): Promise<MentorCommand[]> {
+export async function fetchAllStudents(department?: string): Promise<StudentRecord[]> {
   if (!supabase) return [];
 
   try {
-    const { data: cmdRows, error } = await supabase
+    let query = supabase
+      .from('profiles')
+      .select('*, coding_profiles(*)')
+      .eq('role', 'student');
+
+    if (department && department !== 'All Departments') {
+      query = query.eq('department', department);
+    }
+
+    const { data: rows, error } = await query.order('created_at', { ascending: false });
+
+    if (error) throw error;
+    if (!rows || rows.length === 0) return [];
+
+    return rows.map((r: any) => {
+      const platforms: CodingPlatformProfile[] = (r.coding_profiles || []).map((cp: any) => ({
+        id: cp.id,
+        platform: cp.custom_platform_name || capitalize(cp.platform),
+        handle: cp.handle_or_url || '',
+        url: cp.handle_or_url?.startsWith('http') ? cp.handle_or_url : `https://${cp.platform}.com`,
+        solvedCount: Number(cp.total_solved || 0),
+        secondaryLabel: cp.rating ? 'Rating' : 'Status',
+        secondaryValue: cp.rating ? String(cp.rating) : 'Active',
+        verificationType: cp.verification_status === 'auto_verified' ? 'Auto-verified' : 'Self-reported',
+        lastSynced: 'Recent',
+        syncStatus: 'synced',
+        rating: Number(cp.rating || 0),
+      }));
+
+      const totalSolved = platforms.reduce((sum, p) => sum + (p.solvedCount || 0), 0);
+
+      return {
+        id: r.id,
+        name: r.full_name || 'Student',
+        rollNo: r.roll_no || 'Unassigned',
+        department: r.department || 'Engineering',
+        email: r.email,
+        avatarUrl: r.avatar_url || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80`,
+        careerObjective: r.career_objective || '',
+        academicCgpa: Number(r.academic_cgpa || 0),
+        whatsappNumber: r.phone_number || '',
+        whatsappConsent: r.whatsapp_opt_in ?? false,
+        inAppNotifications: true,
+        streakDays: 0,
+        weeklyTargetSolved: 15,
+        weeklyCurrentSolved: 0,
+        totalSolved,
+        contestsCount: 0,
+        hackathonsCount: 0,
+        commandsCompleted: 0,
+        commandsTotal: 0,
+        activeStatus: 'Active this week',
+        lastActive: 'Recently',
+        platforms,
+        weeklyActivity: [],
+        cumulativeHistory: [],
+      };
+    });
+  } catch (err) {
+    console.warn('[supabaseDataService] Error fetching all students:', err);
+    return [];
+  }
+}
+
+/**
+ * Loads real commands from Supabase.
+ */
+export async function fetchLiveCommands(studentId?: string, department?: string): Promise<MentorCommand[]> {
+  if (!supabase) return [];
+
+  try {
+    let query = supabase
       .from('commands')
-      .select('*, command_assignments(*), profiles!commands_assigned_by_fkey(full_name, role)')
-      .order('created_at', { ascending: false });
+      .select('*, command_assignments(*), profiles!commands_assigned_by_fkey(full_name, role)');
+
+    if (department && department !== 'All Departments') {
+      query = query.or(`target_type.eq.all,target_department.eq.${department}`);
+    }
+
+    const { data: cmdRows, error } = await query.order('created_at', { ascending: false });
 
     if (error) {
       console.warn('[supabaseDataService] Commands table query failed or empty:', error.message);
       return [];
     }
 
-    if (!cmdRows || cmdRows.length === 0) {
-      return []; // Real empty state: No commands issued yet!
-    }
+    if (!cmdRows || cmdRows.length === 0) return [];
 
     return cmdRows.map((c: any) => {
       const myAssignment = studentId
         ? (c.command_assignments || []).find((a: any) => a.student_id === studentId)
         : null;
 
-      const myStatus: CommandStatus = myAssignment?.status === 'done'
-        ? 'Done'
-        : myAssignment?.status === 'in_progress'
-        ? 'In progress'
-        : 'Not started';
+      const myStatus: CommandStatus =
+        myAssignment?.status === 'done'
+          ? 'Done'
+          : myAssignment?.status === 'in_progress'
+          ? 'In progress'
+          : 'Not started';
 
       return {
         id: c.id,
         title: c.title,
         description: c.description,
-        dueDate: c.due_date ? new Date(c.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No cutoff',
+        dueDate: c.due_date
+          ? new Date(c.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : 'No cutoff',
         assignedBy: c.profiles?.full_name || 'Placement Faculty',
         assignedByRole: c.profiles?.role === 'super_admin' ? 'Super Admin' : 'Placement Mentor',
         targetType: c.target_type || 'all',
+        targetDepartment: c.target_department,
         targetStudentId: c.target_student_id,
         attachments: c.attachments || [],
         createdAt: c.created_at ? new Date(c.created_at).toLocaleDateString() : 'Recently',
@@ -272,6 +450,40 @@ export async function fetchLiveCommands(studentId?: string): Promise<MentorComma
   } catch (err) {
     console.warn('[supabaseDataService] Failed to fetch live commands:', err);
     return [];
+  }
+}
+
+/**
+ * Creates a new directive from faculty
+ */
+export async function createMentorDirective(cmd: {
+  title: string;
+  description: string;
+  dueDate: string;
+  assignedBy: string;
+  targetType: 'all' | 'individual' | 'department';
+  targetDepartment?: string;
+  attachments?: string[];
+}): Promise<boolean> {
+  if (!supabase) return false;
+
+  try {
+    const { error } = await supabase.from('commands').insert({
+      title: cmd.title,
+      description: cmd.description,
+      due_date: cmd.dueDate,
+      assigned_by: cmd.assignedBy,
+      target_type: cmd.targetType,
+      target_department: cmd.targetDepartment || null,
+      attachments: cmd.attachments || [],
+      created_at: new Date().toISOString(),
+    });
+
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.error('[supabaseDataService] Error creating command:', err);
+    return false;
   }
 }
 
@@ -302,6 +514,186 @@ export async function submitCommandReply(
   } catch (e) {
     console.warn('Could not save command reply to Supabase:', e);
     return false;
+  }
+}
+
+/**
+ * Loads real opportunities from Supabase
+ */
+export async function fetchLiveOpportunities(role: UserRole, studentId?: string): Promise<Opportunity[]> {
+  if (!supabase) return [];
+
+  try {
+    let query = supabase.from('opportunities').select('*');
+
+    // Students strictly only see Approved opportunities
+    if (role === 'student') {
+      query = query.eq('status', 'approved');
+    }
+
+    const { data: rows, error } = await query.order('registration_deadline', { ascending: true });
+
+    if (error) throw error;
+    if (!rows || rows.length === 0) return [];
+
+    return rows.map((r: any) => {
+      const now = Date.now();
+      const deadline = new Date(r.registration_deadline).getTime();
+      const daysLeft = Math.max(0, Math.ceil((deadline - now) / (1000 * 60 * 60 * 24)));
+
+      return {
+        id: r.id,
+        title: r.title,
+        company: r.company || r.organizer || 'Industry Partner',
+        category: r.category || 'Hackathon',
+        deadline: new Date(r.registration_deadline).toLocaleDateString('en-IN', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        daysLeft,
+        source: r.platform || 'Devpost',
+        pipelineStage: capitalize(r.status || 'Approved') as any,
+        eligibility: r.eligibility || 'All engineering batches',
+        prizeOrPerk: r.prize_or_perk || 'Certificate & Placement Opportunities',
+        dates: r.event_start ? new Date(r.event_start).toLocaleDateString() : 'TBD',
+        registrationUrl: r.registration_url || '#',
+        description: r.description || '',
+        saved: false,
+        remindMe: false,
+        tags: r.tags || [],
+        eventMode: r.event_mode || 'online',
+      };
+    });
+  } catch (err) {
+    console.warn('[supabaseDataService] Error fetching opportunities:', err);
+    return [];
+  }
+}
+
+/**
+ * Loads persistent contest calendar
+ */
+export async function fetchPersistentContests(): Promise<PersistentContest[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data: rows, error } = await supabase
+      .from('contests')
+      .select('*')
+      .order('start_time', { ascending: true });
+
+    if (error) throw error;
+    if (!rows || rows.length === 0) return [];
+
+    const now = Date.now();
+
+    return rows.map((r: any) => {
+      const start = new Date(r.start_time).getTime();
+      const end = new Date(r.end_time).getTime();
+
+      let calculatedStatus: PersistentContest['status'] = r.status;
+      if (r.status !== 'cancelled') {
+        if (now < start) calculatedStatus = 'upcoming';
+        else if (now >= start && now <= end) calculatedStatus = 'ongoing';
+        else calculatedStatus = 'completed';
+      }
+
+      return {
+        id: r.id,
+        externalId: r.external_id,
+        platform: r.platform,
+        title: r.title,
+        startTime: r.start_time,
+        endTime: r.end_time,
+        durationSeconds: r.duration_seconds || 7200,
+        officialUrl: r.official_url,
+        status: calculatedStatus,
+        ratingType: r.rating_type || 'Rated',
+        lastSyncedAt: r.last_synced_at || r.created_at,
+      };
+    });
+  } catch (err) {
+    console.warn('[supabaseDataService] Error fetching persistent contests:', err);
+    return [];
+  }
+}
+
+/**
+ * Student sets or toggles a contest reminder
+ */
+export async function setContestReminder(
+  studentId: string,
+  contestId: string,
+  offsetMinutes: 10 | 30 | 60 | 1440,
+  channel: 'in_app' | 'email' = 'in_app'
+): Promise<boolean> {
+  if (!supabase) return true;
+
+  try {
+    // 1. Get contest start time
+    const { data: contest } = await supabase
+      .from('contests')
+      .select('start_time')
+      .eq('id', contestId)
+      .single();
+
+    if (!contest) return false;
+
+    const scheduledTime = new Date(
+      new Date(contest.start_time).getTime() - offsetMinutes * 60 * 1000
+    ).toISOString();
+
+    const { error } = await supabase.from('contest_reminders').upsert(
+      {
+        student_id: studentId,
+        contest_id: contestId,
+        reminder_offset_minutes: offsetMinutes,
+        channel,
+        scheduled_at: scheduledTime,
+        status: 'pending',
+      },
+      { onConflict: 'student_id,contest_id,reminder_offset_minutes,channel' }
+    );
+
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.warn('[supabaseDataService] Error setting contest reminder:', err);
+    return false;
+  }
+}
+
+/**
+ * Fetches notifications from Supabase
+ */
+export async function fetchLiveNotifications(userId: string): Promise<ActivityNotification[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data: rows, error } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('recipient_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    if (!rows || rows.length === 0) return [];
+
+    return rows.map((r: any) => ({
+      id: r.id,
+      recipientId: r.recipient_id,
+      title: r.title,
+      message: r.message,
+      timestamp: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timeBucket: 'today',
+      type: r.type || 'directive',
+      unread: !r.read,
+      actionTab: r.action_tab,
+    }));
+  } catch (err) {
+    console.warn('[supabaseDataService] Error fetching notifications:', err);
+    return [];
   }
 }
 

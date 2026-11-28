@@ -37,7 +37,6 @@ import {
   StudentTab,
   SystemStateScreen,
 } from '../types';
-import { CALENDAR_EVENTS } from '../data/seedData';
 import { filterOpportunities } from '../utils/logic';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 import { api } from '../utils/apiClient';
@@ -98,7 +97,6 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   const [replyingCommand, setReplyingCommand] = useState<MentorCommand | null>(null);
   const [replyStatus, setReplyStatus] = useState<CommandStatus>('In progress');
   const [replyComment, setReplyComment] = useState('');
-  const [previewEmptyCommands, setPreviewEmptyCommands] = useState(false);
 
   // Opportunities state (Phase 4: Two clearly separated categories)
   const [oppSection, setOppSection] = useState<'hackathons' | 'contests'>('hackathons');
@@ -120,9 +118,6 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   const [calMonth, setCalMonth] = useState<number>(10); // 0-indexed (10 = November)
   const [isRefreshingContests, setIsRefreshingContests] = useState(false);
 
-  // Achievements empty preview
-  const [previewEmptyAchievements, setPreviewEmptyAchievements] = useState(false);
-
   // Settings edit state
   const [editName, setEditName] = useState(student.name);
   const [editObjective, setEditObjective] = useState(student.careerObjective);
@@ -133,11 +128,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   // 5. COMMAND SECTION (Active / History Tabs + Reply Bottom Sheet)
   // ============================================================================
   if (activeTab === 'commands') {
-    const filteredCommands = previewEmptyCommands
-      ? []
-      : commands.filter((c) =>
-        commandTab === 'active' ? c.myStatus !== 'Done' : c.myStatus === 'Done'
-      );
+    const filteredCommands = commands.filter((c) =>
+      commandTab === 'active' ? c.myStatus !== 'Done' : c.myStatus === 'Done'
+    );
 
     return (
       <div className="space-y-6">
@@ -153,13 +146,6 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPreviewEmptyCommands(!previewEmptyCommands)}
-                className="px-3 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-medium min-h-[40px]"
-              >
-                {previewEmptyCommands ? 'Restore Commands' : 'Preview Empty State'}
-              </button>
               <div
                 className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-[#0b2b3c]"
                 role="tablist"
@@ -169,10 +155,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   role="tab"
                   aria-selected={commandTab === 'active'}
                   onClick={() => setCommandTab('active')}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${commandTab === 'active'
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${
+                    commandTab === 'active'
                       ? 'bg-[#1F4959] text-white shadow-sm'
                       : 'text-[#242424] dark:text-[#CFE0E3]'
-                    }`}
+                  }`}
                 >
                   Active ({commands.filter((c) => c.myStatus !== 'Done').length})
                 </button>
@@ -181,10 +168,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   role="tab"
                   aria-selected={commandTab === 'history'}
                   onClick={() => setCommandTab('history')}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${commandTab === 'history'
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${
+                    commandTab === 'history'
                       ? 'bg-[#1F4959] text-white shadow-sm'
                       : 'text-[#242424] dark:text-[#CFE0E3]'
-                    }`}
+                  }`}
                 >
                   Completed ({commands.filter((c) => c.myStatus === 'Done').length})
                 </button>
@@ -202,15 +190,6 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
               No directives in this view. Check back when placement mentors issue tasks, or practice on your connected coding profiles.
             </p>
-            {previewEmptyCommands && (
-              <button
-                type="button"
-                onClick={() => setPreviewEmptyCommands(false)}
-                className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px]"
-              >
-                Show Active Commands
-              </button>
-            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -2106,7 +2085,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   // 8. ACHIEVEMENTS (Post-Style Tile Grid)
   // ============================================================================
   if (activeTab === 'achievements') {
-    const list = previewEmptyAchievements ? [] : achievements;
+    const list = achievements || [];
 
     return (
       <div className="space-y-6">
@@ -2119,31 +2098,17 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               Curated grid of your coding milestones, contest breakthroughs, and mentor-verified LLD builds.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setPreviewEmptyAchievements(!previewEmptyAchievements)}
-            className="px-3.5 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-semibold min-h-[40px] self-start"
-          >
-            {previewEmptyAchievements ? 'Restore Achievements' : 'Preview Empty State'}
-          </button>
         </section>
 
         {list.length === 0 ? (
           <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
             <WarmIllustration variant="confetti" className="w-32 h-32" />
             <h2 className="text-xl font-bold font-serif-display mt-3">
-              Your first achievement tile is right around the corner
+              No achievements recorded yet
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
               Complete coding consistency streaks and problem set directives to unlock your verified milestone tiles.
             </p>
-            <button
-              type="button"
-              onClick={() => setPreviewEmptyAchievements(false)}
-              className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px]"
-            >
-              Show My 6 Milestones
-            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
