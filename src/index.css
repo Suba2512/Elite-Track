@@ -34,6 +34,39 @@
     overflow-x: hidden;
   }
 
+  /* Universal tactile cursor pointer */
+  button,
+  [role="button"],
+  a,
+  summary,
+  select,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="submit"],
+  input[type="button"],
+  .cursor-interactive {
+    cursor: pointer !important;
+  }
+
+  /* Micro-interaction: tactile lift on hover and spring press on click */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  .btn-tactile {
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  button:not(:disabled):hover,
+  [role="button"]:not([aria-disabled="true"]):hover,
+  .btn-tactile:hover {
+    transform: translateY(-1.5px);
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  .btn-tactile:active {
+    transform: scale(0.96) translateY(0px) !important;
+  }
+
   h1, h2, h3, .font-serif-display {
     font-family: var(--font-serif);
     text-wrap: balance;
@@ -99,6 +132,20 @@
 
 .story-ring-amber {
   background: linear-gradient(135deg, #D9A441 0%, #C9825B 100%);
+}
+
+/* Floating animation for cloud popups */
+@keyframes cloud-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(0.6deg);
+  }
+}
+
+.animate-cloud-float {
+  animation: cloud-float 3.5s ease-in-out infinite;
 }
 
 /* Subtle Film-Grain Texture Overlay */

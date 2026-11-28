@@ -65,6 +65,8 @@ import { StudentSecondaryViews } from './components/StudentSecondaryViews';
 import { AdminViews } from './components/AdminViews';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { CompanyMonogram } from './components/Illustrations';
+import { NotificationBellDropdown } from './components/NotificationBellDropdown';
+import { FeatureCloudGuide } from './components/FeatureCloudGuide';
 import { api, DiscoveryObservabilityStats } from './utils/apiClient';
 import { supabase, isSupabaseConfigured, verifyUserEmail } from './utils/supabaseClient';
 import {
@@ -257,6 +259,18 @@ export default function App() {
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [showCloudGuide, setShowCloudGuide] = useState(false);
+
+  // Check if first-time user needs feature tour
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tourDone = localStorage.getItem('elite_track_guided_tour_done');
+      if (!tourDone && authScreen === 'authenticated') {
+        const timer = setTimeout(() => setShowCloudGuide(true), 900);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [authScreen]);
 
   // Real backend discovery and observability state
   const [discoveryStats, setDiscoveryStats] = useState<DiscoveryObservabilityStats | null>(null);
@@ -711,8 +725,32 @@ export default function App() {
               </nav>
             )}
 
-            {/* Zone 3: Active User Profile & Sign Out */}
-            <div className="flex items-center gap-3 shrink-0">
+            {/* Zone 3: Active User Profile, Cloud Guide, Notifications & Sign Out */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Cute Animating Cloud Feature Guide Trigger */}
+              <button
+                type="button"
+                onClick={() => setShowCloudGuide(true)}
+                title="Open Interactive Feature Tour"
+                className="px-2.5 py-1.5 rounded-xl bg-white/70 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white text-xs font-semibold border border-[#1F4959]/15 text-[#1F4959] dark:text-[#CFE0E3] transition-all flex items-center gap-1.5 shadow-sm"
+              >
+                <span className="text-sm">☁️</span>
+                <span className="hidden md:inline">Tour</span>
+              </button>
+
+              {/* Top-Right Notification Bell with Role-Based Alerts */}
+              <NotificationBellDropdown
+                role={role}
+                notifications={notifications}
+                onMarkAllRead={() => {
+                  setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                  triggerToast('info', 'All Notifications Read');
+                }}
+                onNavigateStudentTab={(tab) => setStudentTab(tab)}
+                onNavigateAdminTab={(tab) => setAdminTab(tab)}
+                onTriggerToast={triggerToast}
+              />
+
               <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/15 shadow-sm">
                 <div className="w-6 h-6 rounded-full bg-[#1F4959] text-[#CFE0E3] flex items-center justify-center text-xs font-bold font-mono">
                   {role === 'admin' ? 'F' : 'S'}
@@ -747,11 +785,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3.5 py-2 rounded-xl bg-white/90 dark:bg-white/10 hover:bg-rose-600 hover:text-white text-[#1F4959] dark:text-[#CFE0E3] text-xs font-bold border border-[#1F4959]/20 transition-all flex items-center gap-1.5 min-h-[38px] shadow-sm"
+                className="px-3 py-2 rounded-xl bg-white/90 dark:bg-white/10 hover:bg-rose-600 hover:text-white text-[#1F4959] dark:text-[#CFE0E3] text-xs font-bold border border-[#1F4959]/20 transition-all flex items-center gap-1.5 min-h-[38px] shadow-sm"
                 title="Sign out of Elite Track"
               >
                 <LogOut className="w-3.5 h-3.5 text-rose-500 hover:text-white" />
-                <span>Sign Out</span>
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             </div>
           </header>
@@ -1364,6 +1402,16 @@ export default function App() {
           onManualPlatformEntry={handleManualPlatformFallback}
         />
       )}
+
+      {/* Cute Animating Cloud Feature Guide for First-time and On-demand Users */}
+      <FeatureCloudGuide
+        isOpen={showCloudGuide}
+        onClose={() => setShowCloudGuide(false)}
+        onNavigateTab={(tab) => {
+          if (role === 'student') setStudentTab(tab as any);
+          else setAdminTab(tab as any);
+        }}
+      />
 
       {/* Toast Notification Stack */}
       <div

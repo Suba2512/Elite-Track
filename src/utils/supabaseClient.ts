@@ -78,7 +78,7 @@ export async function verifyUserEmail(
   if (checkFacultyAllowlist(cleanEmail)) {
     let facultyName = 'Faculty Member';
     if (cleanEmail === 'smslgr2512@gmail.com') facultyName = 'Suba (Super Admin)';
-    else if (cleanEmail === 'ganesh@uniqshift.com') facultyName = 'Prof. Ganesh Sir';
+    else if (cleanEmail === 'ganesh@uniqshift.com') facultyName = 'Prof. Ganesh (Placement Mentor)';
     else if (cleanEmail === 'principal@nec.edu.in') facultyName = 'Dr. K. Kalidasa Murugavel';
     else if (cleanEmail === 'deanrd@nec.edu.in') facultyName = 'Dr. Shenbagavalli';
     else if (cleanEmail === 'hodcse@nec.edu.in') facultyName = 'Dr. V. Gomathi';

@@ -710,10 +710,10 @@ export const INITIAL_COMMANDS: MentorCommand[] = [
     description:
       'Complete at least 5 medium-to-hard DP problems on LeetCode or AtCoder DP Contest (Tasks A–E) before Friday evening review. Push your clean annotated solutions to your placement prep GitHub repo.',
     dueDate: 'Nov 22, 6:00 PM',
-    assignedBy: 'Ganesh Sir',
+    assignedBy: 'Placement Cell',
     assignedByRole: 'Placement Mentor',
     targetType: 'all',
-    attachments: ['DP_Pattern_Checklist_GaneshSir.pdf', 'AtCoder_DP_Sheet.md'],
+    attachments: ['DP_Pattern_Checklist_Placement.pdf', 'AtCoder_DP_Sheet.md'],
     createdAt: 'Nov 17',
     myStatus: 'In progress',
     myComment: 'Completed 3/5 problems (Frog 1, Frog 2, Vacation). Working on Knapsack 1 & 2 tonight.',
@@ -758,7 +758,7 @@ export const INITIAL_COMMANDS: MentorCommand[] = [
     description:
       'Ensure your team of 3 from our batch is registered on Unstop for Flipkart GRiD Software Development Track and share your team ID in the reply comment.',
     dueDate: 'Nov 24, 11:59 PM',
-    assignedBy: 'Ganesh Sir',
+    assignedBy: 'Placement Cell',
     assignedByRole: 'Placement Mentor',
     targetType: 'all',
     attachments: ['Flipkart_GRiD_Guidelines.pdf'],
@@ -1248,7 +1248,7 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
     dates: 'Dec 05 – Dec 12, 2026',
     eventMode: 'offline',
     description:
-      'Curated directly via Ganesh Sir’s Zoho alumni network. Focuses on clean Low-Level Design (LLD), custom data structures without heavy libraries, and practical problem solving.',
+      'Curated directly via Placement Alumni network. Focuses on clean Low-Level Design (LLD), custom data structures without heavy libraries, and practical problem solving.',
     saved: true,
     remindMe: true,
     tags: ['Low-Level Design', 'Clean Code', 'Chennai Campus'],
@@ -1337,7 +1337,7 @@ export const INITIAL_ACHIEVEMENTS: AchievementItem[] = [
     date: 'Nov 15, 2026',
     platform: 'GitHub',
     category: 'Hackathon',
-    metricText: '8/8 Test Cases · Reviewed by Ganesh Sir',
+    metricText: '8/8 Test Cases · Reviewed by Placement Mentor',
     reflection:
       'Designed an extensible BerthAllocator service with zero state leakage and full unit test coverage.',
     verifiedByMentor: true,
@@ -1394,7 +1394,7 @@ export const INITIAL_ACHIEVEMENTS: AchievementItem[] = [
 export const INITIAL_NOTIFICATIONS: ActivityNotification[] = [
   {
     id: 'notif-1',
-    title: 'Ganesh Sir issued a new command',
+    title: 'Placement Cell issued a new Directive',
     message: '“Dynamic Programming: 5 Grid & Knapsack Variants” — Due Nov 22, 6:00 PM. Tap to reply with your progress.',
     timestamp: '28m ago',
     timeBucket: 'today',
@@ -1405,7 +1405,7 @@ export const INITIAL_NOTIFICATIONS: ActivityNotification[] = [
   {
     id: 'notif-2',
     title: 'Verified Opportunity: Google Girl Hackathon 2026',
-    message: 'Approved by Ganesh Sir · Applications close in 10 days. WhatsApp alert also delivered.',
+    message: 'Approved by Placement Mentor · Applications close in 10 days. WhatsApp alert also delivered.',
     timestamp: '2h ago',
     timeBucket: 'today',
     type: 'opportunity',
@@ -1461,7 +1461,7 @@ export const CALENDAR_EVENTS = [
     title: 'Command Due: 5 DP Grid & Knapsack Problems',
     type: 'command' as const,
     time: '6:00 PM Cutoff',
-    companyOrPlatform: 'Ganesh Sir',
+    companyOrPlatform: 'Placement Cell',
   },
   {
     id: 'cal-3',
@@ -1470,7 +1470,7 @@ export const CALENDAR_EVENTS = [
     title: 'Command Due: Flipkart GRiD 7.0 Team ID Submission',
     type: 'command' as const,
     time: '11:59 PM Cutoff',
-    companyOrPlatform: 'Ganesh Sir',
+    companyOrPlatform: 'Placement Cell',
   },
   {
     id: 'cal-4',

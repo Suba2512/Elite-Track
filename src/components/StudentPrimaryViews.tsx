@@ -86,6 +86,8 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // Edit Platform URL inline state
   const [editingPlatformId, setEditingPlatformId] = useState<string | null>(null);
   const [editingUrlValue, setEditingUrlValue] = useState('');
+  const [editingManualCount, setEditingManualCount] = useState<number>(0);
+  const [editingManualRating, setEditingManualRating] = useState<number>(0);
   const [syncingPlatformId, setSyncingPlatformId] = useState<string | null>(null);
 
   // Analytics date range state
@@ -454,7 +456,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                         {plat.solvedCount}
                       </span>
                       <span className="text-[10px] text-[#5C7C89] dark:text-[#89A7B3] leading-none">
-                        solved
+                        {plat.platform === 'GitHub' ? 'repos' : 'solved'}
                       </span>
                     </div>
                   </div>
@@ -644,7 +646,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </div>
           </div>
 
-          {/* Active Commands from Ganesh Sir */}
+          {/* Active Directives from Placement Mentors */}
           <div className="lg:col-span-8 glass-card rounded-[26px] p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
@@ -853,8 +855,11 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 <p className="text-3xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
                   {activeStoryPlatform.solvedCount}
                 </p>
+                <p className="text-xs font-semibold text-[#5C7C89]">
+                  {activeStoryPlatform.platform === 'GitHub' ? 'Public Repositories' : 'Total Problems Solved'}
+                </p>
                 <p className="text-xs text-[#5C7C89]">
-                  {activeStoryPlatform.secondaryLabel}:{' '}
+                  {activeStoryPlatform.platform === 'GitHub' ? 'Profile Details' : activeStoryPlatform.secondaryLabel}:{' '}
                   <strong className="text-[#242424] dark:text-[#F6F1E9]">
                     {activeStoryPlatform.secondaryValue}
                   </strong>
@@ -985,6 +990,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   >
                     <strong className="text-[#1F4959] dark:text-[#CFE0E3]">{plat.platform}:</strong>{' '}
                     <span className="font-mono-num font-semibold">{plat.solvedCount}</span>
+                    {plat.platform === 'GitHub' && (
+                      <span className="text-[10px] text-[#5C7C89] ml-1 font-medium">repos</span>
+                    )}
                     {plat.platform === 'LeetCode' && plat.hardSolved !== undefined && (
                       <span className="text-[10px] text-[#5C7C89] ml-1">
                         ({plat.easySolved}e/{plat.mediumSolved}m/{plat.hardSolved}h)
@@ -1023,6 +1031,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#011425] flex flex-col items-center justify-center">
                       <span className="text-xs font-mono-num font-bold text-[#1F4959] dark:text-[#CFE0E3]">
                         {plat.solvedCount}
+                      </span>
+                      <span className="text-[9px] text-[#5C7C89] leading-none">
+                        {plat.platform === 'GitHub' ? 'repos' : 'solved'}
                       </span>
                     </div>
                   </div>
@@ -1557,7 +1568,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <p className="text-2xl font-bold font-mono-num text-[#1F4959] dark:text-[#F6F1E9]">
                       {plat.solvedCount}
                     </p>
-                    <p className="text-[11px] text-[#5C7C89]">Problems / Entries</p>
+                    <p className="text-[11px] text-[#5C7C89]">
+                      {plat.platform === 'GitHub' ? 'Public Repositories' : 'Problems Solved'}
+                    </p>
                   </div>
                 </div>
 
@@ -1586,81 +1599,163 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   <span>Synced {plat.lastSynced}</span>
                 </div>
 
-                {/* Inline Edit URL Form */}
+                {/* Inline Edit URL & Manual Stats Form */}
                 {editingPlatformId === plat.id && (
-                  <div className="p-3 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-2">
-                    <label htmlFor={`edit-url-${plat.id}`} className="block text-xs font-semibold">
-                      Update {plat.platform} Profile Link or Handle
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id={`edit-url-${plat.id}`}
-                        type="text"
-                        value={editingUrlValue}
-                        onChange={(e) => setEditingUrlValue(e.target.value)}
-                        placeholder={`https://${plat.platform.toLowerCase()}.com/username`}
-                        className="flex-1 px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num"
-                      />
-                      <button
-                        type="button"
-                        disabled={syncingPlatformId === plat.id}
-                        onClick={async () => {
-                          setSyncingPlatformId(plat.id);
-                          try {
-                            const newHandle = extractHandle(plat.platform, editingUrlValue);
-                            const res = await syncPlatform(plat.platform, editingUrlValue);
+                  <div className="p-3.5 rounded-2xl bg-white/90 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-3 shadow-md">
+                    <div>
+                      <label htmlFor={`edit-url-${plat.id}`} className="block text-xs font-semibold mb-1">
+                        {plat.platform} Profile URL or Handle
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id={`edit-url-${plat.id}`}
+                          type="text"
+                          value={editingUrlValue}
+                          onChange={(e) => setEditingUrlValue(e.target.value)}
+                          placeholder={`https://${plat.platform.toLowerCase()}.com/username`}
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num"
+                        />
+                        <button
+                          type="button"
+                          disabled={syncingPlatformId === plat.id}
+                          onClick={async () => {
+                            setSyncingPlatformId(plat.id);
+                            try {
+                              const newHandle = extractHandle(plat.platform, editingUrlValue);
+                              const res = await syncPlatform(plat.platform, editingUrlValue);
 
-                            let easy = student.problemsEasy;
-                            let med = student.problemsMedium;
-                            let hard = student.problemsHard;
+                              let easy = student.problemsEasy;
+                              let med = student.problemsMedium;
+                              let hard = student.problemsHard;
 
+                              const updated = student.platforms.map((p) => {
+                                if (p.id !== plat.id) return p;
+                                const count = res.success && res.solvedCount > 0 ? res.solvedCount : p.solvedCount;
+                                if (plat.platform === 'LeetCode' && res.easySolved !== undefined) {
+                                  easy = res.easySolved;
+                                  med = res.mediumSolved ?? med;
+                                  hard = res.hardSolved ?? hard;
+                                }
+                                return {
+                                  ...p,
+                                  url: editingUrlValue,
+                                  handle: res.handle || newHandle || p.handle,
+                                  solvedCount: count,
+                                  rating: res.rating || p.rating,
+                                  rank: res.rank || p.rank,
+                                  secondaryValue: res.rank || (res.rating ? `${res.rating} Rating` : p.secondaryValue),
+                                  lastSynced: 'Just now',
+                                  syncStatus: 'synced' as const,
+                                };
+                              });
+
+                              const newTotal = calculateTotalSolvedAcrossPlatforms(updated);
+                              onUpdateStudent({
+                                ...student,
+                                platforms: updated,
+                                totalSolved: newTotal,
+                                problemsSolved: newTotal,
+                                problemsEasy: easy,
+                                problemsMedium: med,
+                                problemsHard: hard,
+                              });
+                              setEditingPlatformId(null);
+                              onTriggerToast(
+                                'success',
+                                `${plat.platform} Profile Synced`,
+                                `Verified @${res.handle || newHandle}. Total: ${newTotal}`
+                              );
+                            } catch (err: any) {
+                              onTriggerToast('error', 'Sync Failed', err.message || 'Unable to sync platform URL. You can enter count manually.');
+                            } finally {
+                              setSyncingPlatformId(null);
+                            }
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors disabled:opacity-50"
+                        >
+                          {syncingPlatformId === plat.id ? 'Syncing...' : 'Auto Sync'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Direct Manual Entry Option (for CodeChef or fallback) */}
+                    <div className="pt-2 border-t border-[#1F4959]/10">
+                      <p className="text-[11px] font-semibold text-[#5C7C89] mb-1.5">
+                        Manual Count Override (if API rate-limited or private):
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <label htmlFor={`edit-count-${plat.id}`} className="text-xs text-[#5C7C89]">
+                            {plat.platform === 'GitHub' ? 'Repos:' : 'Solved:'}
+                          </label>
+                          <input
+                            id={`edit-count-${plat.id}`}
+                            type="number"
+                            min="0"
+                            value={editingManualCount}
+                            onChange={(e) => setEditingManualCount(parseInt(e.target.value, 10) || 0)}
+                            className="w-20 px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num font-bold text-[#1F4959] dark:text-[#CFE0E3]"
+                          />
+                        </div>
+
+                        {plat.platform === 'CodeChef' && (
+                          <div className="flex items-center gap-1.5">
+                            <label htmlFor={`edit-rating-${plat.id}`} className="text-xs text-[#5C7C89]">
+                              Rating:
+                            </label>
+                            <input
+                              id={`edit-rating-${plat.id}`}
+                              type="number"
+                              min="0"
+                              value={editingManualRating}
+                              onChange={(e) => setEditingManualRating(parseInt(e.target.value, 10) || 0)}
+                              placeholder="1450"
+                              className="w-20 px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num font-bold text-[#D9A441]"
+                            />
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newHandle = extractHandle(plat.platform, editingUrlValue) || plat.handle;
+                            let newRank = plat.rank;
+                            if (plat.platform === 'CodeChef' && editingManualRating > 0) {
+                              newRank = editingManualRating >= 2000 ? '5★' : editingManualRating >= 1800 ? '4★' : editingManualRating >= 1600 ? '3★' : editingManualRating >= 1400 ? '2★' : '1★';
+                            }
                             const updated = student.platforms.map((p) => {
                               if (p.id !== plat.id) return p;
-                              const count = res.success && res.solvedCount > 0 ? res.solvedCount : p.solvedCount;
-                              if (plat.platform === 'LeetCode' && res.easySolved !== undefined) {
-                                easy = res.easySolved;
-                                med = res.mediumSolved ?? med;
-                                hard = res.hardSolved ?? hard;
-                              }
                               return {
                                 ...p,
-                                url: editingUrlValue,
-                                handle: res.handle || newHandle || p.handle,
-                                solvedCount: count,
-                                rating: res.rating || p.rating,
-                                rank: res.rank || p.rank,
-                                secondaryValue: res.rank || (res.rating ? `${res.rating} Rating` : p.secondaryValue),
-                                lastSynced: 'Just now',
+                                url: editingUrlValue || p.url,
+                                handle: newHandle,
+                                solvedCount: editingManualCount,
+                                rating: editingManualRating > 0 ? editingManualRating : p.rating,
+                                rank: newRank,
+                                secondaryValue: newRank || (editingManualRating > 0 ? `${editingManualRating} Rating` : p.secondaryValue),
+                                lastSynced: 'Self-updated',
                                 syncStatus: 'synced' as const,
                               };
                             });
-
                             const newTotal = calculateTotalSolvedAcrossPlatforms(updated);
                             onUpdateStudent({
                               ...student,
                               platforms: updated,
                               totalSolved: newTotal,
                               problemsSolved: newTotal,
-                              problemsEasy: easy,
-                              problemsMedium: med,
-                              problemsHard: hard,
                             });
                             setEditingPlatformId(null);
                             onTriggerToast(
                               'success',
-                              `${plat.platform} Profile Linked & Synced`,
-                              `Extracted @${res.handle || newHandle}. Total solved: ${newTotal}`
+                              `${plat.platform} Updated Manually`,
+                              `Saved count: ${editingManualCount} ${plat.platform === 'GitHub' ? 'repos' : 'problems'}.`
                             );
-                          } catch (err: any) {
-                            onTriggerToast('error', 'Sync Failed', err.message || 'Unable to sync platform URL.');
-                          } finally {
-                            setSyncingPlatformId(null);
-                          }
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors disabled:opacity-50"
-                      >
-                        {syncingPlatformId === plat.id ? 'Syncing...' : 'Save & Sync'}
-                      </button>
+                          }}
+                          className="px-3.5 py-1 rounded-xl bg-[#2E6F5E] text-white text-xs font-semibold hover:bg-[#25584b] transition-colors shadow-sm ml-auto"
+                        >
+                          Save Manual Stats
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1680,13 +1775,19 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingPlatformId(editingPlatformId === plat.id ? null : plat.id);
-                        setEditingUrlValue(plat.url);
+                        if (editingPlatformId === plat.id) {
+                          setEditingPlatformId(null);
+                        } else {
+                          setEditingPlatformId(plat.id);
+                          setEditingUrlValue(plat.url);
+                          setEditingManualCount(plat.solvedCount);
+                          setEditingManualRating(plat.rating || 0);
+                        }
                       }}
                       className="px-3 py-1.5 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit Link</span>
+                      <span>Edit & Adjust</span>
                     </button>
                   </div>
 

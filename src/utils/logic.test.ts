@@ -73,7 +73,7 @@ test('updateCommandReply updates student command status and comment', () => {
       title: 'Complete 5 Graph BFS/DFS Problems',
       description: 'Focus on shortest path in unweighted graphs.',
       dueDate: 'Nov 22',
-      assignedBy: 'Ganesh Sir',
+      assignedBy: 'Placement Cell',
       assignedByRole: 'Placement Mentor',
       targetType: 'all',
       attachments: [],

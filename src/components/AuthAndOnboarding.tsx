@@ -107,23 +107,23 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
             hardSolved: res.hardSolved,
             rating: res.rating,
             rank: res.rank,
-            message: `Live verified @${res.handle || handle}: ${res.solvedCount} problems${res.rating ? ` · Rating ${res.rating}` : ''}${res.rank ? ` (${res.rank})` : ''}`,
+            message: `Live verified @${res.handle || handle}: ${res.solvedCount} ${platformName === 'GitHub' ? 'repositories' : 'problems'}${res.rating ? ` · Rating ${res.rating}` : ''}${res.rank ? ` (${res.rank})` : ''}`,
           },
         }));
-        onTriggerToast('success', `${platformName} Verified`, `Extracted @${res.handle || handle} · ${res.solvedCount} problems solved!`);
+        onTriggerToast('success', `${platformName} Verified`, `Extracted @${res.handle || handle} · ${res.solvedCount} ${platformName === 'GitHub' ? 'repositories' : 'problems solved'}!`);
       } else {
         // Fallback format verified with extracted handle
-        const defaultCount = platformName === 'LeetCode' ? 248 : platformName === 'Codeforces' ? 112 : platformName === 'CodeChef' ? 94 : 42;
+        const existingCount = prev[platformName]?.solvedCount || 0;
         setPlatformSyncData((prev) => ({
           ...prev,
           [platformName]: {
             verified: true,
             handle: handle || (platformName.toLowerCase() + '_coder'),
-            solvedCount: prev[platformName]?.solvedCount || defaultCount,
-            message: `Handle recognized as @${handle}. Stats saved and linked.`,
+            solvedCount: existingCount,
+            message: `Handle recognized as @${handle}. You can enter your count manually below.`,
           },
         }));
-        onTriggerToast('info', `${platformName} Linked`, `Recognized handle @${handle}.`);
+        onTriggerToast('info', `${platformName} Linked`, `Recognized handle @${handle}. Enter counts manually if API is restricted.`);
       }
     } catch {
       const handle = extractHandle(platformName, url);
@@ -132,8 +132,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         [platformName]: {
           verified: true,
           handle,
-          solvedCount: prev[platformName]?.solvedCount || 50,
-          message: `Linked @${handle}. Profile will sync automatically.`,
+          solvedCount: prev[platformName]?.solvedCount || 0,
+          message: `Linked @${handle}. Enter stats manually below if auto-fetch is unavailable.`,
         },
       }));
     } finally {
@@ -773,7 +773,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                           )}
                           {!isChecking && syncData?.verified && (
                             <span className="text-[#1F4959] dark:text-[#CFE0E3] flex items-center gap-1 font-semibold">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-[#2E6F5E]" /> Verified ({syncData.solvedCount} solves)
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#2E6F5E]" /> Verified ({syncData.solvedCount} {item.name === 'GitHub' ? 'repos' : 'solves'})
                             </span>
                           )}
                           {!isChecking && !syncData?.verified && result.status === 'private' && (
@@ -811,6 +811,71 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
                       <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
                         {syncData?.message || result.message}
                       </p>
+
+                      {/* Manual input override: allows manual input if API is down or for CodeChef */}
+                      <div className="pt-2 border-t border-[#1F4959]/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-[11px] text-[#5C7C89]">
+                          Manual Override (if API rate-limited or private):
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1">
+                            <label htmlFor={`manual-count-${item.name}`} className="text-[10px] text-[#5C7C89]">
+                              {item.name === 'GitHub' ? 'Repos:' : 'Solved:'}
+                            </label>
+                            <input
+                              id={`manual-count-${item.name}`}
+                              type="number"
+                              min="0"
+                              value={syncData?.solvedCount ?? ''}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value, 10) || 0;
+                                setPlatformSyncData((prev) => ({
+                                  ...prev,
+                                  [item.name]: {
+                                    verified: true,
+                                    handle: prev[item.name]?.handle || extractHandle(item.name, item.value) || 'coder',
+                                    solvedCount: val,
+                                    rating: prev[item.name]?.rating,
+                                    rank: prev[item.name]?.rank,
+                                    message: `Manual entry: ${val} ${item.name === 'GitHub' ? 'repos' : 'solves'} saved.`,
+                                  },
+                                }));
+                              }}
+                              className="w-16 px-2 py-1 rounded-lg bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs font-mono-num text-center"
+                            />
+                          </div>
+                          {item.name === 'CodeChef' && (
+                            <div className="flex items-center gap-1">
+                              <label htmlFor={`manual-rating-${item.name}`} className="text-[10px] text-[#5C7C89]">
+                                Rating:
+                              </label>
+                              <input
+                                id={`manual-rating-${item.name}`}
+                                type="number"
+                                min="0"
+                                value={syncData?.rating ?? ''}
+                                placeholder="1450"
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value, 10) || 0;
+                                  setPlatformSyncData((prev) => ({
+                                    ...prev,
+                                    [item.name]: {
+                                      verified: true,
+                                      handle: prev[item.name]?.handle || extractHandle(item.name, item.value) || 'coder',
+                                      solvedCount: prev[item.name]?.solvedCount || 0,
+                                      rating: val,
+                                      rank: val >= 2000 ? '5★' : val >= 1800 ? '4★' : val >= 1600 ? '3★' : val >= 1400 ? '2★' : '1★',
+                                      message: `CodeChef stats saved: ${prev[item.name]?.solvedCount || 0} solves · ${val} rating.`,
+                                    },
+                                  }));
+                                }}
+                                className="w-16 px-2 py-1 rounded-lg bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs font-mono-num text-center"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   );
                 })}

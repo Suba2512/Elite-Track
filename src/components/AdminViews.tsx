@@ -2585,7 +2585,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {[
             {
-              name: 'Prof. Ganesh Sir',
+              name: 'Prof. Ganesh (Placement Lead)',
               role: 'Lead Placement Mentor',
               email: 'ganesh@uniqshift.com',
               dept: 'Placement Cell',
