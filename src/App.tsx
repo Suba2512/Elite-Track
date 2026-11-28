@@ -605,6 +605,7 @@ export default function App() {
                       commands={commands}
                       onReplyCommand={handleReplyCommand}
                       opportunities={opportunities}
+                      persistentContests={persistentContests}
                       onToggleSaveOpportunity={handleToggleSaveOpportunity}
                       onToggleRemindOpportunity={handleToggleRemindOpportunity}
                       onOpenOpportunityDetail={setSelectedOpportunity}

@@ -36,6 +36,7 @@ import {
   StudentRecord,
   StudentTab,
   SystemStateScreen,
+  PersistentContest,
 } from '../types';
 import { filterOpportunities } from '../utils/logic';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
@@ -66,6 +67,7 @@ interface StudentSecondaryViewsProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onLogout: () => void;
+  persistentContests?: PersistentContest[];
   onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
   onTriggerSystemState: (state: SystemStateScreen) => void;
 }
@@ -77,6 +79,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   commands,
   onReplyCommand,
   opportunities,
+  persistentContests = [],
   onToggleSaveOpportunity,
   onToggleRemindOpportunity,
   onOpenOpportunityDetail,
@@ -1213,10 +1216,42 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   // Displayed in Indian Standard Time (IST) with multi-contest per day support without clipping!
   // ============================================================================
   if (activeTab === 'calendar') {
-    // Exclusively pull competitive programming contests from database
-    const competitiveContests = opportunities.filter(
-      (o) => o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef', 'CodeGalatta'].includes(o.source)
-    );
+    // Convert live persistent contests (LeetCode, Codeforces, CodeChef) into calendar opportunities
+    const liveConvertedContests: Opportunity[] = (persistentContests || []).map((c) => ({
+      id: c.id,
+      company: c.platform,
+      title: c.title,
+      category: 'Contest' as const,
+      source: c.platform,
+      eventStart: c.startTime,
+      eventEnd: c.endTime,
+      deadline: new Date(c.startTime).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+      dates: `${new Date(c.startTime).toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Kolkata',
+      })} IST`,
+      description: `Official ${c.platform} competitive programming contest. Duration: ${c.durationMinutes} mins.`,
+      eligibility: 'All students eligible',
+      prizeOrPerk: `${c.platform} contest rating & leaderboard recognition`,
+      registrationUrl: c.url,
+      officialEventUrl: c.url,
+      pipelineStage: 'Approved' as const,
+      eventStatus: c.status === 'upcoming' ? 'Upcoming' : c.status === 'ongoing' ? 'Ongoing' : 'Completed',
+    }));
+
+    // Merge database opportunities with live platform contests
+    const contestMap = new Map<string, Opportunity>();
+    opportunities
+      .filter((o) => o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef', 'CodeGalatta'].includes(o.source))
+      .forEach((o) => contestMap.set(o.id, o));
+    liveConvertedContests.forEach((c) => contestMap.set(c.id, c));
+
+    const competitiveContests = Array.from(contestMap.values());
 
     // Apply platform and status filters
     const filteredContests = competitiveContests.filter((c) => {
