@@ -2579,80 +2579,76 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
 
       <div className="glass-card rounded-[26px] p-6 space-y-4">
         <h2 className="text-sm font-bold text-[#1F4959] dark:text-[#F6F1E9] uppercase tracking-wider">
-          Approved Faculty Members (Pre-Registered Allowlist)
+          Approved Institutional Roster (Roles & Department Scope)
         </h2>
+        <p className="text-xs text-[#5C7C89]">
+          Faculty and leadership accounts authenticate via official Google OAuth. Their full name and profile avatar are dynamically synchronized from their Google account.
+        </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {[
             {
-              name: 'Prof. Ganesh (Placement Lead)',
-              role: 'Lead Placement Mentor',
-              email: 'ganesh@uniqshift.com',
-              dept: 'Placement Cell',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
-            },
-            {
-              name: 'Dr. K. Kalidasa Murugavel',
+              designation: 'Principal & Institutional Head',
               role: 'Principal',
               email: 'principal@nec.edu.in',
               dept: 'Administration',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              access: 'Institution-Wide Oversight · Placement & Academic Audit',
             },
             {
-              name: 'Dr. Shenbagavalli',
+              designation: 'Dean Research & Development',
               role: 'Dean R&D',
               email: 'deanrd@nec.edu.in',
               dept: 'Research & Development',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              access: 'R&D Projects & Academic Oversight',
             },
             {
-              name: 'Dr. V. Gomathi',
-              role: 'Head of Department (CSE)',
+              designation: 'Head of Department (CSE)',
+              role: 'HOD',
               email: 'hodcse@nec.edu.in',
-              dept: 'Computer Science & Engg',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              dept: 'Computer Science & Engineering',
+              access: 'Branch-Wide Oversight · CSE Student Monitoring',
             },
             {
-              name: 'Dr. L. Jerart Julus',
-              role: 'Head of Department (AI&DS)',
+              designation: 'Head of Department (AI&DS)',
+              role: 'HOD',
               email: 'hodai@nec.edu.in',
               dept: 'Artificial Intelligence & Data Science',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              access: 'Branch-Wide Oversight · AI&DS Student Monitoring',
             },
             {
-              name: 'Dr. D. Manimegalai',
-              role: 'Head of Department (IT)',
+              designation: 'Head of Department (IT)',
+              role: 'HOD',
               email: 'hodit@nec.edu.in',
               dept: 'Information Technology',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              access: 'Branch-Wide Oversight · IT Student Monitoring',
             },
             {
-              name: 'Dr. B. Shanmuga Priya',
-              role: 'Associate Professor',
+              designation: 'Faculty Mentor (IT)',
+              role: 'Faculty',
               email: 'bsp@nec.edu.in',
               dept: 'Information Technology',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              access: 'Student Cohort Mentorship & Verification',
             },
             {
-              name: 'Prof. Anitha',
-              role: 'Assistant Professor',
+              designation: 'Faculty Mentor (IT)',
+              role: 'Faculty',
               email: 'anithait@nec.edu.in',
               dept: 'Information Technology',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              access: 'Student Cohort Mentorship & Verification',
             },
             {
-              name: 'Prof. Ram Priya',
-              role: 'Assistant Professor',
+              designation: 'Faculty Mentor (AI&DS)',
+              role: 'Faculty',
               email: 'rampriya-aids@nec.edu.in',
-              dept: 'AI & Data Science',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              dept: 'Artificial Intelligence & Data Science',
+              access: 'Student Cohort Mentorship & Verification',
             },
             {
-              name: 'Dr. J. Naskath',
-              role: 'Associate Professor',
+              designation: 'Faculty Mentor (AI&DS)',
+              role: 'Faculty',
               email: 'naskat@nec.edu.in',
-              dept: 'AI & Data Science',
-              access: 'Unified Faculty Cohort · Full Batch Oversight',
+              dept: 'Artificial Intelligence & Data Science',
+              access: 'Student Cohort Mentorship & Verification',
             },
           ].map((faculty) => (
             <div
@@ -2661,7 +2657,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-[#1F4959] dark:text-[#F6F1E9]">{faculty.name}</p>
+                  <p className="text-sm font-bold text-[#1F4959] dark:text-[#F6F1E9]">{faculty.designation}</p>
                   <span className="px-2 py-0.5 rounded-full bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] text-[10px] font-bold">
                     {faculty.dept}
                   </span>

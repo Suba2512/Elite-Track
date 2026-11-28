@@ -781,24 +781,22 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 REVOKE ALL ON FUNCTION public.bootstrap_initial_super_admin FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.bootstrap_initial_super_admin TO service_role;
 
--- 7. PRE-SEED APPROVED ROSTER (Super Admin, Principal, HODs, & Faculty Mentors)
+-- 7. PRE-SEED APPROVED ROSTER (Roles and Departments Only — Names dynamically fetched from Google Profile)
 ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS department TEXT;
 
-INSERT INTO public.approved_users (email, role, full_name, department, notes) VALUES
-  ('smslgr2512@gmail.com', 'super_admin', 'Suba', 'Administration', 'Lead Developer & Root Super Admin'),
-  ('principal@nec.edu.in', 'principal', 'Dr. K. Kalidasa Murugavel', 'Administration', 'Principal & Institutional Head'),
-  ('deanrd@nec.edu.in', 'faculty', 'Dr. Shenbagavalli', 'Research & Development', 'Dean R&D'),
-  ('hodcse@nec.edu.in', 'hod', 'Dr. V. Gomathi', 'Computer Science & Engineering', 'HOD - Computer Science & Engineering'),
-  ('hodai@nec.edu.in', 'hod', 'Dr. L. Jerart Julus', 'Artificial Intelligence & Data Science', 'HOD - Artificial Intelligence & Data Science'),
-  ('hodit@nec.edu.in', 'hod', 'Dr. D. Manimegalai', 'Information Technology', 'HOD - Information Technology'),
-  ('bsp@nec.edu.in', 'faculty', 'Dr. B. Shanmuga Priya', 'Information Technology', 'Associate Professor - IT (Lead Verifier)'),
-  ('ganesh@uniqshift.com', 'faculty', 'Prof. Ganesh', 'Placement Cell', 'Lead Placement Mentor'),
-  ('anithait@nec.edu.in', 'faculty', 'Prof. Anitha', 'Information Technology', 'Senior Faculty - IT'),
-  ('rampriya-aids@nec.edu.in', 'faculty', 'Prof. Rampriya', 'Artificial Intelligence & Data Science', 'Senior Faculty - AI&DS'),
-  ('naskat@nec.edu.in', 'faculty', 'Dr. J. Naskath', 'Artificial Intelligence & Data Science', 'Associate Professor - AI&DS')
+INSERT INTO public.approved_users (email, role, department, notes) VALUES
+  ('smslgr2512@gmail.com', 'super_admin', 'Administration', 'Lead Developer & Root Super Admin'),
+  ('principal@nec.edu.in', 'principal', 'Administration', 'Principal & Institutional Head'),
+  ('deanrd@nec.edu.in', 'faculty', 'Research & Development', 'Dean R&D'),
+  ('hodcse@nec.edu.in', 'hod', 'Computer Science & Engineering', 'HOD - Computer Science & Engineering'),
+  ('hodai@nec.edu.in', 'hod', 'Artificial Intelligence & Data Science', 'HOD - Artificial Intelligence & Data Science'),
+  ('hodit@nec.edu.in', 'hod', 'Information Technology', 'HOD - Information Technology'),
+  ('bsp@nec.edu.in', 'faculty', 'Information Technology', 'Faculty - Information Technology'),
+  ('anithait@nec.edu.in', 'faculty', 'Information Technology', 'Faculty - Information Technology'),
+  ('rampriya-aids@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science'),
+  ('naskat@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science')
 ON CONFLICT (email) DO UPDATE SET
   role = EXCLUDED.role,
-  full_name = EXCLUDED.full_name,
   department = EXCLUDED.department,
   notes = EXCLUDED.notes;
 
@@ -811,22 +809,28 @@ DECLARE
   v_name TEXT;
   v_dept TEXT := 'Computer Science & Engineering';
 BEGIN
-  -- 1. Check if the user is a registered faculty, HOD, principal, or super admin
+  -- Extract real full name dynamically from Google OAuth account metadata
+  v_name := COALESCE(
+    NEW.raw_user_meta_data->>'full_name',
+    NEW.raw_user_meta_data->>'name',
+    initcap(split_part(NEW.email, '@', 1))
+  );
+
+  -- 1. Check if the email is pre-registered in institutional allowlist
   SELECT * INTO v_approved
   FROM public.approved_users
   WHERE LOWER(email) = LOWER(NEW.email);
 
   IF FOUND THEN
     v_role := v_approved.role;
-    v_name := v_approved.full_name;
     v_dept := COALESCE(v_approved.department, 'Administration');
   ELSE
-    -- Any student signing in via Google or Email is welcomed automatically
+    -- Standard student registration
     v_role := 'student';
-    v_name := COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.raw_user_meta_data->>'name', split_part(NEW.email, '@', 1));
+    v_dept := COALESCE(NEW.raw_user_meta_data->>'department', 'Computer Science & Engineering');
   END IF;
 
-  -- 2. Provision profile row in public.profiles
+  -- 2. Provision profile row in public.profiles with their genuine Google account name
   INSERT INTO public.profiles (
     id, email, role, full_name, avatar_url, roll_no, department,
     onboarding_completed, whatsapp_opt_in

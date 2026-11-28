@@ -34,76 +34,70 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 export interface ApprovedUserRecord {
   email: string;
   role: UserRole;
-  name: string;
   department: string;
+  designation?: string;
 }
 
 export const INSTITUTIONAL_ALLOWLIST: ApprovedUserRecord[] = [
   {
     email: 'smslgr2512@gmail.com',
     role: 'super_admin',
-    name: 'Suba',
     department: 'Administration',
+    designation: 'Root Super Admin',
   },
   {
     email: 'principal@nec.edu.in',
     role: 'principal',
-    name: 'Dr. K. Kalidasa Murugavel',
     department: 'Administration',
+    designation: 'Principal',
   },
   {
     email: 'deanrd@nec.edu.in',
     role: 'faculty',
-    name: 'Dr. Shenbagavalli',
     department: 'Research & Development',
+    designation: 'Dean R&D',
   },
   {
     email: 'hodcse@nec.edu.in',
     role: 'hod',
-    name: 'Dr. V. Gomathi',
     department: 'Computer Science & Engineering',
+    designation: 'HOD - Computer Science & Engineering',
   },
   {
     email: 'hodai@nec.edu.in',
     role: 'hod',
-    name: 'Dr. L. Jerart Julus',
     department: 'Artificial Intelligence & Data Science',
+    designation: 'HOD - Artificial Intelligence & Data Science',
   },
   {
     email: 'hodit@nec.edu.in',
     role: 'hod',
-    name: 'Dr. D. Manimegalai',
     department: 'Information Technology',
+    designation: 'HOD - Information Technology',
   },
   {
     email: 'bsp@nec.edu.in',
     role: 'faculty',
-    name: 'Dr. B. Shanmuga Priya',
     department: 'Information Technology',
-  },
-  {
-    email: 'ganesh@uniqshift.com',
-    role: 'faculty',
-    name: 'Prof. Ganesh',
-    department: 'Placement Cell',
+    designation: 'Faculty - Information Technology',
   },
   {
     email: 'anithait@nec.edu.in',
     role: 'faculty',
-    name: 'Prof. Anitha',
     department: 'Information Technology',
+    designation: 'Faculty - Information Technology',
   },
   {
     email: 'rampriya-aids@nec.edu.in',
     role: 'faculty',
-    name: 'Prof. Rampriya',
     department: 'Artificial Intelligence & Data Science',
+    designation: 'Faculty - Artificial Intelligence & Data Science',
   },
   {
     email: 'naskat@nec.edu.in',
     role: 'faculty',
-    name: 'Dr. J. Naskath',
     department: 'Artificial Intelligence & Data Science',
+    designation: 'Faculty - Artificial Intelligence & Data Science',
   },
 ];
 
@@ -186,11 +180,23 @@ export async function updateUserPassword(newPass: string) {
  */
 export async function resolveUserIdentity(user: User): Promise<{
   role: UserRole;
+  name: string;
   fullName: string;
   department: string;
+  email: string;
   onboardingCompleted: boolean;
 }> {
   const cleanEmail = (user.email || '').trim().toLowerCase();
+
+  // Extract actual name dynamically from Google OAuth metadata
+  const rawGoogleName =
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name ||
+    (user as any).raw_user_meta_data?.full_name ||
+    (user as any).raw_user_meta_data?.name ||
+    cleanEmail.split('@')[0];
+  const formattedGoogleName =
+    rawGoogleName.charAt(0).toUpperCase() + rawGoogleName.slice(1);
 
   // 1. Check database profile first
   if (supabase) {
@@ -202,10 +208,13 @@ export async function resolveUserIdentity(user: User): Promise<{
         .maybeSingle();
 
       if (!error && profile && profile.role) {
+        const resolvedName = profile.full_name || formattedGoogleName;
         return {
           role: profile.role as UserRole,
-          fullName: profile.full_name || cleanEmail.split('@')[0],
+          name: resolvedName,
+          fullName: resolvedName,
           department: profile.department || 'Computer Science & Engineering',
+          email: cleanEmail,
           onboardingCompleted: profile.onboarding_completed ?? false,
         };
       }
@@ -214,7 +223,7 @@ export async function resolveUserIdentity(user: User): Promise<{
     }
   }
 
-  // 2. Check institutional allowlist
+  // 2. Check institutional allowlist for role & department
   const allowlisted = INSTITUTIONAL_ALLOWLIST.find(
     (u) => u.email.toLowerCase() === cleanEmail
   );
@@ -222,24 +231,21 @@ export async function resolveUserIdentity(user: User): Promise<{
   if (allowlisted) {
     return {
       role: allowlisted.role,
-      fullName: allowlisted.name,
+      name: formattedGoogleName, // Always use their real Google account name!
+      fullName: formattedGoogleName,
       department: allowlisted.department,
+      email: cleanEmail,
       onboardingCompleted: true,
     };
   }
 
   // 3. Default for all other verified college student Google/Email accounts
-  const rawName =
-    user.user_metadata?.full_name ||
-    user.user_metadata?.name ||
-    cleanEmail.split('@')[0];
-  const formattedName =
-    rawName.charAt(0).toUpperCase() + rawName.slice(1);
-
   return {
     role: 'student',
-    fullName: formattedName,
+    name: formattedGoogleName,
+    fullName: formattedGoogleName,
     department: 'Computer Science & Engineering',
+    email: cleanEmail,
     onboardingCompleted: false,
   };
 }
