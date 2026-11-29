@@ -791,13 +791,16 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
       <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)] overflow-hidden">
         {/* Left Institutional Branding Column */}
-        <div className="lg:col-span-5 bg-gradient-to-b from-[#0A192F] to-[#081527] p-8 text-white flex flex-col justify-between border-r border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]">
+        <div className="lg:col-span-5 bg-gradient-to-b from-[#0A0A0E] via-[#14141A] to-[#08080A] p-8 text-white flex flex-col justify-between border-r border-amber-500/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]">
           <div>
-            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center font-serif-display font-bold text-xl text-[#F6F1E9] border border-white/20 shadow-[0_4px_12px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.3)]">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 backdrop-blur-md flex items-center justify-center font-serif-display font-bold text-xl text-amber-300 border border-amber-400/40 shadow-[0_0_16px_rgba(245,158,11,0.3),inset_0_1px_1px_rgba(255,255,255,0.4)]">
               ET
             </div>
-            <h1 className="text-2xl font-bold font-serif-display mt-6 tracking-tight">
-              Elite Track
+            <h1 className="text-2xl font-bold font-serif-display mt-6 tracking-tight text-white flex items-center gap-2">
+              <span>Elite Track</span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30 uppercase">
+                NEC
+              </span>
             </h1>
             <p className="text-xs text-slate-300 mt-2 leading-relaxed">
               National Engineering College (Autonomous) — Placement & Performance Intelligence Ecosystem.
@@ -918,9 +921,9 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 px-4 rounded-xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-md"
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-[0_4px_16px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)]"
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4 text-slate-950" />
               <span>{isSubmitting ? 'Authenticating...' : 'Sign In to Workspace'}</span>
             </button>
           </form>

@@ -146,8 +146,8 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                 onClick={() => setDimension(dim.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 inline-flex items-center gap-2 ${
                   isActive
-                    ? 'bg-[#0A192F] text-white shadow-sm ring-2 ring-[#0A192F]/20'
-                    : 'bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'bg-[#0A0A0E] text-amber-400 font-bold border border-amber-500/50 shadow-[0_4px_14px_rgba(245,158,11,0.3),inset_0_1px_1px_rgba(255,255,255,0.2)]'
+                    : 'bg-white/80 dark:bg-slate-800/60 border border-slate-300/80 dark:border-slate-700 text-slate-800 dark:text-slate-300 hover:bg-amber-500/10 hover:text-amber-600'
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
@@ -190,41 +190,41 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
       {topThree.length >= 3 && !searchQuery && department === 'All' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-end pt-3">
           {/* #2 Silver Liquid Glass Pedestal */}
-          <div className="order-2 md:order-1 bg-gradient-to-b from-slate-200/40 via-white/85 to-slate-100/60 dark:from-slate-700/30 dark:via-[#0E2033]/90 dark:to-[#071320]/80 backdrop-blur-2xl rounded-3xl p-6 text-center border-t-4 border-slate-300 dark:border-slate-500 border-x border-b border-white/80 dark:border-white/10 shadow-[0_18px_42px_-10px_rgba(148,163,184,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.9)] flex flex-col items-center transition-all hover:translate-y-[-2px]">
-            <div className="w-8 h-8 rounded-full bg-slate-200/80 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center mb-3 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_2px_4px_rgba(0,0,0,0.06)]">
+          <div className="order-2 md:order-1 bg-gradient-to-b from-slate-200/40 via-white/95 to-slate-100/70 dark:from-slate-700/30 dark:via-[#0E2033]/90 dark:to-[#071320]/80 backdrop-blur-2xl rounded-3xl p-6 text-center border-t-4 border-slate-400 dark:border-slate-500 border-x border-b border-slate-300 dark:border-white/10 shadow-[0_18px_42px_-10px_rgba(148,163,184,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.95)] flex flex-col items-center transition-all hover:translate-y-[-2px]">
+            <div className="w-8 h-8 rounded-full bg-slate-300/30 dark:bg-slate-700/80 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center mb-3 shadow-sm border border-slate-400/40">
               #2
             </div>
             <div className="relative mb-2">
               <img
                 src={topThree[1].student.avatarUrl}
                 alt={topThree[1].student.name}
-                className="w-16 h-16 rounded-full border-2 border-slate-300 dark:border-slate-500 object-cover shadow-md"
+                className="w-16 h-16 rounded-full border-2 border-slate-400 dark:border-slate-500 object-cover shadow-md"
               />
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-black text-slate-950 dark:text-white">
               {topThree[1].student.name}
             </h3>
-            <p className="text-[11px] text-slate-500 font-mono">
+            <p className="text-[11px] text-slate-700 dark:text-slate-400 font-mono font-bold">
               {topThree[1].student.rollNo} · {topThree[1].student.department.split('&')[0]}
             </p>
 
-            <div className="my-3 px-4 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 backdrop-blur-md w-full border border-slate-200/50 dark:border-slate-700/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">{topThree[1].primaryMetricLabel}</p>
-              <p className="text-xl font-bold font-mono text-slate-900 dark:text-white">
+            <div className="my-3 px-4 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 backdrop-blur-md w-full border border-slate-300/80 dark:border-slate-700/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
+              <p className="text-[10px] text-slate-900 dark:text-slate-400 uppercase tracking-wider font-extrabold">{topThree[1].primaryMetricLabel}</p>
+              <p className="text-xl font-black font-mono text-slate-950 dark:text-white">
                 {topThree[1].primaryMetricValue}
               </p>
             </div>
 
-            <div className="w-full text-xs text-slate-500 space-y-1 mb-4">
-              <p>LC Solved: <strong className="font-mono text-slate-800 dark:text-slate-200">{topThree[1].lcTotal}</strong></p>
-              <p>CF Solves: <strong className="font-mono text-slate-800 dark:text-slate-200">{topThree[1].cfSolves}</strong> (R: {topThree[1].cfRating})</p>
-              <p>Streak: <strong className="font-mono text-amber-600">{topThree[1].streakDays} Days</strong></p>
+            <div className="w-full text-xs text-slate-800 dark:text-slate-300 space-y-1 mb-4 font-semibold">
+              <p>LC Solved: <strong className="font-mono text-slate-950 dark:text-slate-200 font-black">{topThree[1].lcTotal}</strong></p>
+              <p>CF Solves: <strong className="font-mono text-slate-950 dark:text-slate-200 font-black">{topThree[1].cfSolves}</strong> (R: {topThree[1].cfRating})</p>
+              <p>Streak: <strong className="font-mono text-amber-700 dark:text-amber-400 font-black">{topThree[1].streakDays} Days 🔥</strong></p>
             </div>
 
             <button
               type="button"
               onClick={() => onSelectStudent(topThree[1].student)}
-              className="w-full py-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-[#0A192F] hover:text-white text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 border border-slate-200/70 dark:border-slate-700 shadow-sm"
+              className="w-full py-2.5 rounded-xl bg-[#0A0A0E] hover:bg-[#18181E] text-amber-400 text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 border border-amber-500/30 shadow-md"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Inspect Profile</span>
@@ -232,12 +232,12 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
           </div>
 
           {/* #1 Gold - Cohort Leader Liquid Crystal Centerpiece */}
-          <div className="order-1 md:order-2 bg-gradient-to-b from-amber-500/20 via-white/90 to-amber-50/80 dark:from-amber-500/25 dark:via-[#0E2033]/95 dark:to-[#071320]/90 backdrop-blur-2xl rounded-3xl p-7 text-center border-2 border-amber-400/90 shadow-[0_24px_55px_-8px_rgba(217,164,65,0.38),inset_0_2px_1px_0_rgba(255,255,255,0.95)] ring-4 ring-amber-400/20 flex flex-col items-center relative -mt-3 md:-mt-5 transition-all hover:translate-y-[-2px]">
-            <div className="absolute -top-3.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[10px] font-bold uppercase tracking-wider shadow-[0_4px_16px_rgba(245,158,11,0.5),inset_0_1px_1px_rgba(255,255,255,0.7)] flex items-center gap-1.5 border border-amber-300/40">
-              <Trophy className="w-3 h-3 text-white" />
-              <span>Cohort Leader</span>
+          <div className="order-1 md:order-2 bg-gradient-to-b from-amber-500/25 via-white/95 to-amber-50/90 dark:from-amber-500/25 dark:via-[#0E2033]/95 dark:to-[#071320]/90 backdrop-blur-2xl rounded-3xl p-7 text-center border-2 border-amber-500 dark:border-amber-400 shadow-[0_24px_55px_-8px_rgba(217,164,65,0.4),inset_0_2px_1px_0_rgba(255,255,255,0.95)] ring-4 ring-amber-400/25 flex flex-col items-center relative -mt-3 md:-mt-5 transition-all hover:translate-y-[-2px]">
+            <div className="absolute -top-3.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(245,158,11,0.6),inset_0_1px_1px_rgba(255,255,255,0.7)] flex items-center gap-1.5 border border-amber-300">
+              <Trophy className="w-3 h-3 text-slate-950" />
+              <span>★ Cohort Leader</span>
             </div>
-            <div className="w-9 h-9 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 font-bold text-sm flex items-center justify-center mb-3 mt-1.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)] border border-amber-400/40">
+            <div className="w-9 h-9 rounded-full bg-amber-400/30 text-amber-800 dark:text-amber-300 font-black text-sm flex items-center justify-center mb-3 mt-1.5 shadow-sm border border-amber-400/50">
               #1
             </div>
             <div className="relative mb-2">
@@ -245,35 +245,35 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
               <img
                 src={topThree[0].student.avatarUrl}
                 alt={topThree[0].student.name}
-                className="relative w-20 h-20 rounded-full border-4 border-amber-400 object-cover shadow-lg"
+                className="relative w-20 h-20 rounded-full border-4 border-amber-400 object-cover shadow-xl"
               />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
+            <h3 className="text-lg font-black text-slate-950 dark:text-white mt-1">
               {topThree[0].student.name}
             </h3>
-            <p className="text-[11px] text-slate-500 font-mono">
+            <p className="text-[11px] text-slate-700 dark:text-amber-300 font-mono font-bold">
               {topThree[0].student.rollNo} · {topThree[0].student.department.split('&')[0]}
             </p>
 
-            <div className="my-3 px-4 py-2.5 rounded-2xl bg-amber-500/15 dark:bg-amber-500/20 backdrop-blur-md w-full border border-amber-400/30 shadow-[inset_0_1px_2px_rgba(217,164,65,0.2)]">
-              <p className="text-[10px] text-amber-700 dark:text-amber-300 uppercase tracking-wider font-semibold">
+            <div className="my-3 px-4 py-2.5 rounded-2xl bg-amber-500/20 dark:bg-amber-500/20 backdrop-blur-md w-full border border-amber-500/40 shadow-[inset_0_1px_2px_rgba(217,164,65,0.25)]">
+              <p className="text-[10px] text-slate-900 dark:text-amber-300 uppercase tracking-wider font-extrabold">
                 {topThree[0].primaryMetricLabel}
               </p>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white">
+              <p className="text-2xl font-black font-mono text-amber-700 dark:text-amber-400">
                 {topThree[0].primaryMetricValue}
               </p>
             </div>
 
-            <div className="w-full text-xs text-slate-500 space-y-1 mb-4">
-              <p>LC Solved: <strong className="font-mono text-slate-800 dark:text-slate-200">{topThree[0].lcTotal}</strong> (H: {topThree[0].lcHard})</p>
-              <p>CF Solves: <strong className="font-mono text-slate-800 dark:text-slate-200">{topThree[0].cfSolves}</strong> (R: {topThree[0].cfRating})</p>
-              <p>Streak: <strong className="font-mono text-amber-600">{topThree[0].streakDays} Days 🔥</strong></p>
+            <div className="w-full text-xs text-slate-800 dark:text-slate-300 space-y-1 mb-4 font-semibold">
+              <p>LC Solved: <strong className="font-mono text-amber-700 dark:text-amber-400 font-black">{topThree[0].lcTotal}</strong> (H: {topThree[0].lcHard})</p>
+              <p>CF Solves: <strong className="font-mono text-slate-950 dark:text-slate-200 font-black">{topThree[0].cfSolves}</strong> (R: {topThree[0].cfRating})</p>
+              <p>Streak: <strong className="font-mono text-amber-700 dark:text-amber-400 font-black">{topThree[0].streakDays} Days 🔥</strong></p>
             </div>
 
             <button
               type="button"
               onClick={() => onSelectStudent(topThree[0].student)}
-              className="w-full py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(10,25,47,0.35),inset_0_1px_1px_rgba(255,255,255,0.4)]"
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black tracking-wide uppercase transition-all shadow-[0_4px_16px_rgba(245,158,11,0.45),inset_0_1px_1px_rgba(255,255,255,0.7)]"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Inspect Profile</span>
@@ -281,41 +281,41 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
           </div>
 
           {/* #3 Bronze Liquid Glass Pedestal */}
-          <div className="order-3 md:order-3 bg-gradient-to-b from-amber-800/20 via-white/85 to-amber-900/10 dark:from-amber-800/25 dark:via-[#0E2033]/90 dark:to-[#071320]/80 backdrop-blur-2xl rounded-3xl p-6 text-center border-t-4 border-amber-700 border-x border-b border-white/80 dark:border-white/10 shadow-[0_18px_42px_-10px_rgba(180,83,9,0.25),inset_0_1.5px_1px_0_rgba(255,255,255,0.85)] flex flex-col items-center transition-all hover:translate-y-[-2px]">
-            <div className="w-8 h-8 rounded-full bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 font-bold text-xs flex items-center justify-center mb-3 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_2px_4px_rgba(0,0,0,0.06)] border border-amber-700/20">
+          <div className="order-3 md:order-3 bg-gradient-to-b from-amber-800/25 via-white/95 to-amber-900/10 dark:from-amber-800/25 dark:via-[#0E2033]/90 dark:to-[#071320]/80 backdrop-blur-2xl rounded-3xl p-6 text-center border-t-4 border-amber-700 border-x border-b border-amber-700/30 dark:border-white/10 shadow-[0_18px_42px_-10px_rgba(180,83,9,0.25),inset_0_1.5px_1px_0_rgba(255,255,255,0.95)] flex flex-col items-center transition-all hover:translate-y-[-2px]">
+            <div className="w-8 h-8 rounded-full bg-amber-900/30 text-amber-800 dark:text-amber-300 font-bold text-xs flex items-center justify-center mb-3 shadow-sm border border-amber-700/40">
               #3
             </div>
             <div className="relative mb-2">
               <img
                 src={topThree[2].student.avatarUrl}
                 alt={topThree[2].student.name}
-                className="w-16 h-16 rounded-full border-2 border-amber-700/60 object-cover shadow-md"
+                className="w-16 h-16 rounded-full border-2 border-amber-700 object-cover shadow-md"
               />
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-black text-slate-950 dark:text-white">
               {topThree[2].student.name}
             </h3>
-            <p className="text-[11px] text-slate-500 font-mono">
+            <p className="text-[11px] text-slate-700 dark:text-slate-400 font-mono font-bold">
               {topThree[2].student.rollNo} · {topThree[2].student.department.split('&')[0]}
             </p>
 
-            <div className="my-3 px-4 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 backdrop-blur-md w-full border border-slate-200/50 dark:border-slate-700/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">{topThree[2].primaryMetricLabel}</p>
-              <p className="text-xl font-bold font-mono text-slate-900 dark:text-white">
+            <div className="my-3 px-4 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 backdrop-blur-md w-full border border-slate-300/80 dark:border-slate-700/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
+              <p className="text-[10px] text-slate-900 dark:text-slate-400 uppercase tracking-wider font-extrabold">{topThree[2].primaryMetricLabel}</p>
+              <p className="text-xl font-black font-mono text-slate-950 dark:text-white">
                 {topThree[2].primaryMetricValue}
               </p>
             </div>
 
-            <div className="w-full text-xs text-slate-500 space-y-1 mb-4">
-              <p>LC Solved: <strong className="font-mono text-slate-800 dark:text-slate-200">{topThree[2].lcTotal}</strong></p>
-              <p>CF Solves: <strong className="font-mono text-slate-800 dark:text-slate-200">{topThree[2].cfSolves}</strong> (R: {topThree[2].cfRating})</p>
-              <p>Streak: <strong className="font-mono text-amber-600">{topThree[2].streakDays} Days</strong></p>
+            <div className="w-full text-xs text-slate-800 dark:text-slate-300 space-y-1 mb-4 font-semibold">
+              <p>LC Solved: <strong className="font-mono text-slate-950 dark:text-slate-200 font-black">{topThree[2].lcTotal}</strong></p>
+              <p>CF Solves: <strong className="font-mono text-slate-950 dark:text-slate-200 font-black">{topThree[2].cfSolves}</strong> (R: {topThree[2].cfRating})</p>
+              <p>Streak: <strong className="font-mono text-amber-700 dark:text-amber-400 font-black">{topThree[2].streakDays} Days 🔥</strong></p>
             </div>
 
             <button
               type="button"
               onClick={() => onSelectStudent(topThree[2].student)}
-              className="w-full py-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-[#0A192F] hover:text-white text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 border border-slate-200/70 dark:border-slate-700 shadow-sm"
+              className="w-full py-2.5 rounded-xl bg-[#0A0A0E] hover:bg-[#18181E] text-amber-400 text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 border border-amber-500/30 shadow-md"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Inspect Profile</span>

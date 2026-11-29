@@ -371,19 +371,19 @@ export default function App() {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
-    <div className="min-h-screen relative bg-[#F8F9FA] dark:bg-[#071320] text-[#1E293B] dark:text-[#E2E8F0] transition-colors selection:bg-amber-400/30">
-      {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction */}
+    <div className="min-h-screen relative bg-[#F7F7FA] dark:bg-[#08080A] text-[#0F172A] dark:text-[#F8FAFC] transition-colors selection:bg-amber-500/30">
+      {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction (Amber Gold & Honey Topaz) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div 
-          className="absolute -top-40 -left-40 w-[650px] h-[650px] rounded-full bg-gradient-to-br from-indigo-500/15 via-teal-400/10 to-transparent blur-[120px] dark:from-indigo-600/20 dark:via-cyan-500/15 animate-pulse" 
+          className="absolute -top-40 -left-40 w-[650px] h-[650px] rounded-full bg-gradient-to-br from-amber-500/20 via-yellow-600/10 to-transparent blur-[120px] dark:from-amber-500/25 dark:via-yellow-600/15 animate-pulse" 
           style={{ animationDuration: '8s' }} 
         />
         <div 
-          className="absolute top-1/4 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-bl from-amber-400/15 via-rose-400/10 to-transparent blur-[130px] dark:from-amber-500/15 dark:via-rose-500/10 animate-pulse" 
+          className="absolute top-1/4 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-bl from-amber-400/18 via-orange-500/10 to-transparent blur-[130px] dark:from-amber-400/20 dark:via-orange-500/15 animate-pulse" 
           style={{ animationDuration: '10s' }} 
         />
         <div 
-          className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] rounded-full bg-gradient-to-tr from-teal-400/12 via-indigo-400/10 to-transparent blur-[140px] dark:from-teal-600/15 dark:via-indigo-600/15 animate-pulse" 
+          className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] rounded-full bg-gradient-to-tr from-amber-600/15 via-yellow-500/10 to-transparent blur-[140px] dark:from-amber-600/20 dark:via-yellow-500/15 animate-pulse" 
           style={{ animationDuration: '12s' }} 
         />
       </div>
@@ -409,11 +409,11 @@ export default function App() {
         </div>
       ) : (
         <div className="relative z-10">
-          {/* Institutional Header: Skeuomorphic Liquid Deep Navy */}
-          <header className="sticky top-0 z-30 bg-[#0A192F]/85 backdrop-blur-2xl text-white border-b border-white/10 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.25),inset_0_1px_1px_0_rgba(255,255,255,0.25)]">
+          {/* Institutional Header: Skeuomorphic Jet-Black & Amber Gold */}
+          <header className="sticky top-0 z-30 bg-[#0A0A0E]/90 dark:bg-[#0A0A0E]/95 backdrop-blur-2xl text-white border-b border-amber-500/30 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.35),inset_0_1px_1px_0_rgba(245,158,11,0.3)]">
             {/* Left: Institution & Platform Identity */}
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/15">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shadow-[0_0_12px_rgba(245,158,11,0.25)]">
                 <GraduationCap className="w-5 h-5 text-amber-400" />
               </div>
               <div>
@@ -426,7 +426,7 @@ export default function App() {
                   className="text-base sm:text-lg font-bold font-serif-display tracking-tight text-white flex items-center gap-2"
                 >
                   <span>Elite Track</span>
-                  <span className="text-[10px] font-sans px-2 py-0.5 rounded-full bg-white/15 text-slate-300 font-semibold uppercase tracking-wider hidden sm:inline">
+                  <span className="text-[10px] font-sans px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold uppercase tracking-wider hidden sm:inline border border-amber-400/30">
                     NEC Autonomous
                   </span>
                 </a>
@@ -456,7 +456,7 @@ export default function App() {
                     onClick={() => setStudentTab(item.id)}
                     className={`py-1 transition-colors whitespace-nowrap border-b-2 ${
                       studentTab === item.id
-                        ? 'text-white border-amber-400 font-bold'
+                        ? 'text-amber-400 border-amber-400 font-bold'
                         : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
@@ -482,15 +482,15 @@ export default function App() {
               />
 
               {/* User Identity Chip */}
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15">
-                <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center text-xs font-bold font-mono">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 border border-amber-500/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]">
+                <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
                   {role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
                 </div>
                 <div className="text-left hidden sm:block">
                   <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
                     {userName}
                   </p>
-                  <p className="text-[10px] text-amber-300 uppercase tracking-wider font-semibold">
+                  <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
                     {role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
                   </p>
                 </div>
@@ -501,7 +501,7 @@ export default function App() {
                 type="button"
                 onClick={() => setDarkMode(!darkMode)}
                 aria-label="Toggle theme"
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors"
+                className="p-2 rounded-xl bg-black/50 hover:bg-black/70 text-amber-300 hover:text-amber-200 transition-colors border border-amber-500/30"
               >
                 {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
@@ -510,7 +510,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-bold border border-white/15 transition-all flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-rose-900/60 text-slate-300 hover:text-white text-xs font-bold border border-amber-500/30 hover:border-rose-500 transition-all flex items-center gap-1.5"
                 title="Sign out of Elite Track"
               >
                 <LogOut className="w-3.5 h-3.5 text-rose-400 hover:text-white" />
@@ -550,13 +550,13 @@ export default function App() {
                             key={item.id}
                             type="button"
                             onClick={() => setStudentTab(item.id)}
-                            className={`w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
+                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-all ${
                               active
-                                ? 'bg-[#0A192F] text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-[0_4px_14px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)]'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400'
                             }`}
                           >
-                            <Icon className="w-4 h-4 shrink-0" />
+                            <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-slate-950' : 'text-amber-500/80'}`} />
                             <span className="truncate">{item.label}</span>
                           </button>
                         );
