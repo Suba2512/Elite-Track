@@ -93,12 +93,59 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // Analytics date range state
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '6m'>('7d');
 
-  // Quick Handle Setup Modal state for students without handles
-  const [showQuickHandleModal, setShowQuickHandleModal] = useState(() => (student.platforms || []).length === 0);
-  const [quickLcUrl, setQuickLcUrl] = useState('');
-  const [quickCfUrl, setQuickCfUrl] = useState('');
-  const [quickCcUrl, setQuickCcUrl] = useState('');
-  const [quickGhUrl, setQuickGhUrl] = useState('');
+  // Quick Handle Setup Modal state for students without handles (with persistent draft resilience)
+  const [showQuickHandleModal, setShowQuickHandleModal] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const dismissed = sessionStorage.getItem('elite_track_dismiss_quick_handle');
+      if (dismissed === 'true') return false;
+    }
+    return (student.platforms || []).length === 0;
+  });
+
+  const [quickLcUrl, setQuickLcUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_quick_lc') || '';
+    }
+    return '';
+  });
+  const setQuickLcUrl = (val: string) => {
+    setQuickLcUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_lc', val);
+  };
+
+  const [quickCfUrl, setQuickCfUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_quick_cf') || '';
+    }
+    return '';
+  });
+  const setQuickCfUrl = (val: string) => {
+    setQuickCfUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_cf', val);
+  };
+
+  const [quickCcUrl, setQuickCcUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_quick_cc') || '';
+    }
+    return '';
+  });
+  const setQuickCcUrl = (val: string) => {
+    setQuickCcUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_cc', val);
+  };
+
+  const [quickGhUrl, setQuickGhUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_quick_gh') || '';
+    }
+    return '';
+  });
+  const setQuickGhUrl = (val: string) => {
+    setQuickGhUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_gh', val);
+  };
+
   const [isVerifyingHandles, setIsVerifyingHandles] = useState(false);
   const [handleVerifyStatus, setHandleVerifyStatus] = useState<string>('');
 
@@ -212,6 +259,15 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         platforms: newPlatforms,
         totalSolved: total,
       });
+
+      // Clear draft localStorage upon successful sync
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('elite_track_quick_lc');
+        localStorage.removeItem('elite_track_quick_cf');
+        localStorage.removeItem('elite_track_quick_cc');
+        localStorage.removeItem('elite_track_quick_gh');
+        sessionStorage.setItem('elite_track_dismiss_quick_handle', 'true');
+      }
 
       setShowQuickHandleModal(false);
       onTriggerToast(
@@ -1074,7 +1130,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowQuickHandleModal(false)}
+                  onClick={() => {
+                    if (typeof window !== 'undefined') sessionStorage.setItem('elite_track_dismiss_quick_handle', 'true');
+                    setShowQuickHandleModal(false);
+                  }}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
                 >
                   <X className="w-4 h-4" />
@@ -1146,7 +1205,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 <div className="flex items-center gap-2.5 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowQuickHandleModal(false)}
+                    onClick={() => {
+                      if (typeof window !== 'undefined') sessionStorage.setItem('elite_track_dismiss_quick_handle', 'true');
+                      setShowQuickHandleModal(false);
+                    }}
                     className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     I'll Do This Later

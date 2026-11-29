@@ -78,8 +78,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false, // Disabled in dev server to prevent service worker tab-focus reload loops
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

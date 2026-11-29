@@ -57,19 +57,114 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
   const [confirmResetPassword, setConfirmResetPassword] = useState('');
   const [resetSubmitted, setResetSubmitted] = useState(false);
 
-  // Progressive Onboarding State (4 Clean Steps)
-  const [step, setStep] = useState<number>(1);
-  const [name, setName] = useState(student.name || '');
-  const [rollNo, setRollNo] = useState(student.rollNo || '');
-  const [department, setDepartment] = useState(student.department || 'Computer Science & Engineering');
-  const [careerObjective, setCareerObjective] = useState(student.careerObjective || '');
+  // Progressive Onboarding State (4 Clean Steps with localStorage resilience)
+  const [step, setStepState] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const savedStep = localStorage.getItem('elite_track_onboarding_step');
+      if (savedStep) return Number(savedStep);
+    }
+    return 1;
+  });
+  const setStep = (nextStep: number | ((prev: number) => number)) => {
+    setStepState((prev) => {
+      const val = typeof nextStep === 'function' ? nextStep(prev) : nextStep;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('elite_track_onboarding_step', String(val));
+      }
+      return val;
+    });
+  };
+
+  const [name, setNameState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_onboarding_name') || student.name || '';
+    }
+    return student.name || '';
+  });
+  const setName = (val: string) => {
+    setNameState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_onboarding_name', val);
+  };
+
+  const [rollNo, setRollNoState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_onboarding_rollno') || student.rollNo || '';
+    }
+    return student.rollNo || '';
+  });
+  const setRollNo = (val: string) => {
+    setRollNoState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_onboarding_rollno', val);
+  };
+
+  const [department, setDepartmentState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_onboarding_dept') || student.department || 'Computer Science & Engineering';
+    }
+    return student.department || 'Computer Science & Engineering';
+  });
+  const setDepartment = (val: string) => {
+    setDepartmentState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_onboarding_dept', val);
+  };
+
+  const [careerObjective, setCareerObjectiveState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_onboarding_career') || student.careerObjective || '';
+    }
+    return student.careerObjective || '';
+  });
+  const setCareerObjective = (val: string) => {
+    setCareerObjectiveState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_onboarding_career', val);
+  };
+
   const [onboardingError, setOnboardingError] = useState('');
 
-  // Platform Links
-  const [lcUrl, setLcUrl] = useState('');
-  const [cfUrl, setCfUrl] = useState('');
-  const [ccUrl, setCcUrl] = useState('');
-  const [ghUrl, setGhUrl] = useState('');
+  // Platform Links (Persistent draft state so copying from another tab never blanks inputs)
+  const [lcUrl, setLcUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_draft_lc') || '';
+    }
+    return '';
+  });
+  const setLcUrl = (val: string) => {
+    setLcUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_draft_lc', val);
+  };
+
+  const [cfUrl, setCfUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_draft_cf') || '';
+    }
+    return '';
+  });
+  const setCfUrl = (val: string) => {
+    setCfUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_draft_cf', val);
+  };
+
+  const [ccUrl, setCcUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_draft_cc') || '';
+    }
+    return '';
+  });
+  const setCcUrl = (val: string) => {
+    setCcUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_draft_cc', val);
+  };
+
+  const [ghUrl, setGhUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_draft_gh') || '';
+    }
+    return '';
+  });
+  const setGhUrl = (val: string) => {
+    setGhUrlState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_draft_gh', val);
+  };
   const [checkingPlatform, setCheckingPlatform] = useState<string | null>(null);
   const [platformSyncData, setPlatformSyncData] = useState<Record<string, {
     verified: boolean;
@@ -348,6 +443,19 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       platforms: coreProfiles,
       totalSolved: total,
     });
+
+    // Clear temporary onboarding draft storage upon successful setup
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('elite_track_onboarding_step');
+      localStorage.removeItem('elite_track_onboarding_name');
+      localStorage.removeItem('elite_track_onboarding_rollno');
+      localStorage.removeItem('elite_track_onboarding_dept');
+      localStorage.removeItem('elite_track_onboarding_career');
+      localStorage.removeItem('elite_track_draft_lc');
+      localStorage.removeItem('elite_track_draft_cf');
+      localStorage.removeItem('elite_track_draft_cc');
+      localStorage.removeItem('elite_track_draft_gh');
+    }
 
     onTriggerToast('success', 'Profile Initialized', 'Welcome to your placement preparation workspace.');
     onNavigateAuth('authenticated');

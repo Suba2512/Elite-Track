@@ -3,7 +3,7 @@
  * Production Application Shell
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Award,
   BarChart3,
@@ -175,6 +175,8 @@ export default function App() {
     }, 4200);
   };
 
+  const loadedUserIdRef = useRef<string | null>(null);
+
   const handleLogout = async () => {
     localStorage.removeItem('elite_track_auth');
     localStorage.removeItem('elite_track_role');
@@ -182,6 +184,7 @@ export default function App() {
     localStorage.removeItem('elite_track_name');
     localStorage.removeItem('elite_track_is_admin');
     setIsAdminSession(false);
+    loadedUserIdRef.current = null;
     if (supabase) {
       await supabase.auth.signOut();
     }
@@ -193,9 +196,11 @@ export default function App() {
   };
 
   // Load and refresh live data based on resolved user role
-  const loadWorkspaceData = useCallback(async (userRole: UserRole, userId?: string, department: string = 'CSE') => {
-    setIsGlobalLoading(true);
-    setLoadingMessage('Synchronizing real-time cohort standings & placement records...');
+  const loadWorkspaceData = useCallback(async (userRole: UserRole, userId?: string, department: string = 'CSE', silent: boolean = false) => {
+    if (!silent) {
+      setIsGlobalLoading(true);
+      setLoadingMessage('Synchronizing real-time cohort standings & placement records...');
+    }
     try {
       if (userRole === 'student') {
         let studentProfile: StudentRecord | null = null;
@@ -259,7 +264,9 @@ export default function App() {
     } catch (err) {
       console.warn('[App] Error refreshing workspace data:', err);
     } finally {
-      setIsGlobalLoading(false);
+      if (!silent) {
+        setIsGlobalLoading(false);
+      }
     }
   }, []);
 
@@ -272,6 +279,7 @@ export default function App() {
     targetEmail?: string
   ) => {
     setIsRoleSwitcherOpen(false);
+    loadedUserIdRef.current = `preview-${targetRole}-${targetDept}`;
     const resolvedName = targetName || (
       targetRole === 'faculty' ? 'Dr. B. Shanmuga Priya (BSP Mam)' :
       targetRole === 'hod' ? (targetDept === 'IT' ? 'Dr. D. Manimegalai (HOD - IT)' : targetDept === 'AI&DS' ? 'Dr. M. Jayalakshmi (HOD - AI&DS)' : `Dr. V. Gomathi (HOD - ${targetDept})`) :
@@ -343,6 +351,13 @@ export default function App() {
   // Handle authenticated user session
   const handleAuthUser = useCallback(async (user: any) => {
     if (!user) return;
+    const isSameUser = loadedUserIdRef.current === user.id;
+    if (isSameUser) {
+      // User is already active in memory; do not reset forms, screens, or flash loading overlay on tab refocus!
+      return;
+    }
+    loadedUserIdRef.current = user.id;
+
     const identity = await resolveUserIdentity(user);
     const isAdmin = identity.role === 'super_admin' || identity.email.toLowerCase() === 'smslgr2512@gmail.com';
 
@@ -371,30 +386,44 @@ export default function App() {
     await loadWorkspaceData(identity.role, user.id, identity.department || 'CSE');
   }, [loadWorkspaceData]);
 
-  // Listen for Supabase session & auth state changes
+  const handleAuthUserRef = useRef(handleAuthUser);
+  useEffect(() => {
+    handleAuthUserRef.current = handleAuthUser;
+  }, [handleAuthUser]);
+
+  // Listen for Supabase session & auth state changes (mounted once only, no focus thrashing)
   useEffect(() => {
     if (isSupabaseConfigured && supabase) {
+      let isMounted = true;
+
       supabase.auth.getSession().then(({ data: { session } }) => {
-        if (session?.user) {
-          handleAuthUser(session.user);
+        if (!isMounted) return;
+        if (session?.user && loadedUserIdRef.current !== session.user.id) {
+          handleAuthUserRef.current(session.user);
         }
       });
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (!isMounted) return;
+        // Do not reload or wipe out state when tab gains focus or on background token refresh
         if (event === 'SIGNED_IN' && session?.user) {
-          await handleAuthUser(session.user);
+          if (loadedUserIdRef.current !== session.user.id) {
+            await handleAuthUserRef.current(session.user);
+          }
         } else if (event === 'PASSWORD_RECOVERY') {
           setAuthScreen('reset-password');
         } else if (event === 'SIGNED_OUT') {
+          loadedUserIdRef.current = null;
           handleLogout();
         }
       });
 
       return () => {
+        isMounted = false;
         subscription.unsubscribe();
       };
     }
-  }, [handleAuthUser]);
+  }, []);
 
   // Sync dark mode class on <html>
   useEffect(() => {
