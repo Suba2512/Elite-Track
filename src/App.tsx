@@ -412,25 +412,18 @@ export default function App() {
           {/* Institutional Header: Skeuomorphic Jet-Black & Amber Gold */}
           <header className="sticky top-0 z-30 bg-[#0A0A0E]/90 dark:bg-[#0A0A0E]/95 backdrop-blur-2xl text-white border-b border-amber-500/30 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.35),inset_0_1px_1px_0_rgba(245,158,11,0.3)]">
             {/* Left: Institution & Platform Identity */}
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+            <div className="flex items-center gap-3 select-none cursor-default">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-default">
                 <GraduationCap className="w-5 h-5 text-amber-400" />
               </div>
-              <div>
-                <a
-                  href="#top"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setStudentTab('home');
-                  }}
-                  className="text-base sm:text-lg font-bold font-serif-display tracking-tight text-white flex items-center gap-2"
-                >
+              <div className="cursor-default">
+                <div className="text-base sm:text-lg font-bold font-serif-display tracking-tight text-white flex items-center gap-2 cursor-default select-none">
                   <span>Elite Track</span>
-                  <span className="text-[10px] font-sans px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold uppercase tracking-wider hidden sm:inline border border-amber-400/30">
+                  <span className="text-[10px] font-sans px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold uppercase tracking-wider hidden sm:inline border border-amber-400/30 cursor-default">
                     NEC Autonomous
                   </span>
-                </a>
-                <p className="text-[10px] text-slate-400 hidden sm:block">
+                </div>
+                <p className="text-[10px] text-slate-400 hidden sm:block cursor-default select-none">
                   National Engineering College · Placement & Coding Development
                 </p>
               </div>
@@ -484,7 +477,7 @@ export default function App() {
               {/* User Identity Chip */}
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 border border-amber-500/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]">
                 <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
-                  {role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
+                  {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
                 </div>
                 <div className="text-left hidden sm:block">
                   <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
@@ -564,10 +557,10 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-                    <p className="text-xs font-bold text-[#0A192F] dark:text-white">National Engineering College</p>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Department of Computer Science & Engineering · Autonomous Placement Cell
+                  <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2 select-none cursor-default">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white cursor-default">National Engineering College (Autonomous)</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed cursor-default">
+                      Departments of CSE, IT & AI&DS · Autonomous Placement & Training Cell
                     </p>
                     <PWAInstallButton />
                   </div>
@@ -658,6 +651,7 @@ export default function App() {
             {/* Principal & Super Admin Workspace */}
             {(role === 'principal' || role === 'super_admin') && (
               <PrincipalWorkspace
+                userRole={role}
                 principalName={userName}
                 students={students}
                 commands={commands}

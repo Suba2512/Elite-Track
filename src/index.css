@@ -32,12 +32,60 @@
     background-color: var(--bg-cream);
     color: var(--text-main);
     overflow-x: hidden;
+    cursor: default;
   }
 
-  /* Universal tactile cursor pointer */
+  /* Solid application cursor: static text, cards, and labels stay as solid arrow pointer */
+  html,
+  body,
+  h1, h2, h3, h4, h5, h6,
+  p,
+  span,
+  label,
+  table,
+  tr,
+  th,
+  td,
+  div,
+  section,
+  header,
+  nav,
+  aside,
+  footer {
+    cursor: default;
+  }
+
+  /* Prevent text-selection highlight caret on static headings and UI controls */
+  h1, h2, h3, h4, h5, h6,
+  label,
+  header,
+  nav,
   button,
   [role="button"],
-  a,
+  .select-none {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Only actual editable text inputs and textareas show the text I-beam cursor */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="search"],
+  input[type="tel"],
+  textarea,
+  [contenteditable="true"],
+  .cursor-text {
+    cursor: text !important;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+  }
+
+  /* Universal tactile hand pointer ONLY for interactive buttons, links, and toggles */
+  button,
+  [role="button"],
+  a:not(.brand-title),
   summary,
   select,
   input[type="checkbox"],

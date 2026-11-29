@@ -17,11 +17,12 @@ import {
   Filter,
   ArrowUpRight,
 } from 'lucide-react';
-import { StudentRecord, MentorCommand, Opportunity } from '../../types';
+import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types';
 import { EmptyState } from '../common/EmptyState';
 
 interface PrincipalWorkspaceProps {
   principalName: string;
+  userRole?: UserRole;
   students: StudentRecord[];
   commands: MentorCommand[];
   opportunities: Opportunity[];
@@ -30,6 +31,7 @@ interface PrincipalWorkspaceProps {
 
 export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
   principalName,
+  userRole,
   students,
   commands,
   opportunities,
@@ -87,17 +89,27 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
       <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0A192F] text-white">
-              Institutional Governance · Office of the Principal
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0A0A0E] text-amber-400 border border-amber-500/30">
+              {userRole === 'super_admin'
+                ? 'Institutional System Governance · Super Administrator'
+                : 'Institutional Governance · Office of the Principal'}
             </span>
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">National Engineering College</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-slate-900 dark:text-white mt-1">
             Executive Performance & Placement Dashboard
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Principal: <strong>{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
+            {userRole === 'super_admin' ? (
+              <>
+                Super Administrator: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Institutional System Administration & Unified Oversight across CSE, IT, and AI&DS departments.
+              </>
+            ) : (
+              <>
+                Principal: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
+              </>
+            )}
           </p>
         </div>
 
