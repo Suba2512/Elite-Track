@@ -7,7 +7,6 @@ import {
   UserCheck,
   ShieldAlert,
   GraduationCap,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 
@@ -47,7 +46,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
     // Start zoomed into the macro keycap, then dolly out smoothly
     const timer = setTimeout(() => {
       setIsZoomedOut(true);
-    }, 180);
+    }, 450);
     return () => clearTimeout(timer);
   }, []);
 
@@ -59,7 +58,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
   const row5 = ['__MISSING_CTRL__', 'Win', 'Alt', 'SPACEBAR', 'Alt', 'Fn', 'Ctrl'];
 
   return (
-    <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 py-8 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
+    <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 py-3 sm:py-5 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
       {/* Ambient Fluid Glows for Liquid Glass Refraction */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div
@@ -72,7 +71,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
       </div>
 
       {/* Top Brand Pill Header */}
-      <header className="relative z-20 mb-6 flex flex-col items-center text-center select-none">
+      <header className="relative z-20 mb-3 sm:mb-4 flex flex-col items-center text-center select-none">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0E0E14] border border-amber-500/30 shadow-[0_0_14px_rgba(245,158,11,0.25)]">
           <GraduationCap className="w-3.5 h-3.5 text-amber-400" />
           <span className="text-[11px] font-bold text-white tracking-wide">
@@ -91,27 +90,25 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
       >
         {/* 3D Mechanical Keyboard Deck */}
         <div
-          className="w-full transition-all duration-[1700ms] ease-[cubic-bezier(0.16,1,0.3,1)] select-none pointer-events-none"
+          className="w-full transition-all duration-[2800ms] ease-[cubic-bezier(0.2,1,0.35,1)] select-none pointer-events-none"
           style={{
             transform: isZoomedOut
               ? 'scale(1) translateY(0) rotateX(10deg)'
-              : 'scale(2.2) translateY(22%) rotateX(18deg)',
+              : 'scale(2.4) translateY(24%) rotateX(16deg)',
             opacity: isZoomedOut ? 1 : 0.65,
             filter: isZoomedOut ? 'blur(0px)' : 'blur(2px)',
           }}
         >
           {/* Mechanical Keyboard Chassis */}
           <div className="relative mx-auto rounded-3xl p-3 sm:p-5 bg-gradient-to-b from-[#121218] via-[#0D0D12] to-[#07070B] border border-amber-500/30 shadow-[0_30px_70px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.15)]">
-            {/* Top Keyboard Deck Status Bar with Engraved Institutional Tagline */}
-            <div className="flex items-center justify-between pb-3 px-2 border-b border-white/5 mb-3 text-[10px] font-mono text-slate-400">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span className="text-slate-300 font-bold tracking-wider">ELITE TRACK · MECHANICAL INTELLIGENCE DECK</span>
-              </div>
-              <div className="flex items-center gap-2 text-amber-400 font-bold">
-                <Sparkles className="w-3 h-3 text-amber-400" />
-                <span className="hidden sm:inline">NO COPY-PASTING · 100% VERIFIED PROBLEM SOLVING</span>
-              </div>
+            {/* Top Keyboard Deck Header Bar */}
+            <div className="flex items-center justify-between pb-2.5 px-2 border-b border-white/5 mb-3 text-[10px] font-mono text-slate-400">
+              <span className="text-slate-400 font-semibold tracking-wider uppercase">
+                NEC Autonomous Placement & Coding Engine
+              </span>
+              <span className="text-amber-400/90 font-bold tracking-wide">
+                AUTHENTIC PROBLEM SOLVING
+              </span>
             </div>
 
             {/* Keyboard Rows Container (Straight-On Orthogonal Grid) */}
@@ -238,22 +235,26 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
 
         {/* 3D Floating Liquid-Glass Login Card */}
         <div
-          className="w-full max-w-md mx-auto -mt-20 sm:-mt-24 md:-mt-28 relative z-30 transition-all duration-1000 ease-out"
+          className="w-full max-w-md mx-auto -mt-36 sm:-mt-44 md:-mt-52 lg:-mt-56 relative z-30 transition-all duration-[1200ms] delay-[600ms] ease-[cubic-bezier(0.2,1,0.35,1)]"
           style={{
             transform: isZoomedOut ? 'translateY(0)' : 'translateY(30px)',
             opacity: isZoomedOut ? 1 : 0,
           }}
         >
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#0A0A0F]/90 backdrop-blur-2xl border border-amber-500/40 shadow-[0_25px_80px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(245,158,11,0.35)]">
+          <div
+            className={`p-5 sm:p-6 rounded-3xl bg-[#0A0A0F]/90 backdrop-blur-2xl border border-amber-500/40 shadow-[0_25px_80px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(245,158,11,0.35)] ${
+              isZoomedOut ? 'animate-liquid-float' : ''
+            }`}
+          >
             {/* Login Card Header */}
-            <div className="mb-6 text-center">
-              <div className="w-10 h-10 mx-auto rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shadow-[0_0_14px_rgba(245,158,11,0.3)] mb-2.5">
-                <span className="text-amber-400 font-serif-display font-black text-lg">ET</span>
+            <div className="mb-3.5 sm:mb-4 text-center">
+              <div className="w-9 h-9 mx-auto rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shadow-[0_0_14px_rgba(245,158,11,0.3)] mb-2">
+                <span className="text-amber-400 font-serif-display font-black text-base">ET</span>
               </div>
-              <h2 className="text-xl font-bold font-serif-display text-white tracking-tight">
+              <h2 className="text-lg sm:text-xl font-bold font-serif-display text-white tracking-tight">
                 Institutional Portal Login
               </h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-[11px] text-slate-400 mt-0.5">
                 Authentic coding & placement intelligence portal for NEC Cadets & Faculty.
               </p>
             </div>
@@ -262,7 +263,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
             {loginError && (
               <div
                 role="alert"
-                className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2"
+                className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2"
               >
                 <ShieldAlert className="w-4 h-4 shrink-0 text-rose-400" />
                 <span>{loginError}</span>
@@ -274,7 +275,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
               type="button"
               onClick={handleGoogleLogin}
               disabled={isSubmitting}
-              className="w-full py-3 px-4 rounded-xl border border-slate-700/80 bg-white/5 hover:bg-white/10 text-white text-xs font-bold transition-all flex items-center justify-center gap-3 shadow-sm disabled:opacity-50 cursor-pointer group"
+              className="w-full py-2.5 px-4 rounded-xl border border-slate-700/80 bg-white/5 hover:bg-white/10 text-white text-xs font-bold transition-all flex items-center justify-center gap-3 shadow-sm disabled:opacity-50 cursor-pointer group"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -286,22 +287,22 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
             </button>
 
             {/* Divider */}
-            <div className="relative flex py-4 items-center">
+            <div className="relative flex py-2.5 items-center">
               <div className="flex-grow border-t border-white/10" />
-              <span className="flex-shrink mx-3 text-[11px] font-mono text-slate-500 uppercase">
+              <span className="flex-shrink mx-3 text-[10px] font-mono text-slate-500 uppercase">
                 or institutional credentials
               </span>
               <div className="flex-grow border-t border-white/10" />
             </div>
 
             {/* Email / Password Form */}
-            <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleLoginSubmit} className="space-y-3 text-xs">
               <div>
-                <label htmlFor="login-email" className="block font-semibold text-slate-300 mb-1.5">
+                <label htmlFor="login-email" className="block font-semibold text-slate-300 mb-1">
                   Institutional Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
                   <input
                     id="login-email"
                     type="email"
@@ -309,26 +310,26 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@nec.edu.in"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 placeholder:text-slate-600 transition-all"
+                    className="w-full pl-10 pr-4 py-2 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 placeholder:text-slate-600 transition-all"
                   />
                 </div>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1">
                   <label htmlFor="login-password" className="font-semibold text-slate-300">
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={onNavigateForgotPassword}
-                    className="text-amber-400 hover:text-amber-300 font-semibold cursor-pointer"
+                    className="text-amber-400 hover:text-amber-300 font-semibold cursor-pointer text-[11px]"
                   >
                     Forgot password?
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
@@ -336,13 +337,13 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 placeholder:text-slate-600 transition-all"
+                    className="w-full pl-10 pr-10 py-2 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 placeholder:text-slate-600 transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-3 text-slate-500 hover:text-slate-300 cursor-pointer"
+                    className="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -353,7 +354,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-[0_4px_18px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)] cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-[0_4px_18px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)] cursor-pointer"
               >
                 <UserCheck className="w-4 h-4 text-slate-950" />
                 <span>{isSubmitting ? 'Authenticating...' : 'Sign In to Workspace'}</span>
@@ -361,7 +362,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
             </form>
 
             {/* First Time Student Onboarding Link */}
-            <div className="mt-5 pt-4 border-t border-white/10 text-center">
+            <div className="mt-3.5 pt-3 border-t border-white/10 text-center">
               <button
                 type="button"
                 onClick={onNavigateOnboarding}
@@ -375,7 +376,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
       </div>
 
       {/* Institutional Security Footer */}
-      <footer className="relative z-10 mt-6 text-center text-[10px] font-mono text-slate-500 select-none">
+      <footer className="relative z-10 mt-3 text-center text-[10px] font-mono text-slate-500 select-none">
         <span>🔒 256-bit Institutional Verification · Departments of CSE, IT & AI&DS</span>
       </footer>
     </div>
