@@ -126,6 +126,18 @@ export default function App() {
   });
   const [userDept, setUserDept] = useState<string>('CSE');
 
+  // Strict Super Admin Session Gate (Ordinary users never see role-switching controls)
+  const [isAdminSession, setIsAdminSession] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return (
+        localStorage.getItem('elite_track_is_admin') === 'true' ||
+        localStorage.getItem('elite_track_role') === 'super_admin' ||
+        localStorage.getItem('elite_track_email') === 'smslgr2512@gmail.com'
+      );
+    }
+    return false;
+  });
+
   // Relational institutional domain state (ZERO fake seed data)
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [currentStudent, setCurrentStudent] = useState<StudentRecord>(() =>
@@ -168,6 +180,8 @@ export default function App() {
     localStorage.removeItem('elite_track_role');
     localStorage.removeItem('elite_track_email');
     localStorage.removeItem('elite_track_name');
+    localStorage.removeItem('elite_track_is_admin');
+    setIsAdminSession(false);
     if (supabase) {
       await supabase.auth.signOut();
     }
@@ -280,6 +294,9 @@ export default function App() {
     localStorage.setItem('elite_track_role', targetRole);
     localStorage.setItem('elite_track_name', resolvedName);
     localStorage.setItem('elite_track_email', resolvedEmail);
+    // Retain administrator session so admin can always switch back or exit preview
+    localStorage.setItem('elite_track_is_admin', 'true');
+    setIsAdminSession(true);
 
     triggerToast('info', `Switched to ${targetRole === 'faculty' ? 'Faculty Mentor' : targetRole === 'hod' ? `HOD (${targetDept})` : targetRole.toUpperCase()} View`, `Active workspace loaded as ${resolvedName}.`);
     await loadWorkspaceData(targetRole, undefined, targetDept);
@@ -327,13 +344,21 @@ export default function App() {
   const handleAuthUser = useCallback(async (user: any) => {
     if (!user) return;
     const identity = await resolveUserIdentity(user);
+    const isAdmin = identity.role === 'super_admin' || identity.email.toLowerCase() === 'smslgr2512@gmail.com';
+
     setRole(identity.role);
     setUserName(identity.name);
     setUserDept(identity.department || 'CSE');
+    setIsAdminSession(isAdmin);
 
     localStorage.setItem('elite_track_role', identity.role);
     localStorage.setItem('elite_track_email', identity.email);
     localStorage.setItem('elite_track_name', identity.name);
+    if (isAdmin) {
+      localStorage.setItem('elite_track_is_admin', 'true');
+    } else {
+      localStorage.removeItem('elite_track_is_admin');
+    }
 
     if (identity.role === 'student' && !identity.onboardingCompleted) {
       setAuthScreen('onboarding');
@@ -476,17 +501,17 @@ export default function App() {
     <div className="min-h-screen relative bg-[#F7F7FA] dark:bg-[#08080A] text-[#0F172A] dark:text-[#F8FAFC] transition-colors selection:bg-amber-500/30">
       {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction (Amber Gold & Honey Topaz) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
-        <div 
-          className="absolute -top-40 -left-40 w-[650px] h-[650px] rounded-full bg-gradient-to-br from-amber-500/20 via-yellow-600/10 to-transparent blur-[120px] dark:from-amber-500/25 dark:via-yellow-600/15 animate-pulse" 
-          style={{ animationDuration: '8s' }} 
+        <div
+          className="absolute -top-40 -left-40 w-[650px] h-[650px] rounded-full bg-gradient-to-br from-amber-500/20 via-yellow-600/10 to-transparent blur-[120px] dark:from-amber-500/25 dark:via-yellow-600/15 animate-pulse"
+          style={{ animationDuration: '8s' }}
         />
-        <div 
-          className="absolute top-1/4 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-bl from-amber-400/18 via-orange-500/10 to-transparent blur-[130px] dark:from-amber-400/20 dark:via-orange-500/15 animate-pulse" 
-          style={{ animationDuration: '10s' }} 
+        <div
+          className="absolute top-1/4 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-bl from-amber-400/18 via-orange-500/10 to-transparent blur-[130px] dark:from-amber-400/20 dark:via-orange-500/15 animate-pulse"
+          style={{ animationDuration: '10s' }}
         />
-        <div 
-          className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] rounded-full bg-gradient-to-tr from-amber-600/15 via-yellow-500/10 to-transparent blur-[140px] dark:from-amber-600/20 dark:via-yellow-500/15 animate-pulse" 
-          style={{ animationDuration: '12s' }} 
+        <div
+          className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] rounded-full bg-gradient-to-tr from-amber-600/15 via-yellow-500/10 to-transparent blur-[140px] dark:from-amber-600/20 dark:via-yellow-500/15 animate-pulse"
+          style={{ animationDuration: '12s' }}
         />
       </div>
 
@@ -514,6 +539,36 @@ export default function App() {
         </div>
       ) : (
         <div className="relative z-10">
+          {/* Admin Preview Mode Sticky Banner */}
+          {isAdminSession && role !== 'super_admin' && (
+            <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-slate-950 px-4 sm:px-8 py-2 text-xs font-bold flex items-center justify-between border-b border-amber-600/60 shadow-lg sticky top-0 z-40 select-none">
+              <div className="flex items-center gap-2.5">
+                <span className="px-2.5 py-0.5 rounded-full bg-black/25 text-black uppercase tracking-wider text-[10px] font-black border border-black/10">
+                  ⚡ Super Admin Preview Mode
+                </span>
+                <span className="hidden sm:inline text-slate-950 text-xs">
+                  Inspecting workspace as: <strong className="font-extrabold">{userName}</strong> ({role === 'faculty' ? 'Faculty Mentor' : role === 'hod' ? `HOD (${userDept})` : role === 'principal' ? 'Principal' : 'Student'})
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsRoleSwitcherOpen((prev) => !prev)}
+                  className="px-2.5 py-1 rounded-lg bg-black/20 hover:bg-black/35 text-slate-950 font-bold text-[11px] transition-colors cursor-pointer"
+                >
+                  Switch Role ▾
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchPreviewRole('super_admin', 'Administration', 'Super Administrator', 'smslgr2512@gmail.com')}
+                  className="px-3 py-1 rounded-lg bg-black text-amber-300 hover:bg-black/80 font-bold text-[11px] shadow-sm transition-all cursor-pointer"
+                >
+                  Exit Preview to Super Admin ✕
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Institutional Header: Skeuomorphic Jet-Black & Amber Gold */}
           <header className="sticky top-0 z-30 bg-[#0A0A0E]/90 dark:bg-[#0A0A0E]/95 backdrop-blur-2xl text-white border-b border-amber-500/30 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.35),inset_0_1px_1px_0_rgba(245,158,11,0.3)]">
             {/* Left: Institution & Platform Identity */}
@@ -552,11 +607,10 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => setStudentTab(item.id)}
-                    className={`py-1 transition-colors whitespace-nowrap border-b-2 ${
-                      studentTab === item.id
-                        ? 'text-amber-400 border-amber-400 font-bold'
-                        : 'border-transparent text-slate-400 hover:text-white'
-                    }`}
+                    className={`py-1 transition-colors whitespace-nowrap border-b-2 ${studentTab === item.id
+                      ? 'text-amber-400 border-amber-400 font-bold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                      }`}
                   >
                     {item.label}
                   </button>
@@ -575,130 +629,146 @@ export default function App() {
                   triggerToast('info', 'All Notifications Read');
                 }}
                 onNavigateStudentTab={(tab) => setStudentTab(tab)}
-                onNavigateAdminTab={() => {}}
+                onNavigateAdminTab={() => { }}
                 onTriggerToast={triggerToast}
               />
 
-              {/* Role Switcher Popover & User Identity Chip */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsRoleSwitcherOpen(!isRoleSwitcherOpen)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 border border-amber-500/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] transition-all cursor-pointer group"
-                  title="Click to preview platform as Faculty, HOD, Principal, or Student"
-                >
+              {/* Role Switcher Popover & User Identity Chip (Strictly Admin Gated) */}
+              {isAdminSession ? (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsRoleSwitcherOpen(!isRoleSwitcherOpen)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 border border-amber-500/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] transition-all cursor-pointer group"
+                    title="Click to preview platform as Faculty, HOD, Principal, or Student"
+                  >
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
+                      {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
+                    </div>
+                    <div className="text-left hidden sm:block">
+                      <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
+                        {userName}
+                      </p>
+                      <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
+                        {role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
+                      Switch View ▾
+                    </span>
+                  </button>
+
+                  {/* Dropdown Menu */}
+                  {isRoleSwitcherOpen && (
+                    <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#0A0A0E] border border-amber-500/40 shadow-2xl p-3 z-50 animate-in fade-in-50 backdrop-blur-2xl space-y-1">
+                      <div className="px-3 py-2 border-b border-white/10 mb-2 flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 font-mono">
+                          Institutional Role Switcher
+                        </span>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                          Live Preview
+                        </span>
+                      </div>
+
+                      {[
+                        {
+                          role: 'faculty' as const,
+                          dept: 'CSE',
+                          name: 'Dr. B. Shanmuga Priya (BSP Mam)',
+                          email: 'bsp@nec.edu.in',
+                          title: '👨‍🏫 Faculty Mentor (BSP Mam)',
+                          subtitle: 'CSE Placement Cell · Cohort & Directives',
+                        },
+                        {
+                          role: 'hod' as const,
+                          dept: 'CSE',
+                          name: 'Dr. V. Gomathi (HOD - CSE)',
+                          email: 'hodcse@nec.edu.in',
+                          title: '🏛️ HOD (CSE Department)',
+                          subtitle: 'Dr. V. Gomathi · Department Governance',
+                        },
+                        {
+                          role: 'hod' as const,
+                          dept: 'IT',
+                          name: 'Dr. D. Manimegalai (HOD - IT)',
+                          email: 'hodit@nec.edu.in',
+                          title: '🏛️ HOD (IT Department)',
+                          subtitle: 'Dr. D. Manimegalai · Department Governance',
+                        },
+                        {
+                          role: 'hod' as const,
+                          dept: 'AI&DS',
+                          name: 'Dr. M. Jayalakshmi (HOD - AI&DS)',
+                          email: 'hodai@nec.edu.in',
+                          title: '🏛️ HOD (AI & DS Department)',
+                          subtitle: 'Dr. M. Jayalakshmi · Department Governance',
+                        },
+                        {
+                          role: 'principal' as const,
+                          dept: 'Administration',
+                          name: 'Prof. Dr. K. Kalidasa Murugavel',
+                          email: 'principal@nec.edu.in',
+                          title: '🎖️ Principal (Executive Head)',
+                          subtitle: 'Prof. Dr. K. Kalidasa Murugavel · Autonomous Oversight',
+                        },
+                        {
+                          role: 'student' as const,
+                          dept: 'CSE',
+                          name: 'Karthik Raja M (22CSE012)',
+                          email: '22cse012@nec.edu.in',
+                          title: '🎓 Student Cohort (Karthik Raja)',
+                          subtitle: '22CSE012 · Personal Placement Track',
+                        },
+                        {
+                          role: 'super_admin' as const,
+                          dept: 'Administration',
+                          name: 'Super Administrator',
+                          email: 'smslgr2512@gmail.com',
+                          title: '⚡ Super Administrator',
+                          subtitle: 'Subash · Institutional Root Governance',
+                        },
+                      ].map((item) => (
+                        <button
+                          key={`${item.role}-${item.dept}`}
+                          type="button"
+                          onClick={() => handleSwitchPreviewRole(item.role, item.dept, item.name, item.email)}
+                          className={`w-full p-2.5 rounded-xl text-left transition-all flex items-start justify-between cursor-pointer ${
+                            role === item.role && (item.role !== 'hod' || userDept === item.dept)
+                              ? 'bg-amber-500/20 border border-amber-500/50'
+                              : 'hover:bg-white/5 border border-transparent'
+                          }`}
+                        >
+                          <div>
+                            <p className="text-xs font-bold text-white leading-tight">
+                              {item.title}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[220px]">
+                              {item.subtitle}
+                            </p>
+                          </div>
+                          {role === item.role && (item.role !== 'hod' || userDept === item.dept) && (
+                            <span className="text-xs text-amber-400 font-bold">✓</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/40 border border-slate-700/60 shadow-sm cursor-default select-none">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
-                    {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
+                    {role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
                   </div>
                   <div className="text-left hidden sm:block">
                     <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
                       {userName}
                     </p>
                     <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                      {role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
+                      {role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
-                    Switch View ▾
-                  </span>
-                </button>
-
-                {/* Dropdown Menu */}
-                {isRoleSwitcherOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#0A0A0E] border border-amber-500/40 shadow-2xl p-3 z-50 animate-in fade-in-50 backdrop-blur-2xl space-y-1">
-                    <div className="px-3 py-2 border-b border-white/10 mb-2 flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 font-mono">
-                        Institutional Role Switcher
-                      </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
-                        Live Preview
-                      </span>
-                    </div>
-
-                    {[
-                      {
-                        role: 'faculty' as const,
-                        dept: 'CSE',
-                        name: 'Dr. B. Shanmuga Priya (BSP Mam)',
-                        email: 'bsp@nec.edu.in',
-                        title: '👨‍🏫 Faculty Mentor (BSP Mam)',
-                        subtitle: 'CSE Placement Cell · Cohort & Directives',
-                      },
-                      {
-                        role: 'hod' as const,
-                        dept: 'CSE',
-                        name: 'Dr. V. Gomathi (HOD - CSE)',
-                        email: 'hodcse@nec.edu.in',
-                        title: '🏛️ HOD (CSE Department)',
-                        subtitle: 'Dr. V. Gomathi · Department Governance',
-                      },
-                      {
-                        role: 'hod' as const,
-                        dept: 'IT',
-                        name: 'Dr. D. Manimegalai (HOD - IT)',
-                        email: 'hodit@nec.edu.in',
-                        title: '🏛️ HOD (IT Department)',
-                        subtitle: 'Dr. D. Manimegalai · Department Governance',
-                      },
-                      {
-                        role: 'hod' as const,
-                        dept: 'AI&DS',
-                        name: 'Dr. M. Jayalakshmi (HOD - AI&DS)',
-                        email: 'hodai@nec.edu.in',
-                        title: '🏛️ HOD (AI & DS Department)',
-                        subtitle: 'Dr. M. Jayalakshmi · Department Governance',
-                      },
-                      {
-                        role: 'principal' as const,
-                        dept: 'Administration',
-                        name: 'Prof. Dr. K. Kalidasa Murugavel',
-                        email: 'principal@nec.edu.in',
-                        title: '🎖️ Principal (Executive Head)',
-                        subtitle: 'Prof. Dr. K. Kalidasa Murugavel · Autonomous Oversight',
-                      },
-                      {
-                        role: 'student' as const,
-                        dept: 'CSE',
-                        name: 'Karthik Raja M (22CSE012)',
-                        email: '22cse012@nec.edu.in',
-                        title: '🎓 Student Cohort (Karthik Raja)',
-                        subtitle: '22CSE012 · Personal Placement Track',
-                      },
-                      {
-                        role: 'super_admin' as const,
-                        dept: 'Administration',
-                        name: 'Super Administrator',
-                        email: 'smslgr2512@gmail.com',
-                        title: '⚡ Super Administrator',
-                        subtitle: 'Subash · Institutional Root Governance',
-                      },
-                    ].map((item) => (
-                      <button
-                        key={`${item.role}-${item.dept}`}
-                        type="button"
-                        onClick={() => handleSwitchPreviewRole(item.role, item.dept, item.name, item.email)}
-                        className={`w-full p-2.5 rounded-xl text-left transition-all flex items-start justify-between cursor-pointer ${
-                          role === item.role && (item.role !== 'hod' || userDept === item.dept)
-                            ? 'bg-amber-500/20 border border-amber-500/50'
-                            : 'hover:bg-white/5 border border-transparent'
-                        }`}
-                      >
-                        <div>
-                          <p className="text-xs font-bold text-white leading-tight">
-                            {item.title}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[220px]">
-                            {item.subtitle}
-                          </p>
-                        </div>
-                        {role === item.role && (item.role !== 'hod' || userDept === item.dept) && (
-                          <span className="text-xs text-amber-400 font-bold">✓</span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Theme Toggle */}
               <button
@@ -754,11 +824,10 @@ export default function App() {
                             key={item.id}
                             type="button"
                             onClick={() => setStudentTab(item.id)}
-                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-all ${
-                              active
-                                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-[0_4px_14px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)]'
-                                : 'text-slate-700 dark:text-slate-300 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400'
-                            }`}
+                            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-all ${active
+                              ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-[0_4px_14px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)]'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400'
+                              }`}
                           >
                             <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-slate-950' : 'text-amber-500/80'}`} />
                             <span className="truncate">{item.label}</span>
@@ -780,9 +849,9 @@ export default function App() {
                 {/* Main Student Canvas */}
                 <main className="lg:col-span-9 min-w-0">
                   {studentTab === 'home' ||
-                  studentTab === 'profile' ||
-                  studentTab === 'coding-profiles' ||
-                  studentTab === 'analytics' ? (
+                    studentTab === 'profile' ||
+                    studentTab === 'coding-profiles' ||
+                    studentTab === 'analytics' ? (
                     <StudentPrimaryViews
                       activeTab={studentTab}
                       student={currentStudent}
@@ -869,6 +938,8 @@ export default function App() {
                 students={students}
                 commands={commands}
                 opportunities={opportunities}
+                onRefreshData={() => loadWorkspaceData(role, undefined, userDept)}
+                onMandateOpportunity={handleMandateOpportunity}
                 onTriggerToast={triggerToast}
               />
             )}
@@ -894,9 +965,8 @@ export default function App() {
                     key={tab.id}
                     type="button"
                     onClick={() => setStudentTab(tab.id)}
-                    className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
-                      active ? 'text-amber-400 font-bold' : 'text-slate-400'
-                    }`}
+                    className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${active ? 'text-amber-400 font-bold' : 'text-slate-400'
+                      }`}
                   >
                     <Icon className="w-5 h-5" />
                     <span className="text-[10px] mt-0.5">{tab.label}</span>
@@ -1060,13 +1130,12 @@ export default function App() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto bg-white/85 dark:bg-[#0E2033]/85 backdrop-blur-2xl rounded-2xl p-4 border shadow-[0_16px_36px_-8px_rgba(10,25,47,0.18),inset_0_1px_1px_rgba(255,255,255,0.85)] flex items-start justify-between gap-3 text-xs transition-all animate-in slide-in-from-bottom-2 ${
-              t.type === 'error'
-                ? 'border-rose-400/50 dark:border-rose-800'
-                : t.type === 'success'
+            className={`pointer-events-auto bg-white/85 dark:bg-[#0E2033]/85 backdrop-blur-2xl rounded-2xl p-4 border shadow-[0_16px_36px_-8px_rgba(10,25,47,0.18),inset_0_1px_1px_rgba(255,255,255,0.85)] flex items-start justify-between gap-3 text-xs transition-all animate-in slide-in-from-bottom-2 ${t.type === 'error'
+              ? 'border-rose-400/50 dark:border-rose-800'
+              : t.type === 'success'
                 ? 'border-emerald-400/50 dark:border-emerald-800'
                 : 'border-white/60 dark:border-slate-700'
-            }`}
+              }`}
           >
             <div>
               <p className="font-bold text-[#0A192F] dark:text-white">{t.title}</p>
