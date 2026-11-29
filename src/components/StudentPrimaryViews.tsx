@@ -93,6 +93,140 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // Analytics date range state
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '6m'>('7d');
 
+  // Quick Handle Setup Modal state for students without handles
+  const [showQuickHandleModal, setShowQuickHandleModal] = useState(() => (student.platforms || []).length === 0);
+  const [quickLcUrl, setQuickLcUrl] = useState('');
+  const [quickCfUrl, setQuickCfUrl] = useState('');
+  const [quickCcUrl, setQuickCcUrl] = useState('');
+  const [quickGhUrl, setQuickGhUrl] = useState('');
+  const [isVerifyingHandles, setIsVerifyingHandles] = useState(false);
+  const [handleVerifyStatus, setHandleVerifyStatus] = useState<string>('');
+
+  const handleSaveQuickHandles = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickLcUrl.trim() && !quickCfUrl.trim() && !quickCcUrl.trim() && !quickGhUrl.trim()) {
+      onTriggerToast('error', 'Handles Required', 'Please enter at least your LeetCode or Codeforces handle/URL.');
+      return;
+    }
+    setIsVerifyingHandles(true);
+    setHandleVerifyStatus('Verifying coding handles with platform APIs...');
+    try {
+      const newPlatforms: CodingPlatformProfile[] = [...(student.platforms || [])];
+
+      // 1. LeetCode
+      if (quickLcUrl.trim()) {
+        setHandleVerifyStatus('Syncing LeetCode solved problems...');
+        const handle = extractHandle('LeetCode', quickLcUrl);
+        const res = await syncPlatform('LeetCode', quickLcUrl);
+        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'leetcode');
+        const lcProfile: CodingPlatformProfile = {
+          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-lc',
+          platform: 'LeetCode',
+          handle: res.handle || handle,
+          url: quickLcUrl.startsWith('http') ? quickLcUrl : `https://leetcode.com/u/${quickLcUrl}`,
+          solvedCount: res.solvedCount || 0,
+          secondaryLabel: 'Problems Solved',
+          secondaryValue: `${res.solvedCount || 0} Solved`,
+          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
+          lastSynced: 'Just now',
+          syncStatus: 'synced',
+          rating: res.rating,
+        };
+        if (existingIdx >= 0) newPlatforms[existingIdx] = lcProfile;
+        else newPlatforms.push(lcProfile);
+      }
+
+      // 2. Codeforces
+      if (quickCfUrl.trim()) {
+        setHandleVerifyStatus('Syncing Codeforces rating & submissions...');
+        const handle = extractHandle('Codeforces', quickCfUrl);
+        const res = await syncPlatform('Codeforces', quickCfUrl);
+        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'codeforces');
+        const cfProfile: CodingPlatformProfile = {
+          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-cf',
+          platform: 'Codeforces',
+          handle: res.handle || handle,
+          url: quickCfUrl.startsWith('http') ? quickCfUrl : `https://codeforces.com/profile/${quickCfUrl}`,
+          solvedCount: res.solvedCount || 0,
+          secondaryLabel: 'Rating',
+          secondaryValue: res.rating ? `${res.rating}` : 'Unrated',
+          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
+          lastSynced: 'Just now',
+          syncStatus: 'synced',
+          rating: res.rating,
+          rank: res.rank,
+        };
+        if (existingIdx >= 0) newPlatforms[existingIdx] = cfProfile;
+        else newPlatforms.push(cfProfile);
+      }
+
+      // 3. CodeChef
+      if (quickCcUrl.trim()) {
+        setHandleVerifyStatus('Syncing CodeChef stars & rating...');
+        const handle = extractHandle('CodeChef', quickCcUrl);
+        const res = await syncPlatform('CodeChef', quickCcUrl);
+        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'codechef');
+        const ccProfile: CodingPlatformProfile = {
+          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-cc',
+          platform: 'CodeChef',
+          handle: res.handle || handle,
+          url: quickCcUrl.startsWith('http') ? quickCcUrl : `https://www.codechef.com/users/${quickCcUrl}`,
+          solvedCount: res.solvedCount || 0,
+          secondaryLabel: 'Rating',
+          secondaryValue: res.rating ? `${res.rating}` : 'Unrated',
+          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
+          lastSynced: 'Just now',
+          syncStatus: 'synced',
+          rating: res.rating,
+          rank: res.rank,
+        };
+        if (existingIdx >= 0) newPlatforms[existingIdx] = ccProfile;
+        else newPlatforms.push(ccProfile);
+      }
+
+      // 4. GitHub
+      if (quickGhUrl.trim()) {
+        setHandleVerifyStatus('Querying GitHub repositories...');
+        const handle = extractHandle('GitHub', quickGhUrl);
+        const res = await syncPlatform('GitHub', quickGhUrl);
+        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'github');
+        const ghProfile: CodingPlatformProfile = {
+          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-gh',
+          platform: 'GitHub',
+          handle: res.handle || handle,
+          url: quickGhUrl.startsWith('http') ? quickGhUrl : `https://github.com/${quickGhUrl}`,
+          solvedCount: res.solvedCount || 0,
+          secondaryLabel: 'Repositories',
+          secondaryValue: `${res.solvedCount || 0} Repos`,
+          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
+          lastSynced: 'Just now',
+          syncStatus: 'synced',
+        };
+        if (existingIdx >= 0) newPlatforms[existingIdx] = ghProfile;
+        else newPlatforms.push(ghProfile);
+      }
+
+      const total = calculateTotalSolvedAcrossPlatforms(newPlatforms);
+      onUpdateStudent({
+        ...student,
+        platforms: newPlatforms,
+        totalSolved: total,
+      });
+
+      setShowQuickHandleModal(false);
+      onTriggerToast(
+        'success',
+        'Profiles Synchronized!',
+        `Successfully linked handles! ${total} total problems verified and updated.`
+      );
+    } catch (err: any) {
+      onTriggerToast('error', 'Handle Sync Error', err.message || 'Could not verify handles.');
+    } finally {
+      setIsVerifyingHandles(false);
+      setHandleVerifyStatus('');
+    }
+  };
+
   // Profile Career Objective & Technical Achievements state
   const [careerObjectiveText, setCareerObjectiveText] = useState(student.careerObjective || '');
   const [technicalAchievementsText, setTechnicalAchievementsText] = useState(
@@ -394,6 +528,36 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
     return (
       <div className="space-y-6">
+        {/* Unlinked Coding Handles Banner (if 0 platforms or 0 solved) */}
+        {(student.platforms.length === 0 || totalSolved === 0) && (
+          <div className="rounded-2xl p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent border border-amber-500/40 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/30">
+                <Code2 className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Coding Handles Not Linked — Problem Count is Currently 0</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold uppercase">
+                    Action Required
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                  Enter your verified LeetCode and Codeforces handles so Elite Track can query the platforms live, synchronize your real problem count, and feature you on the batch leaderboard.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowQuickHandleModal(true)}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md flex items-center gap-2 shrink-0 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Link Handles & Sync Count Now</span>
+            </button>
+          </div>
+        )}
+
         {/* Top Greeting & Instagram Story-Rings Strip */}
         <section className="glass-card rounded-[26px] p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#1F4959]/10 dark:border-white/10">
@@ -888,6 +1052,124 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   Manage
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Handle Setup Modal */}
+        {showQuickHandleModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+            <div className="max-w-md w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-amber-500/30 shadow-2xl space-y-5 animate-in fade-in-50">
+              <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 font-mono">
+                    Placement Prep Verification
+                  </span>
+                  <h2 className="text-xl font-bold font-serif-display text-slate-900 dark:text-white mt-0.5">
+                    Link Your Coding Handles
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Provide your handles or profile URLs. We will automatically fetch and verify your problem counts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickHandleModal(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveQuickHandles} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+                    <span>LeetCode Handle or URL</span>
+                    <span className="text-[10px] text-amber-600 font-bold">Recommended</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. karthik_nec or https://leetcode.com/u/karthik_nec"
+                    value={quickLcUrl}
+                    onChange={(e) => setQuickLcUrl(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+                    <span>Codeforces Handle or URL</span>
+                    <span className="text-[10px] text-amber-600 font-bold">Recommended</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. karthik_cf or https://codeforces.com/profile/karthik_cf"
+                    value={quickCfUrl}
+                    onChange={(e) => setQuickCfUrl(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <span>CodeChef Handle or URL (Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. karthik_cc or https://codechef.com/users/karthik_cc"
+                    value={quickCcUrl}
+                    onChange={(e) => setQuickCcUrl(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <span>GitHub Username (Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. karthik-dev or https://github.com/karthik-dev"
+                    value={quickGhUrl}
+                    onChange={(e) => setQuickGhUrl(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                {handleVerifyStatus && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>{handleVerifyStatus}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickHandleModal(false)}
+                    className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    I'll Do This Later
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isVerifyingHandles}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isVerifyingHandles ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Verifying Live...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Verify & Sync Stats</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

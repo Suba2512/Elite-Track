@@ -158,6 +158,10 @@ export interface Opportunity {
   contestRatingType?: 'Rated' | 'Unrated' | 'Rating restricted' | 'Unknown' | string;
   eventMode?: 'online' | 'offline' | 'hybrid' | string;
   confidenceScore?: number;
+  isMentorMandated?: boolean;
+  mandatedMentorName?: string;
+  mandatedCohort?: string;
+  mandatedInstructions?: string;
 }
 
 export interface AcademicRecord {

@@ -38,7 +38,12 @@
   /* Solid application cursor: static text, cards, and labels stay as solid arrow pointer */
   html,
   body,
-  h1, h2, h3, h4, h5, h6,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
   p,
   span,
   label,
@@ -56,7 +61,12 @@
   }
 
   /* Prevent text-selection highlight caret on static headings and UI controls */
-  h1, h2, h3, h4, h5, h6,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
   label,
   header,
   nav,
@@ -129,7 +139,10 @@
     outline-offset: 2px !important;
   }
 
-  h1, h2, h3, .font-serif-display {
+  h1,
+  h2,
+  h3,
+  .font-serif-display {
     font-family: var(--font-serif);
     text-wrap: balance;
   }
@@ -220,8 +233,17 @@
 
 /* Soft Micro-Animations */
 @keyframes pulse-gentle {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.03); opacity: 0.92; }
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.03);
+    opacity: 0.92;
+  }
 }
 
 .animate-ring-pulse {
@@ -229,8 +251,13 @@
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 .skeleton-shimmer {
@@ -293,7 +320,7 @@
   backdrop-filter: blur(28px) saturate(200%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
   border: 1.5px solid rgba(180, 83, 9, 0.28) !important;
-  box-shadow: 
+  box-shadow:
     0 20px 45px -10px rgba(180, 83, 9, 0.08),
     0 2px 8px -1px rgba(10, 10, 14, 0.04),
     inset 0 1.5px 1px 0 #FFFFFF,
@@ -312,7 +339,7 @@
   backdrop-filter: blur(28px) saturate(200%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
   border: 1px solid rgba(245, 158, 11, 0.22) !important;
-  box-shadow: 
+  box-shadow:
     0 24px 55px -10px rgba(0, 0, 0, 0.85),
     0 3px 10px 0 rgba(0, 0, 0, 0.55),
     inset 0 1.5px 1px 0 rgba(245, 158, 11, 0.35),
@@ -334,7 +361,7 @@ button.bg-emerald-600,
 button.bg-emerald-700 {
   background: linear-gradient(135deg, #18181E 0%, #0A0A0D 100%) !important;
   border: 1px solid rgba(245, 158, 11, 0.4) !important;
-  box-shadow: 
+  box-shadow:
     0 4px 14px -2px rgba(0, 0, 0, 0.6),
     inset 0 1.5px 1px 0 rgba(245, 158, 11, 0.45),
     inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.6) !important;
@@ -346,7 +373,7 @@ button.bg-indigo-600:hover,
 button.bg-emerald-600:hover,
 button.bg-emerald-700:hover {
   transform: translateY(-2px);
-  box-shadow: 
+  box-shadow:
     0 8px 24px -3px rgba(245, 158, 11, 0.35),
     inset 0 1.5px 1.5px 0 rgba(245, 158, 11, 0.65),
     inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.6) !important;
@@ -358,7 +385,7 @@ button.bg-indigo-600:active,
 button.bg-emerald-600:active,
 button.bg-emerald-700:active {
   transform: scale(0.97) translateY(1px) !important;
-  box-shadow: 
+  box-shadow:
     inset 0 3px 6px 0 rgba(0, 0, 0, 0.8),
     0 1px 2px rgba(0, 0, 0, 0.4) !important;
 }
@@ -368,7 +395,7 @@ button.bg-slate-100,
 button.bg-white,
 button.border-slate-200,
 button.border-slate-300 {
-  box-shadow: 
+  box-shadow:
     0 2px 8px 0 rgba(10, 10, 14, 0.05),
     inset 0 1.2px 1px 0 rgba(255, 255, 255, 0.95),
     inset 0 -1px 1px 0 rgba(180, 83, 9, 0.05) !important;
@@ -376,7 +403,7 @@ button.border-slate-300 {
 
 .dark button.bg-slate-800,
 .dark button.border-slate-700 {
-  box-shadow: 
+  box-shadow:
     0 4px 12px 0 rgba(0, 0, 0, 0.6),
     inset 0 1.2px 1px 0 rgba(245, 158, 11, 0.2),
     inset 0 -1px 1px 0 rgba(0, 0, 0, 0.5) !important;
@@ -386,7 +413,7 @@ button.bg-slate-100:active,
 button.bg-white:active,
 .dark button.bg-slate-800:active {
   transform: scale(0.97) translateY(1px) !important;
-  box-shadow: 
+  box-shadow:
     inset 0 2px 5px 0 rgba(0, 0, 0, 0.25) !important;
 }
 
@@ -403,7 +430,7 @@ select {
   backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
   border: 1px solid rgba(226, 232, 240, 0.9) !important;
-  box-shadow: 
+  box-shadow:
     inset 0 2px 4px 0 rgba(10, 10, 14, 0.07),
     0 1px 0 0 rgba(255, 255, 255, 0.95) !important;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -419,7 +446,7 @@ select {
 .dark select {
   background: rgba(12, 12, 16, 0.85) !important;
   border-color: rgba(245, 158, 11, 0.2) !important;
-  box-shadow: 
+  box-shadow:
     inset 0 2px 5px 0 rgba(0, 0, 0, 0.65),
     0 1px 0 0 rgba(245, 158, 11, 0.1) !important;
 }
@@ -428,7 +455,7 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: #F59E0B !important;
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(245, 158, 11, 0.32),
     inset 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
 }
@@ -447,8 +474,15 @@ table thead tr {
 }
 
 @keyframes liquid-float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
 }
 
 .animate-liquid-float {

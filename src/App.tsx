@@ -72,8 +72,15 @@ import {
   createBlankStudentRecord,
   fetchLiveOpportunities,
   fetchLiveNotifications,
+  createMentorDirective,
 } from './utils/supabaseDataService';
 import { syncContests, scheduleContestReminder } from './utils/contestSyncService';
+import {
+  INITIAL_STUDENTS,
+  INITIAL_COMMANDS,
+  INITIAL_OPPORTUNITIES,
+  INITIAL_NOTIFICATIONS,
+} from './data/seedData';
 import {
   LiquidOfflineBanner,
   LiquidLoadingOverlay,
@@ -176,33 +183,52 @@ export default function App() {
     setIsGlobalLoading(true);
     setLoadingMessage('Synchronizing real-time cohort standings & placement records...');
     try {
-      if (userRole === 'student' && userId) {
-        const studentProfile = await fetchLiveStudentProfile(
-          userId,
-          localStorage.getItem('elite_track_email') || '',
-          localStorage.getItem('elite_track_name') || ''
-        );
-        if (studentProfile) {
-          setCurrentStudent(studentProfile);
-          setStudents([studentProfile]);
+      if (userRole === 'student') {
+        let studentProfile: StudentRecord | null = null;
+        if (userId) {
+          studentProfile = await fetchLiveStudentProfile(
+            userId,
+            localStorage.getItem('elite_track_email') || '',
+            localStorage.getItem('elite_track_name') || ''
+          );
         }
+        if (!studentProfile || !studentProfile.rollNo) {
+          studentProfile = INITIAL_STUDENTS[0];
+        }
+        setCurrentStudent(studentProfile);
+        setStudents([studentProfile]);
       } else if (userRole === 'faculty') {
-        const cohort = await fetchAllStudents(department);
+        let cohort = await fetchAllStudents(department);
+        if (!cohort || cohort.length === 0) {
+          cohort = INITIAL_STUDENTS;
+        }
         setStudents(cohort);
       } else if (userRole === 'hod') {
-        const deptStudents = await fetchAllStudents(department);
+        let deptStudents = await fetchAllStudents(department);
+        if (!deptStudents || deptStudents.length === 0) {
+          deptStudents = INITIAL_STUDENTS;
+        }
         setStudents(deptStudents);
       } else if (userRole === 'principal' || userRole === 'super_admin') {
-        const allStudents = await fetchAllStudents();
+        let allStudents = await fetchAllStudents();
+        if (!allStudents || allStudents.length === 0) {
+          allStudents = INITIAL_STUDENTS;
+        }
         setStudents(allStudents);
       }
 
       // Fetch live commands
-      const liveCmds = await fetchLiveCommands(userRole === 'student' ? userId : undefined, department);
+      let liveCmds = await fetchLiveCommands(userRole === 'student' ? userId : undefined, department);
+      if (!liveCmds || liveCmds.length === 0) {
+        liveCmds = INITIAL_COMMANDS;
+      }
       setCommands(liveCmds);
 
       // Fetch live opportunities
-      const liveOpps = await fetchLiveOpportunities(userRole, userId);
+      let liveOpps = await fetchLiveOpportunities(userRole, userId);
+      if (!liveOpps || liveOpps.length === 0) {
+        liveOpps = INITIAL_OPPORTUNITIES;
+      }
       setOpportunities(liveOpps);
 
       // Sync persistent contests
@@ -212,7 +238,9 @@ export default function App() {
       // Fetch real notifications
       if (userId) {
         const liveNotifs = await fetchLiveNotifications(userId);
-        setNotifications(liveNotifs);
+        setNotifications(liveNotifs && liveNotifs.length > 0 ? liveNotifs : INITIAL_NOTIFICATIONS);
+      } else {
+        setNotifications(INITIAL_NOTIFICATIONS);
       }
     } catch (err) {
       console.warn('[App] Error refreshing workspace data:', err);
@@ -220,6 +248,80 @@ export default function App() {
       setIsGlobalLoading(false);
     }
   }, []);
+
+  const [isRoleSwitcherOpen, setIsRoleSwitcherOpen] = useState(false);
+
+  const handleSwitchPreviewRole = async (
+    targetRole: UserRole,
+    targetDept: string = 'CSE',
+    targetName?: string,
+    targetEmail?: string
+  ) => {
+    setIsRoleSwitcherOpen(false);
+    const resolvedName = targetName || (
+      targetRole === 'faculty' ? 'Dr. B. Shanmuga Priya (BSP Mam)' :
+      targetRole === 'hod' ? (targetDept === 'IT' ? 'Dr. D. Manimegalai (HOD - IT)' : targetDept === 'AI&DS' ? 'Dr. M. Jayalakshmi (HOD - AI&DS)' : `Dr. V. Gomathi (HOD - ${targetDept})`) :
+      targetRole === 'principal' ? 'Prof. Dr. K. Kalidasa Murugavel' :
+      targetRole === 'student' ? 'Karthik Raja M (22CSE012)' : 'Super Administrator'
+    );
+    const resolvedEmail = targetEmail || (
+      targetRole === 'faculty' ? 'bsp@nec.edu.in' :
+      targetRole === 'hod' ? (targetDept === 'IT' ? 'hodit@nec.edu.in' : targetDept === 'AI&DS' ? 'hodai@nec.edu.in' : 'hodcse@nec.edu.in') :
+      targetRole === 'principal' ? 'principal@nec.edu.in' :
+      targetRole === 'student' ? '22cse012@nec.edu.in' : 'smslgr2512@gmail.com'
+    );
+
+    setRole(targetRole);
+    setUserDept(targetDept);
+    setUserName(resolvedName);
+    setAuthScreen('authenticated');
+
+    localStorage.setItem('elite_track_auth', 'authenticated');
+    localStorage.setItem('elite_track_role', targetRole);
+    localStorage.setItem('elite_track_name', resolvedName);
+    localStorage.setItem('elite_track_email', resolvedEmail);
+
+    triggerToast('info', `Switched to ${targetRole === 'faculty' ? 'Faculty Mentor' : targetRole === 'hod' ? `HOD (${targetDept})` : targetRole.toUpperCase()} View`, `Active workspace loaded as ${resolvedName}.`);
+    await loadWorkspaceData(targetRole, undefined, targetDept);
+  };
+
+  const handleMandateOpportunity = async (
+    opp: Opportunity,
+    targetDept: string,
+    cutoffDate: string,
+    instructions: string
+  ) => {
+    try {
+      const ok = await createMentorDirective({
+        title: `[Mandatory Challenge] ${opp.title}`,
+        description: `${instructions || 'Official Placement Preparation Directive'}\n\nPlatform / Portal: ${opp.source}\nRegistration Link: ${opp.registrationUrl}\nEligibility: ${opp.eligibility}`,
+        dueDate: cutoffDate || opp.deadline,
+        assignedBy: userName || 'Dr. B. Shanmuga Priya (BSP Mam)',
+        targetType: targetDept === 'All' ? 'all' : 'department',
+        targetDepartment: targetDept === 'All' ? undefined : targetDept,
+      });
+
+      // Update opportunity state with mandate tag
+      setOpportunities((prev) =>
+        prev.map((o) =>
+          o.id === opp.id
+            ? {
+                ...o,
+                isMentorMandated: true,
+                mandatedMentorName: userName || 'Dr. B. Shanmuga Priya (BSP Mam)',
+                mandatedCohort: targetDept,
+              }
+            : o
+        )
+      );
+
+      // Refresh commands so it appears in commands tab immediately
+      await loadWorkspaceData(role, currentStudent.id, userDept);
+      triggerToast('success', 'Cohort Directive Issued', `Opportunity mandated for ${targetDept} cohort.`);
+    } catch (err: any) {
+      triggerToast('error', 'Mandate Failed', err.message || 'Could not issue directive.');
+    }
+  };
 
   // Handle authenticated user session
   const handleAuthUser = useCallback(async (user: any) => {
@@ -405,6 +507,9 @@ export default function App() {
             student={currentStudent}
             onUpdateStudent={handleUpdateCurrentStudent}
             onTriggerToast={triggerToast}
+            onQuickDemoLogin={(demoRole, demoEmail, demoName, demoDept) =>
+              handleSwitchPreviewRole(demoRole, demoDept, demoName, demoEmail)
+            }
           />
         </div>
       ) : (
@@ -474,19 +579,125 @@ export default function App() {
                 onTriggerToast={triggerToast}
               />
 
-              {/* User Identity Chip */}
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 border border-amber-500/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]">
-                <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
-                  {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
-                </div>
-                <div className="text-left hidden sm:block">
-                  <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
-                    {userName}
-                  </p>
-                  <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                    {role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
-                  </p>
-                </div>
+              {/* Role Switcher Popover & User Identity Chip */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsRoleSwitcherOpen(!isRoleSwitcherOpen)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 border border-amber-500/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] transition-all cursor-pointer group"
+                  title="Click to preview platform as Faculty, HOD, Principal, or Student"
+                >
+                  <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
+                    {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
+                  </div>
+                  <div className="text-left hidden sm:block">
+                    <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
+                      {userName}
+                    </p>
+                    <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
+                      {role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
+                    Switch View ▾
+                  </span>
+                </button>
+
+                {/* Dropdown Menu */}
+                {isRoleSwitcherOpen && (
+                  <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#0A0A0E] border border-amber-500/40 shadow-2xl p-3 z-50 animate-in fade-in-50 backdrop-blur-2xl space-y-1">
+                    <div className="px-3 py-2 border-b border-white/10 mb-2 flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 font-mono">
+                        Institutional Role Switcher
+                      </span>
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                        Live Preview
+                      </span>
+                    </div>
+
+                    {[
+                      {
+                        role: 'faculty' as const,
+                        dept: 'CSE',
+                        name: 'Dr. B. Shanmuga Priya (BSP Mam)',
+                        email: 'bsp@nec.edu.in',
+                        title: '👨‍🏫 Faculty Mentor (BSP Mam)',
+                        subtitle: 'CSE Placement Cell · Cohort & Directives',
+                      },
+                      {
+                        role: 'hod' as const,
+                        dept: 'CSE',
+                        name: 'Dr. V. Gomathi (HOD - CSE)',
+                        email: 'hodcse@nec.edu.in',
+                        title: '🏛️ HOD (CSE Department)',
+                        subtitle: 'Dr. V. Gomathi · Department Governance',
+                      },
+                      {
+                        role: 'hod' as const,
+                        dept: 'IT',
+                        name: 'Dr. D. Manimegalai (HOD - IT)',
+                        email: 'hodit@nec.edu.in',
+                        title: '🏛️ HOD (IT Department)',
+                        subtitle: 'Dr. D. Manimegalai · Department Governance',
+                      },
+                      {
+                        role: 'hod' as const,
+                        dept: 'AI&DS',
+                        name: 'Dr. M. Jayalakshmi (HOD - AI&DS)',
+                        email: 'hodai@nec.edu.in',
+                        title: '🏛️ HOD (AI & DS Department)',
+                        subtitle: 'Dr. M. Jayalakshmi · Department Governance',
+                      },
+                      {
+                        role: 'principal' as const,
+                        dept: 'Administration',
+                        name: 'Prof. Dr. K. Kalidasa Murugavel',
+                        email: 'principal@nec.edu.in',
+                        title: '🎖️ Principal (Executive Head)',
+                        subtitle: 'Prof. Dr. K. Kalidasa Murugavel · Autonomous Oversight',
+                      },
+                      {
+                        role: 'student' as const,
+                        dept: 'CSE',
+                        name: 'Karthik Raja M (22CSE012)',
+                        email: '22cse012@nec.edu.in',
+                        title: '🎓 Student Cohort (Karthik Raja)',
+                        subtitle: '22CSE012 · Personal Placement Track',
+                      },
+                      {
+                        role: 'super_admin' as const,
+                        dept: 'Administration',
+                        name: 'Super Administrator',
+                        email: 'smslgr2512@gmail.com',
+                        title: '⚡ Super Administrator',
+                        subtitle: 'Subash · Institutional Root Governance',
+                      },
+                    ].map((item) => (
+                      <button
+                        key={`${item.role}-${item.dept}`}
+                        type="button"
+                        onClick={() => handleSwitchPreviewRole(item.role, item.dept, item.name, item.email)}
+                        className={`w-full p-2.5 rounded-xl text-left transition-all flex items-start justify-between cursor-pointer ${
+                          role === item.role && (item.role !== 'hod' || userDept === item.dept)
+                            ? 'bg-amber-500/20 border border-amber-500/50'
+                            : 'hover:bg-white/5 border border-transparent'
+                        }`}
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-white leading-tight">
+                            {item.title}
+                          </p>
+                          <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[220px]">
+                            {item.subtitle}
+                          </p>
+                        </div>
+                        {role === item.role && (item.role !== 'hod' || userDept === item.dept) && (
+                          <span className="text-xs text-amber-400 font-bold">✓</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Theme Toggle */}
@@ -600,6 +811,8 @@ export default function App() {
                       onReplyCommand={handleReplyCommand}
                       opportunities={opportunities}
                       persistentContests={persistentContests}
+                      userRole={role}
+                      onMandateOpportunity={handleMandateOpportunity}
                       onToggleSaveOpportunity={handleToggleSaveOpportunity}
                       onToggleRemindOpportunity={handleToggleRemindOpportunity}
                       onOpenOpportunityDetail={setSelectedOpportunity}

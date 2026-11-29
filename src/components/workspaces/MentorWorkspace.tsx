@@ -95,6 +95,25 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
     }
   };
 
+  const handleMandateOppAsDirective = async (opp: Opportunity) => {
+    try {
+      const ok = await createMentorDirective({
+        title: `[Mandatory Challenge] ${opp.title}`,
+        description: `Official placement preparation challenge mandated by ${mentorName}.\n\nPortal: ${opp.source}\nRegistration: ${opp.registrationUrl}\nEligibility: ${opp.eligibility}`,
+        dueDate: opp.deadline || new Date(Date.now() + 7 * 86400000).toISOString(),
+        assignedBy: mentorName,
+        targetType: 'all',
+        targetDepartment: mentorDept,
+      });
+      if (ok) {
+        onTriggerToast('success', 'Directive Broadcasted', `Mandated "${opp.title}" as required milestone.`);
+        onRefreshData();
+      }
+    } catch (err: any) {
+      onTriggerToast('error', 'Error', err.message || 'Could not mandate opportunity.');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Mentor Header */}
@@ -445,15 +464,25 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                       <p className="text-[11px] text-slate-500">{opp.company} · Deadline: {opp.deadline}</p>
                     </div>
 
-                    <a
-                      href={opp.registrationUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 self-start sm:self-auto"
-                    >
-                      <span>Official Link</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                    <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleMandateOppAsDirective(opp)}
+                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-xs hover:from-amber-400 hover:to-amber-500 shadow-sm inline-flex items-center gap-1.5"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Mandate for Cohort</span>
+                      </button>
+                      <a
+                        href={opp.registrationUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1"
+                      >
+                        <span>Official Link</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
                   </div>
                 ))}
               </div>

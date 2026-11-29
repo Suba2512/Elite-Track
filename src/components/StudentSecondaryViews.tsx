@@ -68,6 +68,8 @@ interface StudentSecondaryViewsProps {
   onToggleDarkMode: () => void;
   onLogout: () => void;
   persistentContests?: PersistentContest[];
+  userRole?: UserRole;
+  onMandateOpportunity?: (opp: Opportunity, targetDept: string, cutoffDate: string, instructions: string) => void;
   onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
   onTriggerSystemState: (state: SystemStateScreen) => void;
 }
@@ -80,6 +82,8 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   onReplyCommand,
   opportunities,
   persistentContests = [],
+  userRole,
+  onMandateOpportunity,
   onToggleSaveOpportunity,
   onToggleRemindOpportunity,
   onOpenOpportunityDetail,
@@ -105,11 +109,17 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   const [oppSection, setOppSection] = useState<'hackathons' | 'contests'>('hackathons');
   const [oppCompany, setOppCompany] = useState<string>('All');
   const [oppPlatform, setOppPlatform] = useState<string>('All');
+  const [oppPortalSource, setOppPortalSource] = useState<string>('All');
   const [oppStatus, setOppStatus] = useState<string>('All');
   const [oppMode, setOppMode] = useState<string>('All');
   const [oppSearch, setOppSearch] = useState('');
   const [oppSavedOnly, setOppSavedOnly] = useState(false);
   const [oppIncludeExpired, setOppIncludeExpired] = useState(false);
+  const [mandateModalOpp, setMandateModalOpp] = useState<Opportunity | null>(null);
+  const [mandateDept, setMandateDept] = useState<'All' | 'CSE' | 'IT' | 'AI&DS'>('CSE');
+  const [mandateCutoffDate, setMandateCutoffDate] = useState('');
+  const [mandateInstructions, setMandateInstructions] = useState('');
+  const [showScheduleRoutineModal, setShowScheduleRoutineModal] = useState(false);
 
   // Dedicated Contest Calendar state (Phase 5)
   const [calendarMode, setCalendarMode] = useState<'month' | 'week' | 'agenda' | 'history'>('month');
@@ -465,7 +475,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
     );
 
     // Apply filters based on active section
-    const visibleHackathons = filterOpportunities(allHackathons, {
+    let visibleHackathons = filterOpportunities(allHackathons, {
       category: 'All',
       company: oppCompany,
       mode: oppMode,
@@ -474,6 +484,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
       includeUnapproved: false,
       includeExpired: oppIncludeExpired,
     });
+
+    if (oppPortalSource !== 'All') {
+      visibleHackathons = visibleHackathons.filter((h) => {
+        const src = (h.source || '').toLowerCase();
+        if (oppPortalSource === 'Unstop') return src.includes('unstop');
+        if (oppPortalSource === 'Devpost') return src.includes('devpost');
+        if (oppPortalSource === 'MyCareerNet') return src.includes('mycareernet') || src.includes('careernet');
+        return true;
+      });
+    }
 
     const visibleContests = filterOpportunities(allContests, {
       category: 'All',
@@ -558,23 +578,44 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           {/* Filters Bar */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pt-3 border-t border-[#1F4959]/10 dark:border-white/10">
             {oppSection === 'hackathons' ? (
-              /* Company Pills for Hackathons */
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Company:</span>
-                {hackathonCompanies.map((comp) => (
-                  <button
-                    key={comp}
-                    type="button"
-                    onClick={() => setOppCompany(comp)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] ${
-                      oppCompany === comp
-                        ? 'bg-[#C9825B] text-white'
-                        : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
-                    }`}
-                  >
-                    {comp}
-                  </button>
-                ))}
+              <div className="flex flex-col gap-2">
+                {/* Portal Source Pills (Unstop, Devpost, MyCareernet) */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Portal:</span>
+                  {['All', 'Unstop', 'Devpost', 'MyCareerNet'].map((portal) => (
+                    <button
+                      key={portal}
+                      type="button"
+                      onClick={() => setOppPortalSource(portal)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] ${
+                        oppPortalSource === portal
+                          ? 'bg-[#1F4959] text-white shadow-sm'
+                          : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                      }`}
+                    >
+                      {portal === 'All' ? 'All Portals' : portal}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Company Pills for Hackathons */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Company:</span>
+                  {hackathonCompanies.map((comp) => (
+                    <button
+                      key={comp}
+                      type="button"
+                      onClick={() => setOppCompany(comp)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] ${
+                        oppCompany === comp
+                          ? 'bg-[#C9825B] text-white'
+                          : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                      }`}
+                    >
+                      {comp}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               /* Platform & Status Pills for Competitive Programming */
@@ -753,6 +794,28 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                       className="glass-card rounded-[26px] p-6 flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform"
                     >
                       <div>
+                        {/* Mentor Mandated Milestone Banner */}
+                        {opp.isMentorMandated && (
+                          <div className="mb-3 p-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border border-amber-500/40 flex items-center justify-between gap-3 shadow-sm">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center text-xs shadow-sm shrink-0">
+                                ★
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                  <span>Dr. B. Shanmuga Priya (BSP Mam) Approved & Mandated</span>
+                                </p>
+                                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                                  Required placement milestone for {opp.mandatedCohort || 'CSE'} cohort
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 font-black uppercase shadow-sm shrink-0">
+                              Mandatory
+                            </span>
+                          </div>
+                        )}
+
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3.5">
                             <CompanyMonogram company={opp.company} size="lg" />
@@ -811,9 +874,24 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
                         {/* Status Badges & Lifecycle */}
                         <div className="flex flex-wrap items-center gap-2 mt-3">
+                          {/* Portal Badge */}
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              opp.source.toLowerCase().includes('unstop')
+                                ? 'bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-700'
+                                : opp.source.toLowerCase().includes('devpost')
+                                ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                                : opp.source.toLowerCase().includes('careernet')
+                                ? 'bg-purple-100 text-purple-900 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-300 dark:border-purple-700'
+                                : 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {opp.source}
+                          </span>
+
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#52B788]/20 text-[#2D6A4F] dark:text-[#74C69D]">
                             <ShieldCheck className="w-3 h-3" />
-                            <span>Mentor Approved</span>
+                            <span>Mentor Verified</span>
                           </span>
 
                           {/* Event Format Badge */}
@@ -898,6 +976,22 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
                       {/* Card Action Buttons (Phase 3: Registration Links & Official Event URL) */}
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2 border-t border-[#1F4959]/10">
+                        {/* Faculty / BSP Mam Cohort Mandate Button */}
+                        {(userRole === 'faculty' || userRole === 'hod' || userRole === 'super_admin') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMandateModalOpp(opp);
+                              setMandateCutoffDate(opp.deadline);
+                              setMandateInstructions(`Dr. B. Shanmuga Priya (BSP Mam) has approved and mandated ${opp.title} for the placement preparation cohort. All students must complete their registration and submit verification link on or before ${opp.deadline}.`);
+                            }}
+                            className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-sm flex items-center justify-center gap-1.5 shrink-0"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>{opp.isMentorMandated ? 'Mandate Active ✓' : 'Approve & Mandate for Cohort'}</span>
+                          </button>
+                        )}
+
                         {/* Official Event Link */}
                         {opp.officialEventUrl && (
                           <a
@@ -1206,6 +1300,114 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             )}
           </div>
         )}
+
+        {/* Mandate Opportunity as Cohort Directive Modal */}
+        {mandateModalOpp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+            <div className="max-w-lg w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-amber-500/40 shadow-2xl space-y-4 animate-in fade-in-50">
+              <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 font-mono">
+                    Faculty Mandate Authority
+                  </span>
+                  <h2 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white mt-0.5">
+                    Mandate Challenge as Cohort Milestone
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Dr. B. Shanmuga Priya (BSP Mam) / Department Directive
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMandateModalOpp(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-slate-800 space-y-1">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">{mandateModalOpp.title}</p>
+                <p className="text-[11px] text-slate-500">
+                  {mandateModalOpp.company} · Portal: <strong className="text-amber-600">{mandateModalOpp.source}</strong> · Deadline: {mandateModalOpp.deadline}
+                </p>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Cohort / Department:
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(['CSE', 'IT', 'AI&DS', 'All'] as const).map((dept) => (
+                      <button
+                        key={dept}
+                        type="button"
+                        onClick={() => setMandateDept(dept)}
+                        className={`py-2 px-3 rounded-xl font-bold transition-all ${
+                          mandateDept === dept
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {dept === 'All' ? 'All Depts' : dept}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Completion / Registration Cutoff Date:
+                  </label>
+                  <input
+                    type="text"
+                    value={mandateCutoffDate}
+                    onChange={(e) => setMandateCutoffDate(e.target.value)}
+                    placeholder="e.g. Dec 24, 2026"
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Mentor Directive Instructions for Students:
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={mandateInstructions}
+                    onChange={(e) => setMandateInstructions(e.target.value)}
+                    placeholder="e.g. All CSE students must register on the official portal and submit their registration screenshot..."
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white resize-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMandateModalOpp(null)}
+                  className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onMandateOpportunity && mandateModalOpp) {
+                      onMandateOpportunity(mandateModalOpp, mandateDept, mandateCutoffDate, mandateInstructions);
+                      setMandateModalOpp(null);
+                    }
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md flex items-center justify-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Issue Cohort Mandate</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1375,6 +1577,33 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
     return (
       <div className="space-y-6">
+        {/* Standard Weekly Schedule Routine Banner */}
+        <div className="rounded-2xl p-4 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent border border-amber-500/40 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/30">
+              <Calendar className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>Universal Competitive Programming Schedule Routine</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold uppercase">
+                  Standard Timing (IST)
+                </span>
+              </p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                🟡 <strong>LeetCode Weekly</strong>: Sundays 8:00 AM · 🟠 <strong>LeetCode Biweekly</strong>: Alt Saturdays 8:00 PM · 🔴 <strong>CodeChef Starters</strong>: Wednesdays 8:00 PM · 🔵 <strong>Codeforces</strong>: Live API Synced
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowScheduleRoutineModal(true)}
+            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-sm shrink-0 whitespace-nowrap"
+          >
+            Schedule Routine Guide →
+          </button>
+        </div>
+
         {/* Calendar Header with IST Banner & View Mode Switcher */}
         <section className="glass-card rounded-[26px] p-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2109,6 +2338,100 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   Remind Me
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Weekly Contest Schedule Routine Guide Modal */}
+        {showScheduleRoutineModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+            <div className="max-w-lg w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-amber-500/40 shadow-2xl space-y-4 animate-in fade-in-50">
+              <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 font-mono">
+                    Competitive Programming Guide
+                  </span>
+                  <h2 className="text-xl font-bold font-serif-display text-slate-900 dark:text-white mt-0.5">
+                    Universal Contest Routine (IST)
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Standard weekly schedules for our student placement cohort
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowScheduleRoutineModal(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center text-xs shrink-0">
+                    LC
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">LeetCode Weekly Contest</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Every Sunday · 08:00 AM – 09:30 AM IST</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                      Universal 90-minute algorithmic round (4 problems: 1 Easy, 2 Medium, 1 Hard). Essential for product engineering company shortlists.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-amber-500/5 border border-amber-500/20 flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-amber-600 text-white font-black flex items-center justify-center text-xs shrink-0">
+                    LC
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">LeetCode Biweekly Contest</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Every Alternate Saturday · 08:00 PM – 09:30 PM IST</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                      Alternate weekend evening contest. Perfect for weekend practice and rating acceleration.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-[#C9825B]/10 border border-[#C9825B]/30 flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#C9825B] text-white font-black flex items-center justify-center text-xs shrink-0">
+                    CC
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">CodeChef Starters</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Every Wednesday · 08:00 PM – 10:00 PM IST</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                      Midweek 2-hour contest divided into Div. 2, 3, and 4. Earn verified CodeChef stars recognized by institutional tier-1 recruiters.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-black flex items-center justify-center text-xs shrink-0">
+                    CF
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">Codeforces Div. 2 / Div. 3 Rounds</p>
+                    <p className="text-[11px] text-blue-700 dark:text-blue-300 font-semibold">Multiple times weekly (Typically 08:05 PM IST)</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                      Fast-paced speed and accuracy rounds. Live synchronized via Codeforces official API into Elite Track.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-100 dark:bg-black/30 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 leading-relaxed">
+                  💡 <strong>Why are dates not listed months ahead on websites?</strong> Platforms like LeetCode and CodeChef follow these standard recurring weekly routines rather than publishing months ahead. Elite Track automatically projects and integrates them into your calendar so you can plan your prep without surprises.
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowScheduleRoutineModal(false)}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md"
+              >
+                Understood
+              </button>
             </div>
           </div>
         )}
