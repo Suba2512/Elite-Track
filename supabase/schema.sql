@@ -11,6 +11,9 @@ DO $$ BEGIN
   CREATE TYPE user_role AS ENUM ('student', 'faculty', 'hod', 'principal', 'super_admin');
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'hod';
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'principal';
+
 DO $$ BEGIN
   CREATE TYPE platform_type AS ENUM ('leetcode', 'codeforces', 'codechef', 'github', 'other');
 EXCEPTION WHEN duplicate_object THEN null; END $$;
