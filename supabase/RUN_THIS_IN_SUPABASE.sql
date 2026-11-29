@@ -1,5 +1,5 @@
 -- ============================================================================
--- ELITE TRACK — COMPLETE PRODUCTION MIGRATION & RBAC SCRIPT
+-- ELITE TRACK — COMPLETE PRODUCTION MIGRATION & RBAC SCRIPT (v3.4 FIXED)
 -- Run this script in: Supabase Dashboard -> SQL Editor -> New Query -> Run
 -- Target: https://supabase.com/dashboard/project/vgxrznebpoayrhsdmkup/sql/new
 -- ============================================================================
@@ -178,22 +178,24 @@ CREATE TABLE IF NOT EXISTS public.opportunity_verifications (
 
 CREATE INDEX IF NOT EXISTS idx_opp_verif_opp ON public.opportunity_verifications(opportunity_id);
 
--- 13. SYSTEM NOTIFICATIONS TABLE
+-- 13. SYSTEM NOTIFICATIONS TABLE (Safely ensure all columns exist)
 CREATE TABLE IF NOT EXISTS public.notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     recipient_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     message TEXT NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('directive', 'opportunity', 'achievement', 'contest_reminder', 'announcement')),
-    reference_id TEXT,
-    action_tab TEXT,
-    read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_notif_recipient ON public.notifications(recipient_id, read);
+ALTER TABLE IF EXISTS public.notifications ADD COLUMN IF NOT EXISTS type TEXT DEFAULT 'announcement';
+ALTER TABLE IF EXISTS public.notifications ADD COLUMN IF NOT EXISTS reference_id TEXT;
+ALTER TABLE IF EXISTS public.notifications ADD COLUMN IF NOT EXISTS action_tab TEXT;
+ALTER TABLE IF EXISTS public.notifications ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE IF EXISTS public.notifications ADD COLUMN IF NOT EXISTS read BOOLEAN DEFAULT FALSE;
 
--- 14. PRE-SEED INSTITUTIONAL ALLOWLIST (Dynamic Names from Google Profile)
+CREATE INDEX IF NOT EXISTS idx_notif_recipient ON public.notifications(recipient_id, is_read);
+
+-- 14. PRE-SEED INSTITUTIONAL ALLOWLIST (BSP Mam is CSE, HODs, Principal, Super Admin)
 INSERT INTO public.approved_users (email, role, department, notes) VALUES
   ('smslgr2512@gmail.com', 'super_admin', 'Administration', 'Lead Developer & Root Super Admin'),
   ('principal@nec.edu.in', 'principal', 'Administration', 'Principal & Institutional Head'),
