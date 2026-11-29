@@ -1,0 +1,112 @@
+import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { AlertTriangle, RefreshCw, Home, ShieldAlert } from 'lucide-react';
+
+interface Props {
+  children: ReactNode;
+}
+
+interface State {
+  hasError: boolean;
+  error: Error | null;
+  errorInfo: ErrorInfo | null;
+}
+
+export class ErrorBoundary extends Component<Props, State> {
+  public state: State = {
+    hasError: false,
+    error: null,
+    errorInfo: null,
+  };
+
+  public static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, error, errorInfo: null };
+  }
+
+  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('[Elite Track ErrorBoundary caught exception]:', error, errorInfo);
+    this.setState({ error, errorInfo });
+  }
+
+  private handleReload = () => {
+    window.location.reload();
+  };
+
+  private handleGoHome = () => {
+    window.location.href = '/';
+  };
+
+  public render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6 text-slate-100 font-sans">
+          <div className="max-w-xl w-full bg-slate-800/95 border border-slate-700/80 rounded-2xl shadow-2xl p-8 backdrop-blur-xl">
+            {/* Header Badge */}
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-widest text-slate-400 font-bold">
+                  National Engineering College (Autonomous)
+                </p>
+                <h1 className="text-xl font-bold text-white">Elite Track — System Recovery</h1>
+              </div>
+            </div>
+
+            {/* Error Message */}
+            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-6">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-sm font-semibold text-amber-300">
+                    Client-Side Recovery Triggered
+                  </h2>
+                  <p className="text-xs text-amber-200/80 mt-1 leading-relaxed">
+                    The application encountered an unexpected runtime state. Elite Track's crash prevention shield intercepted it so your session remains safe.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Error detail for tech support */}
+            {this.state.error && (
+              <details className="mb-6 bg-slate-950/60 rounded-xl border border-slate-800 p-3 text-xs font-mono text-slate-400">
+                <summary className="cursor-pointer text-slate-300 hover:text-white font-medium select-none">
+                  Technical Diagnostics (Click to view)
+                </summary>
+                <div className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap text-[11px] text-red-400 leading-tight">
+                  {this.state.error.toString()}
+                  {this.state.errorInfo?.componentStack}
+                </div>
+              </details>
+            )}
+
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row items-center gap-3">
+              <button
+                onClick={this.handleReload}
+                className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]"
+              >
+                <RefreshCw className="w-4 h-4" />
+                Reload Application
+              </button>
+              <button
+                onClick={this.handleGoHome}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-700/80 hover:bg-slate-700 text-slate-200 font-medium text-sm transition-all border border-slate-600 active:scale-[0.98]"
+              >
+                <Home className="w-4 h-4" />
+                Return to Dashboard
+              </button>
+            </div>
+
+            <p className="text-[11px] text-slate-500 text-center mt-6">
+              Elite Track v2.0 Institutional Release • NEC Central Portal
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
