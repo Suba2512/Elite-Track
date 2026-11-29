@@ -90,22 +90,28 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/55 backdrop-blur-sm p-4 flex items-center justify-center"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-md p-4 flex items-center justify-center animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sys-state-title"
     >
-      <div className="glass-modal max-w-lg w-full rounded-[28px] p-6 sm:p-8 text-center flex flex-col items-center">
-        <WarmIllustration variant={cfg.variant} className="w-36 h-36" />
+      <div className="liquid-glass max-w-lg w-full rounded-[32px] p-7 sm:p-9 text-center flex flex-col items-center relative overflow-hidden shadow-2xl border border-white/30 dark:border-white/10">
+        {/* Liquid Glass Ambient Glow Refraction */}
+        <div className="absolute -top-20 -left-20 w-40 h-40 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-20 -right-20 w-40 h-40 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
 
-        <p className="text-xs font-semibold text-[#C9825B] mt-3">{cfg.badge}</p>
+        <WarmIllustration variant={cfg.variant} className="w-36 h-36 relative z-10" />
+
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/60 dark:bg-white/10 text-xs font-semibold text-[#C9825B] mt-4 border border-white/20 relative z-10">
+          <span>{cfg.badge}</span>
+        </div>
         <h2
           id="sys-state-title"
-          className="text-2xl font-bold font-serif-display mt-1.5 text-[#1F4959] dark:text-[#F6F1E9]"
+          className="text-2xl sm:text-3xl font-bold font-serif-display mt-2 text-[#0A192F] dark:text-white relative z-10"
         >
           {cfg.title}
         </h2>
-        <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-2 leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed max-w-md relative z-10">
           {cfg.message}
         </p>
 
@@ -174,11 +180,11 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
           </form>
         )}
 
-        <div className="w-full mt-6 flex flex-col sm:flex-row gap-2.5">
+        <div className="w-full mt-6 flex flex-col sm:flex-row gap-2.5 relative z-10">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 px-5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center justify-center gap-2 min-h-[46px]"
+            className="flex-1 py-3 px-5 rounded-2xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold transition-all inline-flex items-center justify-center gap-2 min-h-[46px] shadow-lg shadow-[#0A192F]/20 active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{cfg.primaryAction}</span>

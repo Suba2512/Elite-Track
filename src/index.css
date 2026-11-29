@@ -194,3 +194,45 @@
   background-size: 200% 100%;
   animation: shimmer 1.8s infinite;
 }
+
+/* Liquid Glass Vibe Tokens */
+.liquid-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.12) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 20px 45px -10px rgba(10, 25, 47, 0.15), inset 0 1px 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.dark .liquid-glass {
+  background: linear-gradient(135deg, rgba(14, 32, 51, 0.78) 0%, rgba(7, 19, 31, 0.88) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 55px -10px rgba(0, 0, 0, 0.65), inset 0 1px 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.liquid-pill {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(246, 241, 233, 0.65) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 14px 34px -6px rgba(10, 25, 47, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+}
+
+.dark .liquid-pill {
+  background: linear-gradient(135deg, rgba(15, 39, 56, 0.88) 0%, rgba(7, 19, 32, 0.92) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(207, 224, 227, 0.22);
+  box-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+
+@keyframes liquid-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.animate-liquid-float {
+  animation: liquid-float 4s ease-in-out infinite;
+}

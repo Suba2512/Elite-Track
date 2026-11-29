@@ -74,6 +74,10 @@ import {
   fetchLiveNotifications,
 } from './utils/supabaseDataService';
 import { syncContests, scheduleContestReminder } from './utils/contestSyncService';
+import {
+  LiquidOfflineBanner,
+  LiquidLoadingOverlay,
+} from './components/common/LiquidNetworkAndLoading';
 
 export default function App() {
   const getInitialAuth = (): AuthScreen => {
@@ -136,9 +140,8 @@ export default function App() {
 
   // Edge State toggles
   const [isSkeletonMode, setIsSkeletonMode] = useState(false);
-  const [isOfflineBanner, setIsOfflineBanner] = useState(
-    typeof navigator !== 'undefined' ? !navigator.onLine : false
-  );
+  const [isGlobalLoading, setIsGlobalLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Synchronizing institutional portal...');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const triggerToast = (
@@ -170,6 +173,8 @@ export default function App() {
 
   // Load and refresh live data based on resolved user role
   const loadWorkspaceData = useCallback(async (userRole: UserRole, userId?: string, department: string = 'CSE') => {
+    setIsGlobalLoading(true);
+    setLoadingMessage('Synchronizing real-time cohort standings & placement records...');
     try {
       if (userRole === 'student' && userId) {
         const studentProfile = await fetchLiveStudentProfile(
@@ -211,6 +216,8 @@ export default function App() {
       }
     } catch (err) {
       console.warn('[App] Error refreshing workspace data:', err);
+    } finally {
+      setIsGlobalLoading(false);
     }
   }, []);
 
@@ -271,18 +278,6 @@ export default function App() {
       root.classList.remove('dark');
     }
   }, [darkMode]);
-
-  // Listen to browser online/offline events
-  useEffect(() => {
-    const onOnline = () => setIsOfflineBanner(false);
-    const onOffline = () => setIsOfflineBanner(true);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
 
   const handleUpdateCurrentStudent = async (updated: StudentRecord) => {
     setCurrentStudent(updated);
@@ -377,23 +372,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen relative bg-[#F8F9FA] dark:bg-[#071320] text-[#1E293B] dark:text-[#E2E8F0] transition-colors">
-      {/* Non-Intrusive Offline Banner */}
-      {isOfflineBanner && (
-        <div
-          role="status"
-          className="bg-amber-500 text-slate-900 px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2"
-        >
-          <WifiOff className="w-3.5 h-3.5 shrink-0" />
-          <span>You are currently offline. Viewing cached institutional data.</span>
-          <button
-            type="button"
-            onClick={() => setIsOfflineBanner(false)}
-            className="underline ml-2 font-bold"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      {/* Liquid Glass Network Resilience & Floating Status Pill */}
+      <LiquidOfflineBanner />
+
+      {/* Global Liquid Glass Sync / Loading Overlay */}
+      <LiquidLoadingOverlay isVisible={isGlobalLoading} message={loadingMessage} />
 
       {/* Auth & Onboarding Routing */}
       {authScreen !== 'authenticated' ? (
