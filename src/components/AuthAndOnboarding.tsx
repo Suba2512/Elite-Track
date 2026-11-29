@@ -129,7 +129,14 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         throw new Error('Supabase authentication service is not connected.');
       }
     } catch (err: any) {
-      setLoginError(err.message || 'Invalid email or password.');
+      const msg = err.message || '';
+      if (msg.toLowerCase().includes('invalid login credentials')) {
+        setLoginError(
+          'Invalid credentials. If you previously registered using Google, please click "Continue with Google" above, or use "Forgot password?" below to set an email password.'
+        );
+      } else {
+        setLoginError(msg || 'Invalid email or password.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -425,30 +432,50 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
               <label htmlFor="new-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 New Password
               </label>
-              <input
-                id="new-password"
-                type="password"
-                required
-                value={newResetPassword}
-                onChange={(e) => setNewResetPassword(e.target.value)}
-                placeholder="At least 8 characters"
-                className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F4959]"
-              />
+              <div className="relative">
+                <input
+                  id="new-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={newResetPassword}
+                  onChange={(e) => setNewResetPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F4959]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div>
               <label htmlFor="confirm-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Confirm New Password
               </label>
-              <input
-                id="confirm-password"
-                type="password"
-                required
-                value={confirmResetPassword}
-                onChange={(e) => setConfirmResetPassword(e.target.value)}
-                placeholder="Re-enter password"
-                className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F4959]"
-              />
+              <div className="relative">
+                <input
+                  id="confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={confirmResetPassword}
+                  onChange={(e) => setConfirmResetPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#1F4959]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <button
@@ -458,6 +485,16 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
             >
               {isSubmitting ? 'Updating Credentials...' : 'Save New Password & Sign In'}
             </button>
+
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={() => onNavigateAuth('login')}
+                className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white"
+              >
+                Back to Sign In
+              </button>
+            </div>
           </form>
         </div>
       </div>
