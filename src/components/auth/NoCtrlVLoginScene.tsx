@@ -58,7 +58,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
   const row5 = ['__MISSING_CTRL__', 'Win', 'Alt', 'SPACEBAR', 'Alt', 'Fn', 'Ctrl'];
 
   return (
-    <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 py-3 sm:py-5 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
+    <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 pt-16 pb-4 sm:pb-6 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
       {/* Ambient Fluid Glows for Liquid Glass Refraction */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div
@@ -70,12 +70,32 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
         />
       </div>
 
-      {/* Top Brand Pill Header */}
-      <header className="relative z-20 mb-3 sm:mb-4 flex flex-col items-center text-center select-none">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0E0E14] border border-amber-500/30 shadow-[0_0_14px_rgba(245,158,11,0.25)]">
+      {/* Top Header Bar with App Name in Left Corner */}
+      <header className="absolute top-0 left-0 right-0 z-30 px-4 sm:px-8 py-3.5 sm:py-5 flex items-center justify-between pointer-events-auto select-none">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 flex items-center justify-center shadow-[0_0_18px_rgba(245,158,11,0.45)] border border-amber-300/60">
+            <span className="text-slate-950 font-black font-serif-display text-sm sm:text-base tracking-tight">ET</span>
+          </div>
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-base sm:text-lg font-black tracking-tight text-white font-serif-display leading-tight">
+                ELITE TRACK
+              </span>
+              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30 tracking-wider uppercase">
+                PRO
+              </span>
+            </div>
+            <span className="text-[10px] text-slate-400 font-mono tracking-tight hidden xs:inline leading-none mt-0.5">
+              National Engineering College (Autonomous)
+            </span>
+          </div>
+        </div>
+
+        {/* Institutional Pill on Right Corner */}
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0E0E14]/90 border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.2)]">
           <GraduationCap className="w-3.5 h-3.5 text-amber-400" />
-          <span className="text-[11px] font-bold text-white tracking-wide">
-            National Engineering College (Autonomous)
+          <span className="text-[11px] font-bold text-slate-200 tracking-wide hidden sm:inline">
+            National Engineering College
           </span>
           <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30">
             Kovilpatti
@@ -235,7 +255,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
 
         {/* 3D Floating Liquid-Glass Login Card */}
         <div
-          className="w-full max-w-md mx-auto -mt-36 sm:-mt-44 md:-mt-52 lg:-mt-56 relative z-30 transition-all duration-[1200ms] delay-[600ms] ease-[cubic-bezier(0.2,1,0.35,1)]"
+          className="w-full max-w-md mx-auto -mt-12 sm:-mt-16 md:-mt-20 lg:-mt-22 relative z-30 transition-all duration-[1200ms] delay-[600ms] ease-[cubic-bezier(0.2,1,0.35,1)]"
           style={{
             transform: isZoomedOut ? 'translateY(0)' : 'translateY(30px)',
             opacity: isZoomedOut ? 1 : 0,
@@ -374,11 +394,6 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Institutional Security Footer */}
-      <footer className="relative z-10 mt-3 text-center text-[10px] font-mono text-slate-500 select-none">
-        <span>🔒 256-bit Institutional Verification · Departments of CSE, IT & AI&DS</span>
-      </footer>
     </div>
   );
 };
