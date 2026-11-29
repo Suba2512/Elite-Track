@@ -334,8 +334,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
   // 1. FORGOT PASSWORD SCREEN
   if (screen === 'forgot-password') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[#F8F9FA] dark:bg-[#07131F]">
-        <div className="max-w-md w-full bg-white dark:bg-[#0E2033] rounded-2xl p-8 border border-slate-200 dark:border-slate-800 shadow-xl">
+      <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
+        <div className="max-w-md w-full bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl p-8 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)]">
           <button
             type="button"
             onClick={() => onNavigateAuth('login')}
@@ -412,8 +412,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
   // 2. RESET PASSWORD FORM (When visiting recovery link)
   if (screen === 'reset-password') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[#F8F9FA] dark:bg-[#07131F]">
-        <div className="max-w-md w-full bg-white dark:bg-[#0E2033] rounded-2xl p-8 border border-slate-200 dark:border-slate-800 shadow-xl">
+      <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
+        <div className="max-w-md w-full bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl p-8 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)]">
           <h1 className="text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white">
             Set New Password
           </h1>
@@ -514,8 +514,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     ];
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[#F8F9FA] dark:bg-[#07131F]">
-        <div className="max-w-2xl w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
+        <div className="max-w-2xl w-full bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl p-6 sm:p-8 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)]">
           {/* Progress Header */}
           <div className="flex items-center justify-between pb-5 border-b border-slate-200 dark:border-slate-800">
             <div>
@@ -788,12 +788,12 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
 
   // 4. MAIN INSTITUTIONAL LOGIN SCREEN
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#F8F9FA] dark:bg-[#07131F]">
-      <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-[#0E2033] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
+      <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)] overflow-hidden">
         {/* Left Institutional Branding Column */}
-        <div className="lg:col-span-5 bg-[#0A192F] p-8 text-white flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-gradient-to-b from-[#0A192F] to-[#081527] p-8 text-white flex flex-col justify-between border-r border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]">
           <div>
-            <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center font-serif-display font-bold text-xl text-[#F6F1E9] border border-white/15">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center font-serif-display font-bold text-xl text-[#F6F1E9] border border-white/20 shadow-[0_4px_12px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.3)]">
               ET
             </div>
             <h1 className="text-2xl font-bold font-serif-display mt-6 tracking-tight">

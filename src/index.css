@@ -139,19 +139,19 @@
 }
 
 .glass-modal {
-  background: rgba(250, 246, 240, 0.92);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
   border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 24px 60px -15px rgba(31, 73, 89, 0.18);
+  box-shadow: 0 24px 60px -15px rgba(10, 25, 47, 0.22), inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.04);
 }
 
 .dark .glass-modal {
-  background: rgba(7, 29, 46, 0.94);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(207, 224, 227, 0.18);
-  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.65);
+  background: rgba(14, 34, 54, 0.94);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.7), inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 /* Warm Instagram-inspired Story Ring Gradient (Terracotta -> Amber -> Petrol Teal) */
@@ -226,6 +226,169 @@
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(207, 224, 227, 0.22);
   box-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+
+/* ============================================================================
+   SKEUOMORPHIC LIQUID GLASS SYSTEM (App-Wide Theme)
+   ============================================================================ */
+
+/* 1. Global Card Overrides -> Physical Tactile Liquid Glass */
+.bg-white.rounded-2xl,
+.bg-white.rounded-3xl,
+.bg-white.rounded-\[26px\],
+.institutional-card,
+.glass-card,
+.liquid-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.65) 100%) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.82) !important;
+  box-shadow: 
+    0 20px 45px -10px rgba(10, 25, 47, 0.09),
+    0 2px 8px -1px rgba(10, 25, 47, 0.04),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.03) !important;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.dark .bg-white.rounded-2xl,
+.dark .bg-white.rounded-3xl,
+.dark .bg-white.rounded-\[26px\],
+.dark .bg-\[\#0E2033\],
+.dark .institutional-card,
+.dark .glass-card,
+.dark .liquid-glass {
+  background: linear-gradient(135deg, rgba(14, 34, 54, 0.84) 0%, rgba(8, 22, 36, 0.92) 100%) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 
+    0 24px 55px -10px rgba(0, 0, 0, 0.7),
+    0 3px 10px 0 rgba(0, 0, 0, 0.4),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 2. Skeuomorphic Buttons (Tactile Glass Keys) */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  position: relative;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+/* Primary Dark Navy & Institutional Buttons */
+button.bg-\[\#0A192F\],
+button.bg-indigo-600,
+button.bg-emerald-600,
+button.bg-emerald-700 {
+  box-shadow: 
+    0 4px 14px -2px rgba(10, 25, 47, 0.38),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+button.bg-\[\#0A192F\]:hover,
+button.bg-indigo-600:hover,
+button.bg-emerald-600:hover,
+button.bg-emerald-700:hover {
+  transform: translateY(-2px);
+  box-shadow: 
+    0 8px 24px -3px rgba(10, 25, 47, 0.48),
+    inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+button.bg-\[\#0A192F\]:active,
+button.bg-indigo-600:active,
+button.bg-emerald-600:active,
+button.bg-emerald-700:active {
+  transform: scale(0.97) translateY(1px) !important;
+  box-shadow: 
+    inset 0 3px 6px 0 rgba(0, 0, 0, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Light & Secondary Glass Keys */
+button.bg-slate-100,
+button.bg-white,
+button.border-slate-200,
+button.border-slate-300 {
+  box-shadow: 
+    0 2px 8px 0 rgba(10, 25, 47, 0.05),
+    inset 0 1.2px 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.04) !important;
+}
+
+.dark button.bg-slate-800,
+.dark button.border-slate-700 {
+  box-shadow: 
+    0 4px 12px 0 rgba(0, 0, 0, 0.4),
+    inset 0 1.2px 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.35) !important;
+}
+
+button.bg-slate-100:active,
+button.bg-white:active,
+.dark button.bg-slate-800:active {
+  transform: scale(0.97) translateY(1px) !important;
+  box-shadow: 
+    inset 0 2px 5px 0 rgba(0, 0, 0, 0.18) !important;
+}
+
+/* 3. Skeuomorphic Recessed Glass Inputs */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+input[type="tel"],
+textarea,
+select {
+  background: rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.85) !important;
+  box-shadow: 
+    inset 0 2px 4px 0 rgba(10, 25, 47, 0.07),
+    0 1px 0 0 rgba(255, 255, 255, 0.95) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.dark input[type="text"],
+.dark input[type="email"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="search"],
+.dark input[type="tel"],
+.dark textarea,
+.dark select {
+  background: rgba(7, 20, 33, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 
+    inset 0 2px 5px 0 rgba(0, 0, 0, 0.5),
+    0 1px 0 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #D9A441 !important;
+  box-shadow: 
+    0 0 0 3px rgba(217, 164, 65, 0.28),
+    inset 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+/* 4. Glass Table Header Sheen */
+table thead tr {
+  background: rgba(248, 250, 252, 0.75) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: inset 0 -1px 0 0 rgba(226, 232, 240, 0.8);
+}
+
+.dark table thead tr {
+  background: rgba(10, 25, 40, 0.75) !important;
+  box-shadow: inset 0 -1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 @keyframes liquid-float {

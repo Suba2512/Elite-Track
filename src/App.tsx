@@ -371,7 +371,23 @@ export default function App() {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
-    <div className="min-h-screen relative bg-[#F8F9FA] dark:bg-[#071320] text-[#1E293B] dark:text-[#E2E8F0] transition-colors">
+    <div className="min-h-screen relative bg-[#F8F9FA] dark:bg-[#071320] text-[#1E293B] dark:text-[#E2E8F0] transition-colors selection:bg-amber-400/30">
+      {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+        <div 
+          className="absolute -top-40 -left-40 w-[650px] h-[650px] rounded-full bg-gradient-to-br from-indigo-500/15 via-teal-400/10 to-transparent blur-[120px] dark:from-indigo-600/20 dark:via-cyan-500/15 animate-pulse" 
+          style={{ animationDuration: '8s' }} 
+        />
+        <div 
+          className="absolute top-1/4 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-bl from-amber-400/15 via-rose-400/10 to-transparent blur-[130px] dark:from-amber-500/15 dark:via-rose-500/10 animate-pulse" 
+          style={{ animationDuration: '10s' }} 
+        />
+        <div 
+          className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] rounded-full bg-gradient-to-tr from-teal-400/12 via-indigo-400/10 to-transparent blur-[140px] dark:from-teal-600/15 dark:via-indigo-600/15 animate-pulse" 
+          style={{ animationDuration: '12s' }} 
+        />
+      </div>
+
       {/* Liquid Glass Network Resilience & Floating Status Pill */}
       <LiquidOfflineBanner />
 
@@ -380,19 +396,21 @@ export default function App() {
 
       {/* Auth & Onboarding Routing */}
       {authScreen !== 'authenticated' ? (
-        <AuthAndOnboarding
-          screen={authScreen}
-          role={role}
-          onSelectRole={setRole}
-          onNavigateAuth={setAuthScreen}
-          student={currentStudent}
-          onUpdateStudent={handleUpdateCurrentStudent}
-          onTriggerToast={triggerToast}
-        />
+        <div className="relative z-10">
+          <AuthAndOnboarding
+            screen={authScreen}
+            role={role}
+            onSelectRole={setRole}
+            onNavigateAuth={setAuthScreen}
+            student={currentStudent}
+            onUpdateStudent={handleUpdateCurrentStudent}
+            onTriggerToast={triggerToast}
+          />
+        </div>
       ) : (
-        <>
-          {/* Institutional Header: Deep Navy (#0A192F) */}
-          <header className="sticky top-0 z-30 bg-[#0A192F] text-white border-b border-slate-800 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-md">
+        <div className="relative z-10">
+          {/* Institutional Header: Skeuomorphic Liquid Deep Navy */}
+          <header className="sticky top-0 z-30 bg-[#0A192F]/85 backdrop-blur-2xl text-white border-b border-white/10 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.25),inset_0_1px_1px_0_rgba(255,255,255,0.25)]">
             {/* Left: Institution & Platform Identity */}
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/15">
@@ -680,17 +698,17 @@ export default function App() {
               })}
             </nav>
           )}
-        </>
+        </div>
       )}
 
-      {/* Opportunity Detail Modal */}
+      {/* Opportunity Detail Modal (Liquid Glass) */}
       {selectedOpportunity && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4 animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white dark:bg-[#0E2033] max-w-lg w-full rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+          <div className="bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl max-w-lg w-full rounded-3xl p-6 sm:p-7 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)] space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <CompanyMonogram company={selectedOpportunity.company} size="lg" />
@@ -707,7 +725,7 @@ export default function App() {
                 type="button"
                 onClick={() => setSelectedOpportunity(null)}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -717,7 +735,7 @@ export default function App() {
               {selectedOpportunity.description}
             </p>
 
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
+            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-900/60 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5 shadow-[inset_0_1px_2px_0_rgba(0,0,0,0.03)]">
               <p>
                 <strong>Eligibility:</strong> {selectedOpportunity.eligibility}
               </p>
@@ -729,13 +747,13 @@ export default function App() {
               </p>
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2.5 pt-2">
               {selectedOpportunity.registrationUrl && (
                 <a
                   href={selectedOpportunity.registrationUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#0A192F] text-white text-xs font-bold hover:bg-[#162A45] transition-colors inline-flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#0A192F] text-white text-xs font-bold hover:bg-[#162A45] transition-all inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(10,25,47,0.3),inset_0_1px_1px_rgba(255,255,255,0.35)]"
                 >
                   <span>Official Registration</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -747,7 +765,7 @@ export default function App() {
                   handleToggleRemindOpportunity(selectedOpportunity.id);
                   setSelectedOpportunity(null);
                 }}
-                className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-800/80 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-all shadow-sm"
               >
                 Set Reminder
               </button>
@@ -756,14 +774,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Quick Command Reply Modal */}
+      {/* Quick Command Reply Modal (Liquid Glass) */}
       {quickReplyCommand && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4 animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white dark:bg-[#0E2033] max-w-md w-full rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+          <div className="bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl max-w-md w-full rounded-3xl p-6 sm:p-7 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)] space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-slate-500">
@@ -777,7 +795,7 @@ export default function App() {
                 type="button"
                 onClick={() => setQuickReplyCommand(null)}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -818,7 +836,7 @@ export default function App() {
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-[#0A192F] text-white font-bold hover:bg-[#162A45] transition-colors"
+                className="w-full py-2.5 rounded-xl bg-[#0A192F] text-white font-bold hover:bg-[#162A45] transition-all shadow-[0_4px_14px_rgba(10,25,47,0.3),inset_0_1px_1px_rgba(255,255,255,0.35)]"
               >
                 Submit Status Update
               </button>
@@ -827,7 +845,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Toast Notification Stack */}
+      {/* Toast Notification Stack (Liquid Glass Floating Badges) */}
       <div
         aria-live="polite"
         className="fixed bottom-6 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
@@ -835,12 +853,12 @@ export default function App() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto bg-white dark:bg-[#0E2033] rounded-xl p-4 border shadow-lg flex items-start justify-between gap-3 text-xs ${
+            className={`pointer-events-auto bg-white/85 dark:bg-[#0E2033]/85 backdrop-blur-2xl rounded-2xl p-4 border shadow-[0_16px_36px_-8px_rgba(10,25,47,0.18),inset_0_1px_1px_rgba(255,255,255,0.85)] flex items-start justify-between gap-3 text-xs transition-all animate-in slide-in-from-bottom-2 ${
               t.type === 'error'
-                ? 'border-rose-300 dark:border-rose-900'
+                ? 'border-rose-400/50 dark:border-rose-800'
                 : t.type === 'success'
-                ? 'border-emerald-300 dark:border-emerald-900'
-                : 'border-slate-300 dark:border-slate-700'
+                ? 'border-emerald-400/50 dark:border-emerald-800'
+                : 'border-white/60 dark:border-slate-700'
             }`}
           >
             <div>
@@ -853,7 +871,7 @@ export default function App() {
               type="button"
               onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
               aria-label="Dismiss toast"
-              className="text-slate-400 hover:text-slate-700"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
               <X className="w-3.5 h-3.5" />
             </button>
