@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Bell,
   Bookmark,
+  Calendar,
   Calendar as CalendarIcon,
   Check,
   CheckCircle2,
@@ -37,19 +38,14 @@ import {
   StudentTab,
   SystemStateScreen,
   PersistentContest,
+  UserRole,
 } from '../types';
 import { filterOpportunities } from '../utils/logic';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 import { api } from '../utils/apiClient';
 
 interface StudentSecondaryViewsProps {
-  activeTab:
-  | 'commands'
-  | 'opportunities'
-  | 'calendar'
-  | 'achievements'
-  | 'notifications'
-  | 'settings';
+  activeTab: StudentTab;
   student: StudentRecord;
   onUpdateStudent: (updated: StudentRecord) => void;
   commands: MentorCommand[];
@@ -1420,32 +1416,55 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   // ============================================================================
   if (activeTab === 'calendar') {
     // Convert live persistent contests (LeetCode, Codeforces, CodeChef) into calendar opportunities
-    const liveConvertedContests: Opportunity[] = (persistentContests || []).map((c) => ({
-      id: c.id,
-      company: c.platform,
-      title: c.title,
-      category: 'Contest' as const,
-      source: c.platform,
-      eventStart: c.startTime,
-      eventEnd: c.endTime,
-      deadline: new Date(c.startTime).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      dates: `${new Date(c.startTime).toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Asia/Kolkata',
-      })} IST`,
-      description: `Official ${c.platform} competitive programming contest. Duration: ${c.durationMinutes} mins.`,
-      eligibility: 'All students eligible',
-      prizeOrPerk: `${c.platform} contest rating & leaderboard recognition`,
-      registrationUrl: c.url,
-      officialEventUrl: c.url,
-      pipelineStage: 'Approved' as const,
-      eventStatus: c.status === 'upcoming' ? 'Upcoming' : c.status === 'ongoing' ? 'Ongoing' : 'Completed',
-    }));
+    const liveConvertedContests: Opportunity[] = (persistentContests || []).map((c) => {
+      const contestUrl = c.officialUrl || c.url || '#';
+      const durationMins = c.durationMinutes || (c.durationSeconds ? Math.round(c.durationSeconds / 60) : 120);
+      let deadlineStr = '';
+      let datesStr = '';
+      if (c.startTime) {
+        try {
+          const sd = new Date(c.startTime);
+          if (!isNaN(sd.getTime())) {
+            deadlineStr = sd.toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            });
+            datesStr = `${sd.toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Asia/Kolkata',
+            })} IST`;
+          }
+        } catch {}
+      }
+
+      const daysLeft = c.startTime ? Math.max(0, Math.ceil((new Date(c.startTime).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
+
+      return {
+        id: c.id,
+        company: c.platform,
+        title: c.title,
+        category: 'Contest' as const,
+        source: c.platform,
+        eventStart: c.startTime,
+        eventEnd: c.endTime,
+        deadline: deadlineStr || 'TBA',
+        daysLeft,
+        dates: datesStr || 'IST Scheduled',
+        description: `Official ${c.platform} competitive programming contest. Duration: ${durationMins} mins.`,
+        eligibility: 'All students eligible',
+        prizeOrPerk: `${c.platform} contest rating & leaderboard recognition`,
+        registrationUrl: contestUrl,
+        officialEventUrl: contestUrl,
+        pipelineStage: 'Approved' as const,
+        eventStatus: c.status === 'upcoming' ? 'Upcoming' : c.status === 'ongoing' ? 'Ongoing' : 'Completed',
+        contestRatingType: c.ratingType || 'Rated',
+        saved: false,
+        remindMe: false,
+        tags: [c.platform, 'Contest', c.ratingType || 'Rated'],
+      };
+    });
 
     // Merge database opportunities with live platform contests
     const contestMap = new Map<string, Opportunity>();

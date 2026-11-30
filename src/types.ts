@@ -232,10 +232,12 @@ export interface PersistentContest {
   title: string;
   startTime: string; // ISO UTC
   endTime: string;   // ISO UTC
-  durationSeconds: number;
-  officialUrl: string;
+  durationSeconds?: number;
+  durationMinutes?: number;
+  officialUrl?: string;
+  url?: string;
   status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
-  ratingType: 'Rated' | 'Unrated';
+  ratingType?: 'Rated' | 'Unrated';
   lastSyncedAt: string;
 }
 
