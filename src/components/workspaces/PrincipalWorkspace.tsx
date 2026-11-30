@@ -192,7 +192,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
         });
         onRefreshData?.();
       }
-      onTriggerToast('success', 'Cohort Challenge Mandated', `Opportunity mandated across ${mandateDept} department.`);
+      onTriggerToast('success', 'Challenge Assigned', `Opportunity assigned across ${mandateDept} department.`);
       setMandateTargetOpp(null);
       setMandateInstructions('');
     } catch (err: any) {
@@ -322,7 +322,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
               </div>
               <p className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{totalPlacementReady}</p>
               <p className="text-[11px] text-slate-500 mt-1">
-                {totalStudents > 0 ? Math.round((totalPlacementReady / totalStudents) * 100) : 0}% cohort readiness (300+ Solves)
+                {totalStudents > 0 ? Math.round((totalPlacementReady / totalStudents) * 100) : 0}% batch readiness (300+ Solves)
               </p>
             </div>
 
@@ -744,7 +744,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                 Active External Competitions & Hackathons
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Live opportunities pulled from Unstop, Devpost, and MyCareerNet. Mandate high-value challenges for the student cohort.
+                Live opportunities pulled from Unstop, Devpost, and MyCareerNet. Assign high-value challenges for placement students.
               </p>
             </div>
 
@@ -796,7 +796,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                           }}
                           className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition-all shadow-sm cursor-pointer"
                         >
-                          Mandate for Cohort
+                          Assign to Students
                         </button>
                         <a
                           href={opp.registrationUrl}
@@ -1128,7 +1128,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
             <form onSubmit={handleExecuteMandateOpp} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Target Student Cohort
+                  Target Department / Students
                 </label>
                 <select
                   value={mandateDept}

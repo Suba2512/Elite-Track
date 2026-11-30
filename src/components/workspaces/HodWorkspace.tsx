@@ -190,7 +190,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
         />
       )}
 
-      {/* TAB 2: COHORT ROSTER */}
+      {/* TAB 2: STUDENTS ROSTER */}
       {activeTab === 'cohort' && (
         <div className="space-y-4">
           <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center gap-3">

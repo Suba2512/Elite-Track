@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Code2,
   Compass,
+  Edit3,
   ExternalLink,
   Home,
   LogOut,
@@ -116,7 +117,13 @@ export default function App() {
 
   const [authScreen, setAuthScreen] = useState<AuthScreen>(getInitialAuth);
   const [role, setRole] = useState<UserRole>(getInitialRole);
-  const [studentTab, setStudentTab] = useState<StudentTab>('home');
+  const [studentTab, setStudentTab] = useState<StudentTab>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('elite_track_student_tab') as StudentTab;
+      if (saved) return saved;
+    }
+    return 'home';
+  });
   const [darkMode, setDarkMode] = useState(false);
   const [userName, setUserName] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -124,7 +131,24 @@ export default function App() {
     }
     return 'User';
   });
+  const [userDesignation, setUserDesignation] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_designation') || '';
+    }
+    return '';
+  });
   const [userDept, setUserDept] = useState<string>('CSE');
+  const [showProfileEditModal, setShowProfileEditModal] = useState(false);
+  const [tempName, setTempName] = useState('');
+  const [tempDesignation, setTempDesignation] = useState('');
+
+  const handleSelectStudentTab = useCallback((tab: StudentTab) => {
+    setStudentTab(tab);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('elite_track_student_tab', tab);
+      window.history.replaceState({ authScreen: 'authenticated', tab }, '', window.location.href);
+    }
+  }, []);
 
   // Strict Super Admin Session Gate (Ordinary users never see role-switching controls)
   const [isAdminSession, setIsAdminSession] = useState<boolean>(() => {
@@ -254,7 +278,7 @@ export default function App() {
   const loadWorkspaceData = useCallback(async (userRole: UserRole, userId?: string, department: string = 'CSE', silent: boolean = false) => {
     if (!silent) {
       setIsGlobalLoading(true);
-      setLoadingMessage('Synchronizing real-time cohort standings & placement records...');
+      setLoadingMessage('Loading student & placement data...');
     }
     try {
       if (userRole === 'student') {
@@ -272,11 +296,11 @@ export default function App() {
         setCurrentStudent(studentProfile);
         setStudents([studentProfile]);
       } else if (userRole === 'faculty') {
-        let cohort = await fetchAllStudents(department);
-        if (!cohort || cohort.length === 0) {
-          cohort = INITIAL_STUDENTS;
+        let studentBatch = await fetchAllStudents(department);
+        if (!studentBatch || studentBatch.length === 0) {
+          studentBatch = INITIAL_STUDENTS;
         }
-        setStudents(cohort);
+        setStudents(studentBatch);
       } else if (userRole === 'hod') {
         let deptStudents = await fetchAllStudents(department);
         if (!deptStudents || deptStudents.length === 0) {
@@ -336,13 +360,13 @@ export default function App() {
     setIsRoleSwitcherOpen(false);
     loadedUserIdRef.current = `preview-${targetRole}-${targetDept}`;
     const resolvedName = targetName || (
-      targetRole === 'faculty' ? 'Dr. B. Shanmuga Priya (BSP Mam)' :
+      targetRole === 'faculty' ? 'Dr. B. Shanmuga Priya' :
       targetRole === 'hod' ? (targetDept === 'IT' ? 'Dr. D. Manimegalai (HOD - IT)' : targetDept === 'AI&DS' ? 'Dr. M. Jayalakshmi (HOD - AI&DS)' : `Dr. V. Gomathi (HOD - ${targetDept})`) :
       targetRole === 'principal' ? 'Prof. Dr. K. Kalidasa Murugavel' :
       targetRole === 'student' ? 'Karthik Raja M (22CSE012)' : 'Super Administrator'
     );
     const resolvedEmail = targetEmail || (
-      targetRole === 'faculty' ? 'bsp@nec.edu.in' :
+      targetRole === 'faculty' ? 'shanmugapriya@nec.edu.in' :
       targetRole === 'hod' ? (targetDept === 'IT' ? 'hodit@nec.edu.in' : targetDept === 'AI&DS' ? 'hodai@nec.edu.in' : 'hodcse@nec.edu.in') :
       targetRole === 'principal' ? 'principal@nec.edu.in' :
       targetRole === 'student' ? '22cse012@nec.edu.in' : 'smslgr2512@gmail.com'
@@ -362,7 +386,7 @@ export default function App() {
     setIsAdminSession(true);
 
     triggerToast('info', `Switched to ${targetRole === 'faculty' ? 'Faculty Mentor' : targetRole === 'hod' ? `HOD (${targetDept})` : targetRole.toUpperCase()} View`, `Active workspace loaded as ${resolvedName}.`);
-    await loadWorkspaceData(targetRole, undefined, targetDept);
+    await loadWorkspaceData(targetRole, undefined, targetDept, true);
   };
 
   const handleMandateOpportunity = async (
@@ -376,7 +400,7 @@ export default function App() {
         title: `[Mandatory Challenge] ${opp.title}`,
         description: `${instructions || 'Official Placement Preparation Directive'}\n\nPlatform / Portal: ${opp.source}\nRegistration Link: ${opp.registrationUrl}\nEligibility: ${opp.eligibility}`,
         dueDate: cutoffDate || opp.deadline,
-        assignedBy: userName || 'Dr. B. Shanmuga Priya (BSP Mam)',
+        assignedBy: userName || 'Dr. B. Shanmuga Priya',
         targetType: targetDept === 'All' ? 'all' : 'department',
         targetDepartment: targetDept === 'All' ? undefined : targetDept,
       });
@@ -388,18 +412,18 @@ export default function App() {
             ? {
                 ...o,
                 isMentorMandated: true,
-                mandatedMentorName: userName || 'Dr. B. Shanmuga Priya (BSP Mam)',
-                mandatedCohort: targetDept,
+                mandatedMentorName: userName || 'Dr. B. Shanmuga Priya',
+                mandatedCohort: targetDept === 'All' ? 'All Departments' : `${targetDept} Students`,
               }
             : o
         )
       );
 
       // Refresh commands so it appears in commands tab immediately
-      await loadWorkspaceData(role, currentStudent.id, userDept);
-      triggerToast('success', 'Cohort Directive Issued', `Opportunity mandated for ${targetDept} cohort.`);
+      await loadWorkspaceData(role, currentStudent.id, userDept, true);
+      triggerToast('success', 'Directive Issued', `Opportunity assigned to ${targetDept} students.`);
     } catch (err: any) {
-      triggerToast('error', 'Mandate Failed', err.message || 'Could not issue directive.');
+      triggerToast('error', 'Assignment Failed', err.message || 'Could not issue directive.');
     }
   };
 
@@ -409,6 +433,10 @@ export default function App() {
     const isSameUser = loadedUserIdRef.current === user.id;
     if (isSameUser) {
       // User is already active in memory; do not reset forms, screens, or flash loading overlay on tab refocus!
+      return;
+    }
+    // Never wipe out an active preview session when Chrome refocuses the tab
+    if (loadedUserIdRef.current?.startsWith('preview-')) {
       return;
     }
     loadedUserIdRef.current = user.id;
@@ -453,7 +481,7 @@ export default function App() {
 
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (!isMounted) return;
-        if (session?.user && loadedUserIdRef.current !== session.user.id) {
+        if (session?.user && loadedUserIdRef.current !== session.user.id && !loadedUserIdRef.current?.startsWith('preview-')) {
           handleAuthUserRef.current(session.user);
         }
       });
@@ -462,7 +490,7 @@ export default function App() {
         if (!isMounted) return;
         // Do not reload or wipe out state when tab gains focus or on background token refresh
         if (event === 'SIGNED_IN' && session?.user) {
-          if (loadedUserIdRef.current !== session.user.id) {
+          if (loadedUserIdRef.current !== session.user.id && !loadedUserIdRef.current?.startsWith('preview-')) {
             await handleAuthUserRef.current(session.user);
           }
         } else if (event === 'PASSWORD_RECOVERY') {
@@ -690,7 +718,7 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setStudentTab(item.id)}
+                    onClick={() => handleSelectStudentTab(item.id)}
                     className={`py-1 transition-colors whitespace-nowrap border-b-2 ${studentTab === item.id
                       ? 'text-amber-400 border-amber-400 font-bold'
                       : 'border-transparent text-slate-400 hover:text-white'
@@ -712,7 +740,7 @@ export default function App() {
                   setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
                   triggerToast('info', 'All Notifications Read');
                 }}
-                onNavigateStudentTab={(tab) => setStudentTab(tab)}
+                onNavigateStudentTab={(tab) => handleSelectStudentTab(tab)}
                 onNavigateAdminTab={() => { }}
                 onTriggerToast={triggerToast}
               />
@@ -734,9 +762,22 @@ export default function App() {
                         {userName}
                       </p>
                       <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                        {role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
+                        {userDesignation || (role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student')}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTempName(userName);
+                        setTempDesignation(userDesignation || (role === 'faculty' ? 'Faculty Mentor' : role === 'hod' ? `HOD (${userDept})` : role === 'principal' ? 'Principal' : role === 'super_admin' ? 'Super Admin' : 'Student'));
+                        setShowProfileEditModal(true);
+                      }}
+                      className="p-1 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors ml-0.5"
+                      title="Edit your Name & Designation"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                    </button>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
                       Switch View ▾
                     </span>
@@ -758,33 +799,33 @@ export default function App() {
                         {
                           role: 'faculty' as const,
                           dept: 'CSE',
-                          name: 'Dr. B. Shanmuga Priya (BSP Mam)',
-                          email: 'bsp@nec.edu.in',
-                          title: '👨‍🏫 Faculty Mentor (BSP Mam)',
-                          subtitle: 'CSE Placement Cell · Cohort & Directives',
+                          name: 'Dr. B. Shanmuga Priya',
+                          email: 'shanmugapriya@nec.edu.in',
+                          title: 'Faculty Mentor',
+                          subtitle: 'Dr. B. Shanmuga Priya · CSE Placement Cell',
                         },
                         {
                           role: 'hod' as const,
                           dept: 'CSE',
-                          name: 'Dr. V. Gomathi (HOD - CSE)',
+                          name: 'Dr. V. Gomathi',
                           email: 'hodcse@nec.edu.in',
-                          title: '🏛️ HOD (CSE Department)',
+                          title: 'HOD (CSE)',
                           subtitle: 'Dr. V. Gomathi · Department Governance',
                         },
                         {
                           role: 'hod' as const,
                           dept: 'IT',
-                          name: 'Dr. D. Manimegalai (HOD - IT)',
+                          name: 'Dr. D. Manimegalai',
                           email: 'hodit@nec.edu.in',
-                          title: '🏛️ HOD (IT Department)',
+                          title: 'HOD (IT)',
                           subtitle: 'Dr. D. Manimegalai · Department Governance',
                         },
                         {
                           role: 'hod' as const,
                           dept: 'AI&DS',
-                          name: 'Dr. M. Jayalakshmi (HOD - AI&DS)',
+                          name: 'Dr. M. Jayalakshmi',
                           email: 'hodai@nec.edu.in',
-                          title: '🏛️ HOD (AI & DS Department)',
+                          title: 'HOD (AI & DS)',
                           subtitle: 'Dr. M. Jayalakshmi · Department Governance',
                         },
                         {
@@ -792,24 +833,24 @@ export default function App() {
                           dept: 'Administration',
                           name: 'Prof. Dr. K. Kalidasa Murugavel',
                           email: 'principal@nec.edu.in',
-                          title: '🎖️ Principal (Executive Head)',
-                          subtitle: 'Prof. Dr. K. Kalidasa Murugavel · Autonomous Oversight',
+                          title: 'Principal',
+                          subtitle: 'Prof. Dr. K. Kalidasa Murugavel · Institutional Head',
                         },
                         {
                           role: 'student' as const,
                           dept: 'CSE',
                           name: 'Karthik Raja M (22CSE012)',
                           email: '22cse012@nec.edu.in',
-                          title: '🎓 Student Cohort (Karthik Raja)',
-                          subtitle: '22CSE012 · Personal Placement Track',
+                          title: 'Student (Karthik Raja M)',
+                          subtitle: '22CSE012 · CSE Placement Track',
                         },
                         {
                           role: 'super_admin' as const,
                           dept: 'Administration',
                           name: 'Super Administrator',
                           email: 'smslgr2512@gmail.com',
-                          title: '⚡ Super Administrator',
-                          subtitle: 'Subash · Institutional Root Governance',
+                          title: 'Super Administrator',
+                          subtitle: 'Subash · Root Governance',
                         },
                       ].map((item) => (
                         <button
@@ -848,9 +889,21 @@ export default function App() {
                       {userName}
                     </p>
                     <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                      {role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student'}
+                      {userDesignation || (role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student')}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTempName(userName);
+                      setTempDesignation(userDesignation || (role === 'faculty' ? 'Faculty Mentor' : role === 'hod' ? `HOD (${userDept})` : role === 'principal' ? 'Principal' : 'Student'));
+                      setShowProfileEditModal(true);
+                    }}
+                    className="p-1 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors ml-0.5"
+                    title="Edit your Name & Designation"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                  </button>
                 </div>
               )}
 
@@ -907,7 +960,7 @@ export default function App() {
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setStudentTab(item.id)}
+                            onClick={() => handleSelectStudentTab(item.id)}
                             className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-all ${active
                               ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-[0_4px_14px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.7)]'
                               : 'text-slate-700 dark:text-slate-300 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400'
@@ -943,7 +996,7 @@ export default function App() {
                       commands={commands}
                       opportunities={opportunities}
                       achievements={achievements}
-                      onNavigateTab={setStudentTab}
+                      onNavigateTab={handleSelectStudentTab}
                       onOpenCommandReply={(cmd) => {
                         setQuickReplyCommand(cmd);
                         setQuickReplyStatus(cmd.myStatus);
@@ -976,7 +1029,7 @@ export default function App() {
                         setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
                         triggerToast('info', 'All Notifications Read');
                       }}
-                      onNavigateTab={setStudentTab}
+                      onNavigateTab={handleSelectStudentTab}
                       darkMode={darkMode}
                       onToggleDarkMode={() => setDarkMode(!darkMode)}
                       onLogout={handleLogout}
@@ -996,9 +1049,15 @@ export default function App() {
                 commands={commands}
                 opportunities={opportunities}
                 mentorName={userName}
+                mentorDesignation={userDesignation}
                 mentorDept={userDept}
                 onRefreshData={() => loadWorkspaceData('faculty', undefined, userDept)}
                 onTriggerToast={triggerToast}
+                onEditProfile={() => {
+                  setTempName(userName);
+                  setTempDesignation(userDesignation || 'Faculty Mentor');
+                  setShowProfileEditModal(true);
+                }}
               />
             )}
 
@@ -1048,7 +1107,7 @@ export default function App() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setStudentTab(tab.id)}
+                    onClick={() => handleSelectStudentTab(tab.id)}
                     className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${active ? 'text-amber-400 font-bold' : 'text-slate-400'
                       }`}
                   >
@@ -1202,6 +1261,108 @@ export default function App() {
                 Submit Status Update
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Profile Name & Designation Modal (Faculty / Staff / User) */}
+      {showProfileEditModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-[#0E2033] max-w-md w-full rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 animate-in fade-in">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Profile Details</h3>
+                <p className="text-xs text-slate-500">Update your display name and official designation.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowProfileEditModal(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-4 h-4 text-slate-400" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  value={tempName}
+                  onChange={(e) => setTempName(e.target.value)}
+                  placeholder="e.g. Dr. B. Shanmuga Priya"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Designation / Role
+                </label>
+                <input
+                  type="text"
+                  value={tempDesignation}
+                  onChange={(e) => setTempDesignation(e.target.value)}
+                  placeholder="e.g. Faculty Mentor · Placement Cell"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+
+                {/* 1-click preset chips so users never need to type long details */}
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  <span className="text-[10px] text-slate-400 self-center">Quick pick:</span>
+                  {[
+                    'Faculty Mentor',
+                    'Placement Faculty',
+                    'Assistant Professor',
+                    'Associate Professor',
+                    'Head of Department',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setTempDesignation(chip)}
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-600 dark:text-slate-300 transition-colors"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowProfileEditModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (tempName.trim()) {
+                    setUserName(tempName.trim());
+                    localStorage.setItem('elite_track_name', tempName.trim());
+                  }
+                  if (tempDesignation.trim()) {
+                    setUserDesignation(tempDesignation.trim());
+                    localStorage.setItem('elite_track_designation', tempDesignation.trim());
+                  }
+                  setShowProfileEditModal(false);
+                  triggerToast('success', 'Profile Updated', 'Name and designation saved.');
+                }}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-xs hover:from-amber-400 hover:to-amber-500 shadow-sm"
+              >
+                Save Changes
+              </button>
+            </div>
           </div>
         </div>
       )}

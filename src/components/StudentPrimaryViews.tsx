@@ -982,7 +982,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Verified Hackathons & Tier-1 Contests
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Verified by Dr. B. Shanmuga Priya (CSE Faculty · bsp@nec.edu.in) · Auto-dispatched to student WhatsApp
+                Verified by Dr. B. Shanmuga Priya · Placement Cell
               </p>
             </div>
             <button
@@ -2387,7 +2387,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
               <Trophy className="w-3.5 h-3.5 text-[#D9A441]" />
-              <span>Transparent Cohort Placement Formula</span>
+              <span>Official Placement Readiness Formula</span>
             </div>
             <h2 className="text-xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
               Your Weighted Placement Index

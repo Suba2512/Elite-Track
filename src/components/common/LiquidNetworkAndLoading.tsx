@@ -113,8 +113,8 @@ export const LiquidOfflineBanner: React.FC = () => {
               </div>
               <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
                 {justReconnected
-                  ? 'All changes synchronized with National Engineering College cloud.'
-                  : 'Viewing offline cached cohort data and directives.'}
+                  ? 'All changes synchronized.'
+                  : 'Viewing offline cached student data and directives.'}
               </p>
             </div>
           </div>
@@ -191,7 +191,7 @@ export const LiquidOfflineBanner: React.FC = () => {
                 <div className="p-3 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/20 dark:border-white/10">
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold mb-1">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Cohort Standings</span>
+                    <span>Student Standings</span>
                   </div>
                   <span className="text-[11px] text-slate-500">Cached in device storage</span>
                 </div>
@@ -257,8 +257,8 @@ interface LiquidLoadingOverlayProps {
 
 export const LiquidLoadingOverlay: React.FC<LiquidLoadingOverlayProps> = ({
   isVisible,
-  title = 'Synchronizing Elite Track',
-  message = 'Connecting to National Engineering College cloud cluster...',
+  title = 'Loading...',
+  message = 'Please wait a moment while your data loads.',
 }) => {
   if (!isVisible) return null;
 
@@ -282,7 +282,7 @@ export const LiquidLoadingOverlay: React.FC<LiquidLoadingOverlayProps> = ({
         {/* Heading & Context */}
         <div className="space-y-1.5 relative z-10">
           <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-400">
-            Institutional Gateway
+            Elite Track
           </span>
           <h2 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white">
             {title}

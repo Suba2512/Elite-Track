@@ -377,7 +377,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                 {step === 3 && (
                   <div className="mt-4 space-y-3">
                     <p className="text-[11px] text-slate-400 font-mono">
-                      Enter handles or links. Live stats will automatically sync with institutional cohort rankings:
+                      Enter handles or links. Live stats will automatically sync with institutional placement rankings:
                     </p>
 
                     <div className="space-y-2.5 max-h-[310px] overflow-y-auto pr-1">

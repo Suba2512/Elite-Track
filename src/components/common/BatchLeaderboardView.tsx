@@ -231,11 +231,11 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
             </button>
           </div>
 
-          {/* #1 Gold - Cohort Leader Liquid Crystal Centerpiece */}
+          {/* #1 Gold - Batch Leader Liquid Crystal Centerpiece */}
           <div className="order-1 md:order-2 bg-gradient-to-b from-amber-500/25 via-white/95 to-amber-50/90 dark:from-amber-500/25 dark:via-[#0E2033]/95 dark:to-[#071320]/90 backdrop-blur-2xl rounded-3xl p-7 text-center border-2 border-amber-500 dark:border-amber-400 shadow-[0_24px_55px_-8px_rgba(217,164,65,0.4),inset_0_2px_1px_0_rgba(255,255,255,0.95)] ring-4 ring-amber-400/25 flex flex-col items-center relative -mt-3 md:-mt-5 transition-all hover:translate-y-[-2px]">
             <div className="absolute -top-3.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(245,158,11,0.6),inset_0_1px_1px_rgba(255,255,255,0.7)] flex items-center gap-1.5 border border-amber-300">
               <Trophy className="w-3 h-3 text-slate-950" />
-              <span>★ Cohort Leader</span>
+              <span>★ Batch Leader</span>
             </div>
             <div className="w-9 h-9 rounded-full bg-amber-400/30 text-amber-800 dark:text-amber-300 font-black text-sm flex items-center justify-center mb-3 mt-1.5 shadow-sm border border-amber-400/50">
               #1

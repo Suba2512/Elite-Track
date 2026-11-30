@@ -671,7 +671,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 <span>
                   Target:{' '}
                   {cmdTargetType === 'all'
-                    ? 'All Cohort Students'
+                    ? 'All Students'
                     : `${targetStudentObj?.name} (${targetStudentObj?.rollNo})`}
                 </span>
                 <span>Attachment: {cmdAttachment || 'None'}</span>
@@ -707,7 +707,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#2E6F5E]" />
-                <span>Approval Mentor: Dr. B. Shanmuga Priya (bsp@nec.edu.in)</span>
+                <span>Approval Mentor: Dr. B. Shanmuga Priya</span>
               </div>
               <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
                 Opportunity Verification & Approval Hub
@@ -2147,7 +2147,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 Batch Leaderboards & Standings
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-1">
-                Transparent multi-dimensional tracking across our 17-student cohort with automated LeetCode, Codeforces & CodeChef verification.
+                Transparent multi-dimensional tracking across students with automated LeetCode, Codeforces & CodeChef verification.
               </p>
             </div>
 
@@ -2218,7 +2218,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
               </p>
               <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3] font-mono-num">
                 {leaderboardDimension === 'overall'
-                  ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 4) + (CC Solves × 1) + (Streak × 5) · Eligible Cohort: CSE, IT & AI&DS'
+                  ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 4) + (CC Solves × 1) + (Streak × 5) · Eligible Departments: CSE, IT & AI&DS'
                   : leaderboardDimension === 'leetcode'
                   ? 'Ranked strictly by verified LeetCode problem solve count (with Hard problem tie-break)'
                   : leaderboardDimension === 'codeforces'
@@ -2282,7 +2282,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             <div className="order-1 md:order-2 glass-card rounded-[28px] p-7 text-center border-t-4 border-[#D9A441] flex flex-col items-center shadow-lg relative -mt-4">
               <div className="absolute -top-4 px-4 py-1 rounded-full bg-[#D9A441] text-white text-xs font-bold shadow-md inline-flex items-center gap-1.5">
                 <Trophy className="w-3.5 h-3.5 text-white" />
-                <span>Cohort Leader</span>
+                <span>Batch Leader</span>
               </div>
               <div className="w-10 h-10 rounded-full bg-[#D9A441]/20 text-[#9E6F18] dark:text-[#D9A441] font-bold text-base flex items-center justify-center mb-3 mt-1">
                 #1
@@ -2409,7 +2409,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             </div>
           </div>
 
-          {/* Full Cohort Standings Table */}
+          {/* Full Batch Standings Table */}
           {rankedEntries.length === 0 ? (
             <div className="py-12 text-center text-xs text-[#5C7C89]">
               No student found matching &ldquo;{leaderboardSearch}&rdquo; in {leaderboardDept}.
@@ -2627,28 +2627,28 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
               role: 'Faculty',
               email: 'bsp@nec.edu.in',
               dept: 'Computer Science & Engineering',
-              access: 'Student Cohort Mentorship & Verification',
+              access: 'Student Mentorship & Verification',
             },
             {
               designation: 'Faculty Mentor (IT)',
               role: 'Faculty',
               email: 'anithait@nec.edu.in',
               dept: 'Information Technology',
-              access: 'Student Cohort Mentorship & Verification',
+              access: 'Student Mentorship & Verification',
             },
             {
               designation: 'Faculty Mentor (AI&DS)',
               role: 'Faculty',
               email: 'rampriya-aids@nec.edu.in',
               dept: 'Artificial Intelligence & Data Science',
-              access: 'Student Cohort Mentorship & Verification',
+              access: 'Student Mentorship & Verification',
             },
             {
               designation: 'Faculty Mentor (AI&DS)',
               role: 'Faculty',
               email: 'naskat@nec.edu.in',
               dept: 'Artificial Intelligence & Data Science',
-              access: 'Student Cohort Mentorship & Verification',
+              access: 'Student Mentorship & Verification',
             },
           ].map((faculty) => (
             <div

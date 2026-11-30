@@ -15,6 +15,10 @@ import {
   ShieldCheck,
   XCircle,
   AlertCircle,
+  MessageSquare,
+  Share2,
+  Edit3,
+  X,
 } from 'lucide-react';
 import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types';
 import { EmptyState } from '../common/EmptyState';
@@ -26,9 +30,11 @@ interface MentorWorkspaceProps {
   commands: MentorCommand[];
   opportunities: Opportunity[];
   mentorName: string;
+  mentorDesignation?: string;
   mentorDept: string;
   onRefreshData: () => void;
   onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
+  onEditProfile?: () => void;
 }
 
 export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
@@ -36,9 +42,11 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   commands,
   opportunities,
   mentorName,
+  mentorDesignation,
   mentorDept,
   onRefreshData,
   onTriggerToast,
+  onEditProfile,
 }) => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'leaderboard' | 'students' | 'directives' | 'verifications' | 'opportunities'>('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
@@ -51,6 +59,10 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   const [cmdDueDate, setCmdDueDate] = useState('');
   const [cmdTargetType, setCmdTargetType] = useState<'all' | 'individual' | 'department'>('all');
   const [isSubmittingCmd, setIsSubmittingCmd] = useState(false);
+
+  // WhatsApp Broadcast state
+  const [showWhatsAppBroadcastModal, setShowWhatsAppBroadcastModal] = useState(false);
+  const [broadcastMessage, setBroadcastMessage] = useState('');
 
   // Filter students by search term
   const filteredStudents = students.filter(
@@ -79,7 +91,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
       });
 
       if (ok) {
-        onTriggerToast('success', 'Directive Issued', 'Milestone broadcasted to student cohort.');
+        onTriggerToast('success', 'Directive Issued', 'Milestone broadcasted to students.');
         setShowNewDirectiveModal(false);
         setCmdTitle('');
         setCmdDesc('');
@@ -126,15 +138,41 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs text-slate-500">{mentorDept}</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white mt-1">
-            Welcome, {mentorName}
-          </h1>
+          <div className="flex items-center gap-2 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white">
+              Welcome, {mentorName}
+            </h1>
+            {onEditProfile && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                title="Edit Name & Designation"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage assigned cohort milestones, verify student achievements, and oversee DSA placement preparation.
+            {mentorDesignation ? `${mentorDesignation} · ` : ''}Manage student tasks, verify achievements, and oversee placement preparation.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Dedicated WhatsApp Broadcast Reminder Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setBroadcastMessage(`📢 *NEC Placement Cell Notification*\n\nDear Placement Students,\nPlease check your pending directives and coding milestones on Elite Track. Maintain your streak daily!\n\n— ${mentorName}`);
+              setShowWhatsAppBroadcastModal(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all flex items-center gap-2 shadow-sm"
+            title="Broadcast reminder to students via WhatsApp"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>WhatsApp Reminder</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowNewDirectiveModal(true)}
@@ -151,7 +189,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
         {[
           { id: 'dashboard' as const, label: 'Overview Dashboard' },
           { id: 'leaderboard' as const, label: 'Batch Leaderboard' },
-          { id: 'students' as const, label: `Cohort Students (${students.length})` },
+          { id: 'students' as const, label: `Students (${students.length})` },
           { id: 'directives' as const, label: `Directives (${commands.length})` },
           { id: 'verifications' as const, label: 'Achievement Verification Queue' },
           { id: 'opportunities' as const, label: 'Opportunity Hub Review' },
@@ -184,7 +222,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
               <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
                 {students.length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Department cohort</span>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">Department batch</span>
             </div>
 
             <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -231,7 +269,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
               <EmptyState
                 icon={FileText}
                 title="No Directives Issued Yet"
-                description="Click 'Issue Directive' to assign coding milestones, assessment challenges, or system design tasks to your student cohort."
+                description="Click 'Issue Directive' to assign coding milestones, assessment challenges, or system design tasks to your students."
                 actionText="Issue First Directive"
                 onAction={() => setShowNewDirectiveModal(true)}
               />
@@ -337,13 +375,27 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStudent(st)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-[#0A192F] hover:text-white transition-colors"
-                        >
-                          View Details
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {st.whatsappNumber && (
+                            <a
+                              href={`https://wa.me/91${st.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${st.name},\nThis is ${mentorName} from NEC Placement Cell. Checking in regarding your coding targets on Elite Track.`)}`}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1 text-xs font-semibold"
+                              title={`Send WhatsApp message to ${st.name}`}
+                            >
+                              <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="hidden sm:inline">WhatsApp</span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStudent(st)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-[#0A192F] hover:text-white transition-colors"
+                          >
+                            View Details
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -394,11 +446,26 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                   <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed">
                     {cmd.description}
                   </p>
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
                     <span>Cutoff: <strong className="text-slate-700 dark:text-slate-300">{cmd.dueDate}</strong></span>
-                    <span className="font-mono font-semibold text-emerald-600">
-                      {cmd.studentReplies.filter((r) => r.status === 'Done').length} Submissions
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const text = `📢 *Placement Directive Reminder*\n\n📌 *Directive:* ${cmd.title}\n📝 *Details:* ${cmd.description}\n📅 *Cutoff Date:* ${cmd.dueDate}\n\nAssigned by ${mentorName} for ${mentorDept} students. Please complete and submit your status on Elite Track today.`;
+                          window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+                          onTriggerToast('success', 'Opening WhatsApp', 'Directive reminder pre-formatted.');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-[11px] inline-flex items-center gap-1 transition-colors"
+                        title="Broadcast WhatsApp reminder to students"
+                      >
+                        <MessageSquare className="w-3 h-3 text-emerald-600" />
+                        <span>WhatsApp Reminder</span>
+                      </button>
+                      <span className="font-mono font-semibold text-emerald-600">
+                        {cmd.studentReplies.filter((r) => r.status === 'Done').length} Submissions
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -464,14 +531,27 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                       <p className="text-[11px] text-slate-500">{opp.company} · Deadline: {opp.deadline}</p>
                     </div>
 
-                    <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                    <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
                       <button
                         type="button"
                         onClick={() => handleMandateOppAsDirective(opp)}
                         className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-xs hover:from-amber-400 hover:to-amber-500 shadow-sm inline-flex items-center gap-1.5"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Mandate for Cohort</span>
+                        <span>Assign to Students</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const text = `🏆 *New Placement Challenge Mandated*\n\n📌 *Challenge:* ${opp.title}\n🏢 *Organizer:* ${opp.company}\n📅 *Deadline:* ${opp.deadline}\n🔗 *Register Here:* ${opp.registrationUrl || opp.officialEventUrl}\n\nAssigned by ${mentorName} for ${mentorDept} students. Ensure your registration is completed before the deadline.`;
+                          window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+                          onTriggerToast('success', 'Opening WhatsApp', 'Challenge link formatted for WhatsApp.');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
+                        title="Broadcast opportunity to students on WhatsApp"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>WhatsApp Alert</span>
                       </button>
                       <a
                         href={opp.registrationUrl}
@@ -593,20 +673,34 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             </div>
 
             {/* Modal Actions */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setCmdTargetType('individual');
-                  setCmdTitle(`Milestone Target for ${selectedStudent.name}`);
-                  setSelectedStudent(null);
-                  setShowNewDirectiveModal(true);
-                }}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Issue Direct Command</span>
-              </button>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCmdTargetType('individual');
+                    setCmdTitle(`Milestone Target for ${selectedStudent.name}`);
+                    setSelectedStudent(null);
+                    setShowNewDirectiveModal(true);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Issue Direct Command</span>
+                </button>
+
+                {selectedStudent.whatsappNumber && (
+                  <a
+                    href={`https://wa.me/91${selectedStudent.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${selectedStudent.name},\nThis is ${mentorName} from NEC Placement Cell regarding your coding progress.`)}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -684,7 +778,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
 
                 <div>
                   <label htmlFor="directive-target" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Cohort Scope
+                    Target Scope
                   </label>
                   <select
                     id="directive-target"
@@ -715,6 +809,109 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* WHATSAPP BROADCAST MODAL */}
+      {showWhatsAppBroadcastModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+          <div className="max-w-md w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-emerald-500/30 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Send WhatsApp Reminder
+                  </h3>
+                  <p className="text-xs text-slate-500">Broadcast to placement WhatsApp groups.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWhatsAppBroadcastModal(false)}
+                className="p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Quick Message Template
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    {
+                      label: 'Streak Reminder',
+                      msg: `🔥 *Daily Coding Streak Alert*\n\nDear Students,\nKeep your daily problem-solving streak active on LeetCode & CodeChef today. Practice consistency is key to clearing technical placement rounds!\n\n— ${mentorName}, Placement Cell`,
+                    },
+                    {
+                      label: 'Directives Reminder',
+                      msg: `📢 *Placement Directive Reminder*\n\nPlease complete your pending mentor directives on Elite Track before the cutoff date.\n\n— ${mentorName}, Placement Cell`,
+                    },
+                    {
+                      label: 'Contest Alert',
+                      msg: `🏆 *Upcoming Contest Reminder*\n\nDon't forget to register and participate in the upcoming competitive contest rounds this week. Check timings on Elite Track Contest Calendar.\n\n— ${mentorName}, Placement Cell`,
+                    },
+                    {
+                      label: 'Profile Verification',
+                      msg: `✅ *Profile Verification Alert*\n\nStudents who have not connected their LeetCode and CodeChef handles on Elite Track, please update your profile today.\n\n— ${mentorName}, Placement Cell`,
+                    },
+                  ].map((tmpl) => (
+                    <button
+                      key={tmpl.label}
+                      type="button"
+                      onClick={() => setBroadcastMessage(tmpl.msg)}
+                      className="p-2 rounded-xl text-left text-[11px] font-semibold bg-slate-50 dark:bg-slate-900/60 hover:bg-emerald-500/10 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 text-slate-700 dark:text-slate-300 transition-colors"
+                    >
+                      {tmpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Message Content (Editable)
+                </label>
+                <textarea
+                  rows={4}
+                  value={broadcastMessage}
+                  onChange={(e) => setBroadcastMessage(e.target.value)}
+                  placeholder="Type your WhatsApp announcement message..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowWhatsAppBroadcastModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!broadcastMessage.trim()) {
+                    onTriggerToast('error', 'Empty Message', 'Please enter a reminder message.');
+                    return;
+                  }
+                  window.open(`https://wa.me/?text=${encodeURIComponent(broadcastMessage)}`, '_blank');
+                  setShowWhatsAppBroadcastModal(false);
+                  onTriggerToast('success', 'Opening WhatsApp', 'Choose your student group to broadcast.');
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Open WhatsApp & Send</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

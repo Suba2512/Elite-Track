@@ -522,13 +522,13 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#2E6F5E]" />
-                <span>Verified & Approved by Dr. B. Shanmuga Priya (bsp@nec.edu.in)</span>
+                <span>Verified & Approved by Dr. B. Shanmuga Priya</span>
               </div>
               <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
                 Opportunity Hub & Verified Challenges
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                All opportunities are showcased here for our cohort. Verified listings are approved by Dr. B. Shanmuga Priya and dispatched to students' WhatsApp numbers ({student.whatsappNumber}).
+                All opportunities are showcased here for placement preparation. Verified listings are approved by Dr. B. Shanmuga Priya and dispatched to students' WhatsApp numbers ({student.whatsappNumber}).
               </p>
             </div>
 
@@ -800,10 +800,10 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                               </div>
                               <div>
                                 <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                  <span>Dr. B. Shanmuga Priya (BSP Mam) Approved & Mandated</span>
+                                  <span>Dr. B. Shanmuga Priya Approved & Mandated</span>
                                 </p>
                                 <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
-                                  Required placement milestone for {opp.mandatedCohort || 'CSE'} cohort
+                                  Required placement milestone for {opp.mandatedCohort || 'CSE'} students
                                 </p>
                               </div>
                             </div>
@@ -973,19 +973,19 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
                       {/* Card Action Buttons (Phase 3: Registration Links & Official Event URL) */}
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2 border-t border-[#1F4959]/10">
-                        {/* Faculty / BSP Mam Cohort Mandate Button */}
+                        {/* Faculty Placement Mandate Button */}
                         {(userRole === 'faculty' || userRole === 'hod' || userRole === 'super_admin') && (
                           <button
                             type="button"
                             onClick={() => {
                               setMandateModalOpp(opp);
                               setMandateCutoffDate(opp.deadline);
-                              setMandateInstructions(`Dr. B. Shanmuga Priya (BSP Mam) has approved and mandated ${opp.title} for the placement preparation cohort. All students must complete their registration and submit verification link on or before ${opp.deadline}.`);
+                              setMandateInstructions(`Dr. B. Shanmuga Priya has approved and mandated ${opp.title} for placement students. All students must complete their registration and submit verification link on or before ${opp.deadline}.`);
                             }}
                             className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-sm flex items-center justify-center gap-1.5 shrink-0"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>{opp.isMentorMandated ? 'Mandate Active ✓' : 'Approve & Mandate for Cohort'}</span>
+                            <span>{opp.isMentorMandated ? 'Assigned Active ✓' : 'Approve & Assign to Students'}</span>
                           </button>
                         )}
 
@@ -1298,7 +1298,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           </div>
         )}
 
-        {/* Mandate Opportunity as Cohort Directive Modal */}
+        {/* Assign Opportunity to Students Modal */}
         {mandateModalOpp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
             <div className="max-w-lg w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-amber-500/40 shadow-2xl space-y-4 animate-in fade-in-50">
@@ -1308,10 +1308,10 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     Faculty Mandate Authority
                   </span>
                   <h2 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white mt-0.5">
-                    Mandate Challenge as Cohort Milestone
+                    Assign Challenge to Students
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Dr. B. Shanmuga Priya (BSP Mam) / Department Directive
+                    Dr. B. Shanmuga Priya / Placement Directive
                   </p>
                 </div>
                 <button
@@ -1333,7 +1333,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               <div className="space-y-3 text-xs">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Target Cohort / Department:
+                    Target Department:
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(['CSE', 'IT', 'AI&DS', 'All'] as const).map((dept) => (
@@ -1399,7 +1399,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md flex items-center justify-center gap-1.5"
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Issue Cohort Mandate</span>
+                  <span>Assign to Students</span>
                 </button>
               </div>
             </div>
@@ -2397,7 +2397,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     Universal Contest Routine (IST)
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Standard weekly schedules for our student placement cohort
+                    Standard weekly schedules for our placement students
                   </p>
                 </div>
                 <button
