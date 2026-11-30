@@ -488,3 +488,40 @@ table thead tr {
 .animate-liquid-float {
   animation: liquid-float 4s ease-in-out infinite;
 }
+
+/* 3D Physical Book Page Flip Animation for Institutional Onboarding */
+@keyframes book-page-turn-forward {
+  0% {
+    transform: rotateY(-20deg) scale(0.98);
+    opacity: 0.75;
+    box-shadow: -20px 0 35px -5px rgba(0, 0, 0, 0.6);
+  }
+  100% {
+    transform: rotateY(0deg) scale(1);
+    opacity: 1;
+    box-shadow: none;
+  }
+}
+
+@keyframes book-page-turn-backward {
+  0% {
+    transform: rotateY(20deg) scale(0.98);
+    opacity: 0.75;
+    box-shadow: 20px 0 35px -5px rgba(0, 0, 0, 0.6);
+  }
+  100% {
+    transform: rotateY(0deg) scale(1);
+    opacity: 1;
+    box-shadow: none;
+  }
+}
+
+.animate-book-flip-forward {
+  animation: book-page-turn-forward 0.45s cubic-bezier(0.2, 1, 0.35, 1) forwards;
+  transform-origin: left center;
+}
+
+.animate-book-flip-backward {
+  animation: book-page-turn-backward 0.45s cubic-bezier(0.2, 1, 0.35, 1) forwards;
+  transform-origin: right center;
+}

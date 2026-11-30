@@ -81,9 +81,6 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
               <span className="text-base sm:text-lg font-black tracking-tight text-white font-serif-display leading-tight">
                 ELITE TRACK
               </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30 tracking-wider uppercase">
-                PRO
-              </span>
             </div>
             <span className="text-[10px] text-slate-400 font-mono tracking-tight hidden xs:inline leading-none mt-0.5">
               National Engineering College (Autonomous)

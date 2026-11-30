@@ -177,6 +177,61 @@ export default function App() {
 
   const loadedUserIdRef = useRef<string | null>(null);
 
+  // Dedicated history-safe auth navigation (Pushes history so browser Back navigates between screens rather than exiting)
+  const navigateToAuth = useCallback((next: AuthScreen) => {
+    if (typeof window !== 'undefined' && next !== authScreen) {
+      window.history.pushState({ authScreen: next, tab: studentTab }, '', window.location.href);
+    }
+    setAuthScreen(next);
+  }, [authScreen, studentTab]);
+
+  // Browser History & Back-Button Resilience (Prevents tab or browser from abruptly closing)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    // Seed initial history state if not already set
+    if (!window.history.state) {
+      window.history.replaceState({ authScreen, tab: studentTab }, '', window.location.href);
+    }
+
+    const handlePopState = (e: PopStateEvent) => {
+      // 1. If any modal / drawer is open, close it first on browser back
+      if (selectedOpportunity) {
+        setSelectedOpportunity(null);
+        return;
+      }
+      if (selectedAchievement) {
+        setSelectedAchievement(null);
+        return;
+      }
+      if (quickReplyCommand) {
+        setQuickReplyCommand(null);
+        return;
+      }
+      if (systemState !== 'none') {
+        setSystemState('none');
+        return;
+      }
+
+      // 2. Handle sub-auth screens (e.g. going back from onboarding or forgot-password to login)
+      if (e.state && e.state.authScreen) {
+        setAuthScreen(e.state.authScreen);
+        if (e.state.tab) setStudentTab(e.state.tab);
+      } else {
+        // Fallback: if currently on onboarding or forgot-password, go back to login rather than exiting the web app
+        setAuthScreen((current) => {
+          if (current === 'onboarding' || current === 'forgot-password' || current === 'reset-password') {
+            return 'login';
+          }
+          return current;
+        });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [selectedOpportunity, selectedAchievement, quickReplyCommand, systemState, authScreen, studentTab]);
+
   const handleLogout = async () => {
     localStorage.removeItem('elite_track_auth');
     localStorage.removeItem('elite_track_role');
@@ -557,7 +612,7 @@ export default function App() {
             screen={authScreen}
             role={role}
             onSelectRole={setRole}
-            onNavigateAuth={setAuthScreen}
+            onNavigateAuth={navigateToAuth}
             student={currentStudent}
             onUpdateStudent={handleUpdateCurrentStudent}
             onTriggerToast={triggerToast}

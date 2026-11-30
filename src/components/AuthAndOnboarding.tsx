@@ -24,6 +24,7 @@ import {
   isSupabaseConfigured,
 } from '../utils/supabaseClient';
 import { NoCtrlVLoginScene } from './auth/NoCtrlVLoginScene';
+import { BookOnboardingScene } from './auth/BookOnboardingScene';
 
 interface AuthAndOnboardingProps {
   screen: Exclude<AuthScreen, 'authenticated'>;
@@ -632,7 +633,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     );
   }
 
-  // 3. PROGRESSIVE ONBOARDING (4 Clean Steps)
+  // 3. PROGRESSIVE 3D BOOK ONBOARDING (Codegalatta Style Physical Dossier)
   if (screen === 'onboarding') {
     const totalSteps = 4;
     const progressPct = calculateProgressPercentage(step, totalSteps);
@@ -645,275 +646,35 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     ];
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
-        <div className="max-w-2xl w-full bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl p-6 sm:p-8 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)]">
-          {/* Progress Header */}
-          <div className="flex items-center justify-between pb-5 border-b border-slate-200 dark:border-slate-800">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#C9825B]">
-                Student Onboarding · Step {step} of {totalSteps}
-              </span>
-              <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white mt-1">
-                {step === 1 && 'Personal Information'}
-                {step === 2 && 'Academic Department & Career Goal'}
-                {step === 3 && 'Coding Platforms & Repositories'}
-                {step === 4 && 'Notification Preferences'}
-              </h1>
-            </div>
-            <div className="w-12 h-12 rounded-full border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-[#0A192F] dark:text-white">
-              {progressPct}%
-            </div>
-          </div>
-
-          {onboardingError && (
-            <div role="alert" className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-              {onboardingError}
-            </div>
-          )}
-
-          {/* Step 1: Personal Info */}
-          {step === 1 && (
-            <div className="py-6 space-y-4">
-              <div>
-                <label htmlFor="onb-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Full Name (as per college roll)
-                </label>
-                <input
-                  id="onb-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Ananya Sundaram"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="onb-roll" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  College Roll Number
-                </label>
-                <input
-                  id="onb-roll"
-                  type="text"
-                  required
-                  value={rollNo}
-                  onChange={(e) => setRollNo(e.target.value)}
-                  placeholder="e.g. 22CS001"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm font-mono"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Step 2: Academic & Career */}
-          {step === 2 && (
-            <div className="py-6 space-y-4">
-              <div>
-                <label htmlFor="onb-dept" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Department
-                </label>
-                <select
-                  id="onb-dept"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm"
-                >
-                  <option value="Computer Science & Engineering">Computer Science & Engineering</option>
-                  <option value="Information Technology">Information Technology</option>
-                  <option value="Artificial Intelligence & Data Science">Artificial Intelligence & Data Science</option>
-                  <option value="Electronics & Communication Engineering">Electronics & Communication Engineering</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="onb-objective" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Career Objective
-                </label>
-                <textarea
-                  id="onb-objective"
-                  rows={3}
-                  value={careerObjective}
-                  onChange={(e) => setCareerObjective(e.target.value)}
-                  placeholder="e.g. Aspiring Systems Software Engineer focusing on distributed backend infrastructure and clean DSA architecture."
-                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-sm"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Step 3: Coding Platforms */}
-          {step === 3 && (
-            <div className="py-6 space-y-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Enter your coding platform handles or profile links. These are saved permanently and synced automatically.
-              </p>
-
-              <div className="space-y-3">
-                {platformsList.map((item) => {
-                  const sync = platformSyncData[item.name];
-                  const isChecking = checkingPlatform === item.name;
-
-                  return (
-                    <div key={item.name} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label htmlFor={`plat-url-${item.name}`} className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                          {item.name}
-                        </label>
-                        {sync?.verified && (
-                          <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            {sync.solvedCount} {item.name === 'GitHub' ? 'repos' : 'solved'}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex gap-2">
-                        <input
-                          id={`plat-url-${item.name}`}
-                          type="text"
-                          value={item.value}
-                          placeholder={item.hint}
-                          onChange={(e) => item.setter(e.target.value)}
-                          className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs font-mono"
-                        />
-                        <button
-                          type="button"
-                          disabled={isChecking}
-                          onClick={() => handleVerifyPlatform(item.name, item.value)}
-                          className="px-3 py-2 rounded-lg bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-semibold disabled:opacity-50"
-                        >
-                          {isChecking ? 'Verifying...' : 'Verify'}
-                        </button>
-                      </div>
-
-                      {/* Manual Override Option */}
-                      <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-                        <span className="text-[10px]">Manual count (if profile private or rate-limited):</span>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder="Count"
-                          value={sync?.solvedCount ?? ''}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value, 10) || 0;
-                            setPlatformSyncData((prev) => ({
-                              ...prev,
-                              [item.name]: {
-                                verified: true,
-                                handle: prev[item.name]?.handle || extractHandle(item.name, item.value) || 'coder',
-                                solvedCount: val,
-                              },
-                            }));
-                          }}
-                          className="w-20 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#07131F] text-xs font-mono"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Step 4: Notification Consent */}
-          {step === 4 && (
-            <div className="py-6 space-y-4">
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={inAppEnabled}
-                    onChange={(e) => setInAppEnabled(e.target.checked)}
-                    className="mt-1 rounded text-[#0A192F]"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                      In-Portal Directive & Opportunity Notifications
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      Receive notifications when placement mentors issue directives, reviews, or approved competitions.
-                    </span>
-                  </div>
-                </label>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={whatsappConsent}
-                    onChange={(e) => setWhatsappConsent(e.target.checked)}
-                    className="mt-1 rounded text-[#0A192F]"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                      WhatsApp Broadcast Delivery (Strictly Opt-In)
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      Eligible opportunities approved by the placement cell will be sent to your WhatsApp number.
-                    </span>
-                  </div>
-                </label>
-
-                {whatsappConsent && (
-                  <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                    <label htmlFor="onb-wa" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      WhatsApp Mobile Number
-                    </label>
-                    <input
-                      id="onb-wa"
-                      type="tel"
-                      value={whatsappNumber}
-                      onChange={(e) => setWhatsappNumber(e.target.value)}
-                      placeholder="e.g. 9840122104"
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs font-mono"
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Navigation Buttons */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            {step > 1 ? (
-              <button
-                type="button"
-                onClick={() => setStep((prev) => prev - 1)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Back
-              </button>
-            ) : <div />}
-
-            {step < totalSteps ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (step === 1 && (!name.trim() || !rollNo.trim())) {
-                    setOnboardingError('Please enter your full name and roll number.');
-                    return;
-                  }
-                  setOnboardingError('');
-                  setStep((prev) => prev + 1);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold"
-              >
-                Continue
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleFinishOnboarding}
-                className="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
-              >
-                Complete Onboarding
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <BookOnboardingScene
+        step={step}
+        setStep={setStep}
+        totalSteps={totalSteps}
+        progressPct={progressPct}
+        name={name}
+        setName={setName}
+        rollNo={rollNo}
+        setRollNo={setRollNo}
+        department={department}
+        setDepartment={setDepartment}
+        careerObjective={careerObjective}
+        setCareerObjective={setCareerObjective}
+        platformsList={platformsList}
+        platformSyncData={platformSyncData}
+        setPlatformSyncData={setPlatformSyncData}
+        checkingPlatform={checkingPlatform}
+        handleVerifyPlatform={handleVerifyPlatform}
+        inAppEnabled={inAppEnabled}
+        setInAppEnabled={setInAppEnabled}
+        whatsappConsent={whatsappConsent}
+        setWhatsappConsent={setWhatsappConsent}
+        whatsappNumber={whatsappNumber}
+        setWhatsappNumber={setWhatsappNumber}
+        onboardingError={onboardingError}
+        setOnboardingError={setOnboardingError}
+        handleFinishOnboarding={handleFinishOnboarding}
+        onReturnToLogin={() => onNavigateAuth('login')}
+      />
     );
   }
 
