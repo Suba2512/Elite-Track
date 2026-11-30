@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home, ShieldAlert } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 interface Props {
   children: ReactNode;
@@ -46,9 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="liquid-glass max-w-xl w-full rounded-3xl shadow-2xl p-8 border border-white/20 relative z-10">
             {/* Header Badge */}
             <div className="flex items-center gap-3.5 mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow-lg shadow-amber-500/10">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
+              <BrandLogo variant="symbol" size="sm" theme="dark" className="h-11 w-auto shrink-0" alt="Elite Track" />
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">
                   National Engineering College (Autonomous)
@@ -103,9 +102,12 @@ export class ErrorBoundary extends Component<Props, State> {
               </button>
             </div>
 
-            <p className="text-[11px] text-slate-500 text-center mt-6">
-              Elite Track v2.0 Institutional Release • NEC Central Portal
-            </p>
+            <div className="flex flex-col items-center justify-center mt-6 gap-1">
+              <BrandLogo variant="horizontal" size="xs" theme="dark" className="h-4 w-auto opacity-70" />
+              <p className="text-[11px] text-slate-500 text-center">
+                Elite Track v2.0 Institutional Release • NEC Central Portal
+              </p>
+            </div>
           </div>
         </div>
       );

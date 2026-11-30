@@ -17,6 +17,11 @@ export function exportIndividualStudentDossier(
 
   // Tab 1: Metadata
   const metadataData = [
+    ['Institutional Platform', 'Elite Track — National Engineering College (Autonomous)'],
+    ['Platform Release', 'Elite Track v2.0 Official Placement Intelligence Platform'],
+    ['Report Type', 'Official Student Placement & Technical Profile Dossier'],
+    ['Export Timestamp (IST)', new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })],
+    ['---', '---'],
     ['Field', 'Value'],
     ['Student Name', student.name],
     ['Roll Number', student.rollNo],
@@ -97,7 +102,7 @@ export function exportConsolidatedBatchWorkbook(
 ) {
   const wb = XLSX.utils.book_new();
 
-  // Tab 1: Cohort Summary Grid (17 Students)
+  // Tab 1: Batch Summary Grid (Official Elite Track Institutional Report)
   const summaryHeaders = [
     'S.No',
     'Student Name',

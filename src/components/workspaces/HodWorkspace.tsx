@@ -16,6 +16,7 @@ import {
 import { StudentRecord, MentorCommand, Opportunity } from '../../types';
 import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
+import { BrandLogo } from '../common/BrandLogo';
 
 interface HodWorkspaceProps {
   department: string;
@@ -58,6 +59,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
       <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
+            <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
               Department Governance & Academic Head
             </span>

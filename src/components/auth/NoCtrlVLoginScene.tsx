@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Zap,
 } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 
 interface NoCtrlVLoginSceneProps {
   email: string;
@@ -73,9 +74,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
       {/* Top Header Bar with App Name in Left Corner */}
       <header className="absolute top-0 left-0 right-0 z-30 px-4 sm:px-8 py-3.5 sm:py-5 flex items-center justify-between pointer-events-auto select-none">
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 flex items-center justify-center shadow-[0_0_18px_rgba(245,158,11,0.45)] border border-amber-300/60">
-            <span className="text-slate-950 font-black font-serif-display text-sm sm:text-base tracking-tight">ET</span>
-          </div>
+          <BrandLogo variant="symbol" size="sm" theme="dark" className="h-9 w-auto" alt="Elite Track" />
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
               <span className="text-base sm:text-lg font-black tracking-tight text-white font-serif-display leading-tight">
@@ -265,9 +264,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
           >
             {/* Login Card Header */}
             <div className="mb-3.5 sm:mb-4 text-center">
-              <div className="w-9 h-9 mx-auto rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shadow-[0_0_14px_rgba(245,158,11,0.3)] mb-2">
-                <span className="text-amber-400 font-serif-display font-black text-base">ET</span>
-              </div>
+              <BrandLogo variant="symbol" size="sm" theme="dark" className="h-10 w-auto mx-auto mb-2" alt="Elite Track" />
               <h2 className="text-lg sm:text-xl font-bold font-serif-display text-white tracking-tight">
                 Institutional Portal Login
               </h2>

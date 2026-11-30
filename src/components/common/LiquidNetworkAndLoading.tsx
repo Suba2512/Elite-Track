@@ -11,6 +11,7 @@ import {
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 // ============================================================================
 // 1. LIQUID OFFLINE / NETWORK STATUS FLOATING PILL
@@ -274,16 +275,14 @@ export const LiquidLoadingOverlay: React.FC<LiquidLoadingOverlayProps> = ({
           <div className="absolute inset-0 rounded-full border-2 border-indigo-400/20 border-t-indigo-500 animate-spin" />
           <div className="absolute inset-2 rounded-full border-2 border-teal-400/20 border-b-teal-400 animate-spin [animation-direction:reverse] [animation-duration:1.5s]" />
           
-          <div className="w-10 h-10 rounded-2xl bg-white/20 dark:bg-white/10 backdrop-blur-xl border border-white/30 flex items-center justify-center shadow-lg">
-            <Sparkles className="w-5 h-5 text-amber-400 animate-pulse" />
+          <div className="w-10 h-10 rounded-2xl bg-white/20 dark:bg-white/10 backdrop-blur-xl border border-white/30 flex items-center justify-center shadow-lg p-1.5">
+            <BrandLogo variant="symbol" size="xs" className="h-6 w-auto" alt="Elite Track" />
           </div>
         </div>
 
         {/* Heading & Context */}
-        <div className="space-y-1.5 relative z-10">
-          <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-400">
-            Elite Track
-          </span>
+        <div className="space-y-1.5 relative z-10 flex flex-col items-center">
+          <BrandLogo variant="horizontal" size="xs" className="h-4 w-auto mb-1 opacity-90 mx-auto" />
           <h2 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white">
             {title}
           </h2>

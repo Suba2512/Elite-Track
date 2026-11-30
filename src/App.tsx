@@ -62,6 +62,7 @@ import { PrincipalWorkspace } from './components/workspaces/PrincipalWorkspace';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { CompanyMonogram } from './components/Illustrations';
 import { NotificationBellDropdown } from './components/NotificationBellDropdown';
+import { BrandLogo } from './components/common/BrandLogo';
 import { api, DiscoveryObservabilityStats } from './utils/apiClient';
 import { supabase, isSupabaseConfigured, resolveUserIdentity } from './utils/supabaseClient';
 import {
@@ -685,9 +686,7 @@ export default function App() {
           <header className="sticky top-0 z-30 bg-[#0A0A0E]/90 dark:bg-[#0A0A0E]/95 backdrop-blur-2xl text-white border-b border-amber-500/30 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.35),inset_0_1px_1px_0_rgba(245,158,11,0.3)]">
             {/* Left: Institution & Platform Identity */}
             <div className="flex items-center gap-3 select-none cursor-default">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-default">
-                <GraduationCap className="w-5 h-5 text-amber-400" />
-              </div>
+              <BrandLogo variant="symbol" size="sm" theme="dark" className="h-9 w-auto" alt="Elite Track" />
               <div className="cursor-default">
                 <div className="text-base sm:text-lg font-bold font-serif-display tracking-tight text-white flex items-center gap-2 cursor-default select-none">
                   <span>Elite Track</span>
@@ -938,6 +937,12 @@ export default function App() {
                 {/* Left Navigation Sidebar (Desktop) */}
                 <aside className="hidden lg:block lg:col-span-3 space-y-4">
                   <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                    <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-100 dark:border-slate-800/80 mb-1">
+                      <BrandLogo variant="horizontal" size="xs" className="h-5 w-auto" />
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
+                        Batch 2026
+                      </span>
+                    </div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
                       Student Workspace
                     </span>
@@ -975,7 +980,10 @@ export default function App() {
                   </div>
 
                   <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2 select-none cursor-default">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white cursor-default">National Engineering College (Autonomous)</p>
+                    <div className="flex items-center gap-2">
+                      <BrandLogo variant="symbol" size="xs" className="h-4 w-auto" />
+                      <p className="text-xs font-bold text-slate-900 dark:text-white cursor-default">National Engineering College (Autonomous)</p>
+                    </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed cursor-default">
                       Departments of CSE, IT & AI&DS · Autonomous Placement & Training Cell
                     </p>

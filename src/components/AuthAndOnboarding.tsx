@@ -25,6 +25,7 @@ import {
 } from '../utils/supabaseClient';
 import { NoCtrlVLoginScene } from './auth/NoCtrlVLoginScene';
 import { BookOnboardingScene } from './auth/BookOnboardingScene';
+import { BrandLogo } from './common/BrandLogo';
 
 interface AuthAndOnboardingProps {
   screen: Exclude<AuthScreen, 'authenticated'>;
@@ -468,14 +469,17 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
         <div className="max-w-md w-full bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl p-8 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)]">
-          <button
-            type="button"
-            onClick={() => onNavigateAuth('login')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white mb-6"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Sign In</span>
-          </button>
+          <div className="flex items-center justify-between mb-6">
+            <button
+              type="button"
+              onClick={() => onNavigateAuth('login')}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Sign In</span>
+            </button>
+            <BrandLogo variant="symbol" size="xs" className="h-6 w-auto" />
+          </div>
 
           <h1 className="text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white">
             Reset Password
@@ -546,6 +550,12 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
         <div className="max-w-md w-full bg-white/90 dark:bg-[#0E2033]/90 backdrop-blur-2xl rounded-3xl p-8 border border-white/80 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(10,25,47,0.3),inset_0_1.5px_1px_0_rgba(255,255,255,0.8)]">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-amber-500 font-bold">
+              Account Security
+            </span>
+            <BrandLogo variant="symbol" size="xs" className="h-6 w-auto" />
+          </div>
           <h1 className="text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white">
             Set New Password
           </h1>
