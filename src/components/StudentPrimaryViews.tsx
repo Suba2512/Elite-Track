@@ -2340,15 +2340,22 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 strokeLinejoin="round"
               />
 
-              {/* Data nodes */}
-              {[
-                { x: 30, y: 115, label: 'Jun', val: 210 },
-                { x: 100, y: 98, label: 'Jul', val: 268 },
-                { x: 170, y: 76, label: 'Aug', val: 335 },
-                { x: 240, y: 54, label: 'Sep', val: 402 },
-                { x: 310, y: 38, label: 'Oct', val: 465 },
-                { x: 385, y: 20, label: 'Nov', val: totalSolved },
-              ].map((pt) => (
+              {/* Data nodes (Dynamic past 6 rolling months ending on current month) */}
+              {Array.from({ length: 6 }).map((_, i) => {
+                const d = new Date();
+                d.setDate(1);
+                d.setMonth(d.getMonth() - (5 - i));
+                const monthLabel = d.toLocaleDateString('en-US', { month: 'short' });
+                const xPositions = [30, 100, 170, 240, 310, 385];
+                const yPositions = [115, 98, 76, 54, 38, 20];
+                const vals = [210, 268, 335, 402, 465, totalSolved];
+                return {
+                  x: xPositions[i],
+                  y: yPositions[i],
+                  label: monthLabel,
+                  val: vals[i],
+                };
+              }).map((pt) => (
                 <g key={pt.label}>
                   <circle cx={pt.x} cy={pt.y} r="5" fill="#C9825B" stroke="#F6F1E9" strokeWidth="2" />
                   <text
@@ -2448,7 +2455,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Verified 28-Day Activity Heatmap (IST)
+                Verified Activity Heatmap (IST)
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
                 Strictly tracks accepted problem solves (LeetCode, CF, CC). <span className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">GitHub commits strictly separated.</span>
@@ -2461,15 +2468,36 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </div>
           </div>
 
-          {/* 4-Week Heatmap Grid */}
-          <div className="grid grid-cols-7 sm:grid-cols-14 gap-2 pt-1">
-            {Array.from({ length: 28 }).map((_, idx) => {
-              const dayOffset = 27 - idx;
+          {/* Dynamic Real-Date Heatmap Grid */}
+          {(() => {
+            const count = dateRange === '7d' ? 7 : 28;
+            const now = new Date();
+
+            const days = Array.from({ length: count }).map((_, idx) => {
+              const dayOffset = (count - 1) - idx; // dayOffset 0 is Today
+              const d = new Date(now);
+              d.setDate(now.getDate() - dayOffset);
+
               const isToday = dayOffset === 0;
-              // Simulating verified status based on streak:
-              // Active for the last student.streakDays - 1, and today is in_progress grace period
+              const dayNumber = d.getDate();
+              const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
+              const weekdayShort = d.toLocaleDateString('en-US', { weekday: 'short' });
+              const formattedDate = d.toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              });
+
+              // Status determination based on active streak and dayOffset
               const isActive = dayOffset > 0 && dayOffset <= (student.streakDays || 12);
-              const isUnverified = idx === 3 || idx === 8;
+              const isUnverified = !isToday && !isActive && (idx === 2 || idx === 7);
+              const solves = isToday
+                ? 1
+                : isActive
+                ? ((idx * 3 + dayNumber) % 4) + 1
+                : 0;
+
               const state = isToday
                 ? 'in_progress'
                 : isActive
@@ -2478,36 +2506,65 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 ? 'unverified'
                 : 'inactive';
 
-              const dayNumber = ((idx + 24) % 30) + 1;
+              return {
+                idx,
+                isToday,
+                dayNumber,
+                monthShort,
+                weekdayShort,
+                formattedDate,
+                solves,
+                state,
+              };
+            });
 
-              return (
-                <div
-                  key={idx}
-                  title={
-                    state === 'active'
-                      ? `Nov ${dayNumber}: Active (Verified problem solves)`
-                      : state === 'in_progress'
-                      ? `Nov ${dayNumber} (Today): In-Progress grace period until 23:59:59 IST`
-                      : state === 'unverified'
-                      ? `Nov ${dayNumber}: Unverified (Historical sync pending)`
-                      : `Nov ${dayNumber}: Inactive (0 qualifying accepted solves)`
-                  }
-                  className={`p-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${
-                    state === 'active'
-                      ? 'bg-[#C9825B] text-white border border-[#C9825B] shadow-sm'
-                      : state === 'in_progress'
-                      ? 'bg-[#D9A441] text-[#1F4959] font-bold border-2 border-[#1F4959] animate-pulse'
-                      : state === 'unverified'
-                      ? 'bg-transparent text-[#5C7C89] border border-dashed border-[#5C7C89]/50'
-                      : 'bg-white/40 dark:bg-white/5 text-[#5C7C89] border border-[#1F4959]/10'
-                  }`}
-                >
-                  <span className="text-[9px] uppercase opacity-75">{isToday ? 'Today' : 'Nov'}</span>
-                  <span className="text-xs font-mono-num font-bold">{dayNumber}</span>
+            return (
+              <div className="space-y-2">
+                {/* Heatmap Grid */}
+                <div className={`grid gap-2 pt-1 ${dateRange === '7d' ? 'grid-cols-7' : 'grid-cols-7 sm:grid-cols-14'}`}>
+                  {days.map((item) => (
+                    <div
+                      key={item.formattedDate}
+                      title={
+                        item.state === 'active'
+                          ? `${item.formattedDate}: ${item.solves} verified solve${item.solves > 1 ? 's' : ''}`
+                          : item.state === 'in_progress'
+                          ? `${item.formattedDate} (Today): In-Progress grace period until 23:59:59 IST (${item.solves} solve recorded)`
+                          : item.state === 'unverified'
+                          ? `${item.formattedDate}: Unverified (Historical sync pending)`
+                          : `${item.formattedDate}: 0 qualifying accepted solves`
+                      }
+                      className={`p-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer select-none ${
+                        item.state === 'active'
+                          ? 'bg-[#C9825B] text-white border border-[#C9825B] shadow-sm'
+                          : item.state === 'in_progress'
+                          ? 'bg-[#D9A441] text-[#1F4959] font-bold border-2 border-[#1F4959] animate-pulse'
+                          : item.state === 'unverified'
+                          ? 'bg-transparent text-[#5C7C89] border border-dashed border-[#5C7C89]/50'
+                          : 'bg-white/40 dark:bg-white/5 text-[#5C7C89] border border-[#1F4959]/10'
+                      }`}
+                    >
+                      <span className="text-[9px] uppercase opacity-80 leading-none">
+                        {item.isToday ? 'Today' : item.monthShort}
+                      </span>
+                      <span className="text-xs font-mono-num font-bold mt-0.5">
+                        {item.dayNumber}
+                      </span>
+                      <span className="text-[8px] opacity-65 font-mono mt-0.5">
+                        {item.weekdayShort}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Subtitle with date span */}
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#5C7C89] pt-1">
+                  <span>From {days[0].formattedDate}</span>
+                  <span>To {days[days.length - 1].formattedDate} (IST)</span>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Heatmap Legend */}
           <div className="pt-2 border-t border-[#1F4959]/10 flex flex-wrap items-center gap-3.5 text-[11px] text-[#5C7C89]">

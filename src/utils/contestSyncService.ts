@@ -172,12 +172,14 @@ export function generateRecurringContests(): PersistentContest[] {
   const recurring: PersistentContest[] = [];
   const now = new Date();
 
-  // Generate across Nov 2026, Dec 2026, and Jan 2027
-  const monthTargets = [
-    { year: 2026, month: 10 }, // Nov 2026
-    { year: 2026, month: 11 }, // Dec 2026
-    { year: 2027, month: 0 },  // Jan 2027
-  ];
+  // Dynamically generate across a rolling 7-month window (-1 month to +5 months relative to current date)
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+  const monthTargets: { year: number; month: number }[] = [];
+  for (let offset = -1; offset <= 5; offset++) {
+    const d = new Date(currentYear, currentMonth + offset, 1);
+    monthTargets.push({ year: d.getFullYear(), month: d.getMonth() });
+  }
 
   let weeklyIndex = 425;
   let biweeklyIndex = 145;

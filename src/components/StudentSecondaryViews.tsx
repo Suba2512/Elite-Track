@@ -125,10 +125,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   const [calendarMode, setCalendarMode] = useState<'month' | 'week' | 'agenda' | 'history'>('month');
   const [calPlatform, setCalPlatform] = useState<string>('All');
   const [calStatus, setCalStatus] = useState<string>('All');
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(() => new Date().getDate());
   const [selectedCalContest, setSelectedCalContest] = useState<Opportunity | null>(null);
-  const [calYear, setCalYear] = useState<number>(2026);
-  const [calMonth, setCalMonth] = useState<number>(10); // 0-indexed (10 = November)
+  const [calYear, setCalYear] = useState<number>(() => new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState<number>(() => new Date().getMonth());
+  const [calWeekOffset, setCalWeekOffset] = useState<number>(0);
   const [isRefreshingContests, setIsRefreshingContests] = useState(false);
 
   // Settings edit state
@@ -1510,28 +1511,29 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
       setSelectedDay(todayDate.getDate());
     };
 
-    // Group contests by day number in the selected month & year (IST)
-    const contestsByDay = new Map<number, Opportunity[]>();
-    competitiveContests.forEach((c) => {
-      let dayNumber = 0;
-      if (c.eventStart) {
-        try {
-          const istStr = new Date(c.eventStart).toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
-          const istDate = new Date(istStr);
-          if (istDate.getFullYear() === calYear && istDate.getMonth() === calMonth) {
-            dayNumber = istDate.getDate();
-          }
-        } catch {}
+    // Robust IST Date extraction: returns { year, month (0-indexed), day }
+    const getISTDateParts = (isoOrStr?: string | null) => {
+      if (!isoOrStr) return null;
+      try {
+        const d = new Date(isoOrStr);
+        if (isNaN(d.getTime())) return null;
+        const [y, m, day] = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).split('-').map(Number);
+        return { year: y, month: m - 1, day };
+      } catch {
+        return null;
       }
-      if (!dayNumber && c.deadline) {
-        const match = c.deadline.match(/\b(\d{1,2})\b/);
-        if (match) dayNumber = parseInt(match[1], 10);
-      }
+    };
 
-      if (dayNumber >= 1 && dayNumber <= daysInMonthCount) {
-        const list = contestsByDay.get(dayNumber) || [];
-        list.push(c);
-        contestsByDay.set(dayNumber, list);
+    // Group filtered contests by day number in the selected month & year (IST)
+    const contestsByDay = new Map<number, Opportunity[]>();
+    filteredContests.forEach((c) => {
+      const parts = getISTDateParts(c.eventStart || c.eventEnd);
+      if (parts && parts.year === calYear && parts.month === calMonth) {
+        if (parts.day >= 1 && parts.day <= daysInMonthCount) {
+          const list = contestsByDay.get(parts.day) || [];
+          list.push(c);
+          contestsByDay.set(parts.day, list);
+        }
       }
     });
 
@@ -1551,13 +1553,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
       }
     };
 
+    // Contests belonging to the currently selected calendar month (ordered chronologically)
+    const monthContests = filteredContests.filter((c) => {
+      const parts = getISTDateParts(c.eventStart || c.eventEnd);
+      return parts && parts.year === calYear && parts.month === calMonth;
+    }).sort((a, b) => new Date(a.eventStart || 0).getTime() - new Date(b.eventStart || 0).getTime());
+
     // Events to display in Agenda or Selected Day list
     const displayedContests = selectedDay
-      ? filteredContests.filter((c) => {
-          const list = contestsByDay.get(selectedDay) || [];
-          return list.some((item) => item.id === c.id);
-        })
-      : filteredContests;
+      ? (contestsByDay.get(selectedDay) || [])
+      : monthContests;
 
     // Strict filter for genuinely upcoming contests:
     // start time not passed OR ongoing. NEVER include completed contests!
@@ -1917,9 +1922,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
         {/* VIEW 2: WEEK VIEW (Dynamic 7-Day Strip Breakdown) */}
         {/* ========================================================================= */}
         {calendarMode === 'week' && (() => {
-          // Compute the 7 days of the selected week or current week
-          const baseDay = selectedDay || (isCurrentMonth ? todayDateNum : Math.min(21, daysInMonthCount));
-          const baseDate = new Date(calYear, calMonth, baseDay);
+          // Compute the 7 days of the selected week or current week with week offset navigation
+          const baseDate = new Date();
+          baseDate.setDate(baseDate.getDate() + calWeekOffset * 7);
           const baseDayOfWeek = baseDate.getDay();
           const sunday = new Date(baseDate);
           sunday.setDate(baseDate.getDate() - baseDayOfWeek);
@@ -1935,7 +1940,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
           return (
             <section className="glass-card rounded-[26px] p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#1F4959]/10">
                 <div>
                   <h2 className="text-base font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
                     Week Schedule ({startStr} – {endStr})
@@ -1943,6 +1948,30 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   <p className="text-xs text-[#5C7C89]">
                     7-day contest schedule in Indian Standard Time (IST)
                   </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setCalWeekOffset((prev) => prev - 1)}
+                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                  >
+                    ← Prev Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCalWeekOffset(0)}
+                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                  >
+                    This Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCalWeekOffset((prev) => prev + 1)}
+                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                  >
+                    Next Week →
+                  </button>
                 </div>
               </div>
 
@@ -1955,16 +1984,10 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   const yNum = dateObj.getFullYear();
                   const mName = dateObj.toLocaleDateString('en-US', { month: 'short' });
 
-                  // Match contests for this date
-                  const dayContests = competitiveContests.filter((c) => {
-                    if (!c.eventStart) return false;
-                    try {
-                      const istStr = new Date(c.eventStart).toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
-                      const istDate = new Date(istStr);
-                      return istDate.getFullYear() === yNum && istDate.getMonth() === mNum && istDate.getDate() === dNum;
-                    } catch {
-                      return false;
-                    }
+                  // Match filtered contests for this date using robust IST date parts
+                  const dayContests = filteredContests.filter((c) => {
+                    const parts = getISTDateParts(c.eventStart || c.eventEnd);
+                    return parts && parts.year === yNum && parts.month === mNum && parts.day === dNum;
                   });
 
                   const isTodayWeek = todayDate.getFullYear() === yNum && todayDate.getMonth() === mNum && todayDate.getDate() === dNum;
