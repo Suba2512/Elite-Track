@@ -262,3 +262,28 @@ export function isValidCollegeEmail(email: string): boolean {
   const trimmed = email.trim().toLowerCase();
   return trimmed.includes('@') && trimmed.includes('.');
 }
+
+/**
+ * Compatibility helper for verifyUserEmail
+ */
+export async function verifyUserEmail(
+  email: string,
+  preferredRole: UserRole | 'student' | 'admin' = 'student'
+): Promise<{ approved: boolean; role: 'student' | 'faculty'; name?: string; message?: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  const allowlisted = INSTITUTIONAL_ALLOWLIST.find(
+    (u) => u.email.toLowerCase() === cleanEmail
+  );
+  if (allowlisted) {
+    return {
+      approved: true,
+      role: allowlisted.role === 'student' ? 'student' : 'faculty',
+      name: cleanEmail.split('@')[0],
+    };
+  }
+  return {
+    approved: isValidCollegeEmail(cleanEmail),
+    role: preferredRole === 'student' ? 'student' : 'faculty',
+    name: cleanEmail.split('@')[0],
+  };
+}
