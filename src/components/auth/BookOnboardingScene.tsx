@@ -16,6 +16,12 @@ import {
 } from 'lucide-react';
 import { CodingPlatformProfile } from '../../types';
 import { BrandLogo } from '../common/BrandLogo';
+import {
+  DEFAULT_BATCH_YEAR,
+  DEFAULT_FORUM_NAME,
+  FORUM_OPTIONS,
+  KNOWN_BATCH_YEARS,
+} from '../../utils/batchUtils';
 
 interface PlatformItem {
   name: string;
@@ -33,6 +39,10 @@ interface BookOnboardingSceneProps {
   setName: (val: string) => void;
   rollNo: string;
   setRollNo: (val: string) => void;
+  batchYear?: string;
+  setBatchYear?: (val: string) => void;
+  forumName?: string;
+  setForumName?: (val: string) => void;
   department: string;
   setDepartment: (val: string) => void;
   careerObjective: string;
@@ -63,6 +73,10 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
   setName,
   rollNo,
   setRollNo,
+  batchYear = DEFAULT_BATCH_YEAR,
+  setBatchYear,
+  forumName = DEFAULT_FORUM_NAME,
+  setForumName,
   department,
   setDepartment,
   careerObjective,
@@ -208,22 +222,20 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                     return (
                       <div
                         key={ch.num}
-                        className={`p-2.5 rounded-xl border transition-all flex items-center gap-3 ${
-                          isCurrent
+                        className={`p-2.5 rounded-xl border transition-all flex items-center gap-3 ${isCurrent
                             ? 'bg-amber-500/15 border-amber-400/50 text-white shadow-[0_0_15px_rgba(245,158,11,0.2)]'
                             : isPassed
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-slate-300'
-                            : 'bg-white/[0.02] border-white/5 text-slate-500'
-                        }`}
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-slate-300'
+                              : 'bg-white/[0.02] border-white/5 text-slate-500'
+                          }`}
                       >
                         <div
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center font-bold text-[10px] ${
-                            isCurrent
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center font-bold text-[10px] ${isCurrent
                               ? 'bg-amber-500 text-slate-950 font-black'
                               : isPassed
-                              ? 'bg-emerald-500/20 text-emerald-400'
-                              : 'bg-white/5 text-slate-500'
-                          }`}
+                                ? 'bg-emerald-500/20 text-emerald-400'
+                                : 'bg-white/5 text-slate-500'
+                            }`}
                         >
                           {isPassed ? <Check className="w-3.5 h-3.5" /> : ch.num}
                         </div>
@@ -249,9 +261,8 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
             {/* RIGHT PAGE: The Turning 3D Interactive Leaf */}
             <div
               key={step}
-              className={`lg:col-span-7 p-5 sm:p-8 flex flex-col justify-between bg-gradient-to-bl from-[#131722] via-[#0E121B] to-[#0A0D14] relative ${
-                flipDirection === 'forward' ? 'animate-book-flip-forward' : 'animate-book-flip-backward'
-              }`}
+              className={`lg:col-span-7 p-5 sm:p-8 flex flex-col justify-between bg-gradient-to-bl from-[#131722] via-[#0E121B] to-[#0A0D14] relative ${flipDirection === 'forward' ? 'animate-book-flip-forward' : 'animate-book-flip-backward'
+                }`}
             >
               {/* Spine Crease Shadow (Left edge on desktop) */}
               <div className="hidden lg:block absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-black/60 to-transparent pointer-events-none" />
@@ -329,9 +340,53 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                         required
                         value={rollNo}
                         onChange={(e) => setRollNo(e.target.value)}
-                        placeholder="e.g. 22CS001"
+                        placeholder="e.g. 22CS001 or 23CS045"
                         className="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs uppercase focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 placeholder:text-slate-600 transition-all"
                       />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label htmlFor="book-onb-batch" className="block font-semibold text-slate-300 mb-1.5">
+                          Academic Batch Window
+                        </label>
+                        <select
+                          id="book-onb-batch"
+                          value={batchYear}
+                          onChange={(e) => setBatchYear?.(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 transition-all cursor-pointer"
+                        >
+                          {KNOWN_BATCH_YEARS.map((b) => (
+                            <option key={b} value={b}>
+                              Batch {b}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          Auto-detected from roll prefix (e.g. 23CS → 2023 - 2027)
+                        </p>
+                      </div>
+
+                      <div>
+                        <label htmlFor="book-onb-forum" className="block font-semibold text-slate-300 mb-1.5">
+                          Forum / Cohort Wing
+                        </label>
+                        <select
+                          id="book-onb-forum"
+                          value={forumName}
+                          onChange={(e) => setForumName?.(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 transition-all cursor-pointer"
+                        >
+                          {FORUM_OPTIONS.map((f) => (
+                            <option key={f} value={f}>
+                              {f}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          Separates leaderboards & directives by forum
+                        </p>
+                      </div>
                     </div>
                   </div>
                 )}

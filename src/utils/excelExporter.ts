@@ -4,7 +4,8 @@
  */
 
 import * as XLSX from 'xlsx';
-import { StudentRecord, MentorCommand, Opportunity } from '../types';
+import { StudentRecord, MentorCommand } from '../types';
+import { getStudentBatchYear, getStudentForumName } from './batchUtils';
 
 /**
  * Downloads a single student's complete dossier as an Excel workbook
@@ -26,8 +27,9 @@ export function exportIndividualStudentDossier(
     ['Student Name', student.name],
     ['Roll Number', student.rollNo],
     ['Department', student.department],
-    ['Academic Year', '3rd Year (Batch 2023-2027)'],
-    ['College Email', `${student.rollNo.toLowerCase()}@college.edu`],
+    ['Batch Window', getStudentBatchYear(student)],
+    ['Forum / Cohort', getStudentForumName(student)],
+    ['College Email', student.email || `${student.rollNo.toLowerCase()}@college.edu`],
     ['WhatsApp Contact', student.whatsappNumber],
     ['Career Objective', student.careerObjective],
     ['Consistency Streak (IST)', `${student.streakDays} Days`],
@@ -94,11 +96,12 @@ export function exportIndividualStudentDossier(
 }
 
 /**
- * Downloads the Consolidated 17-Student Cohort Master Workbook
+ * Downloads the Consolidated Cohort Master Workbook (scoped dynamically by batch/forum if specified)
  */
 export function exportConsolidatedBatchWorkbook(
   students: StudentRecord[],
-  commands: MentorCommand[] = []
+  commands: MentorCommand[] = [],
+  scope?: { batchYear?: string; forumName?: string; department?: string }
 ) {
   const wb = XLSX.utils.book_new();
 
@@ -108,6 +111,8 @@ export function exportConsolidatedBatchWorkbook(
     'Student Name',
     'Roll Number',
     'Department',
+    'Batch Year',
+    'Forum / Track',
     'Active IST Streak',
     'Total Solved (All)',
     'LeetCode Solved',
@@ -129,6 +134,8 @@ export function exportConsolidatedBatchWorkbook(
       stu.name,
       stu.rollNo,
       stu.department,
+      getStudentBatchYear(stu),
+      getStudentForumName(stu),
       `${stu.streakDays} Days`,
       stu.totalSolved,
       lc,
@@ -183,7 +190,11 @@ export function exportConsolidatedBatchWorkbook(
   const wsAudit = XLSX.utils.aoa_to_sheet([auditHeaders, ...auditRows]);
   XLSX.utils.book_append_sheet(wb, wsAudit, 'Platform Audit');
 
-  // Trigger download
+  // Trigger download with clean batch-scoped filename
   const dateStr = new Date().toISOString().split('T')[0];
-  XLSX.writeFile(wb, `EliteTrack_Batch_17_Students_Consolidated_${dateStr}.xlsx`);
+  const batchTag =
+    scope?.batchYear && scope.batchYear !== 'All'
+      ? scope.batchYear.replace(/\s+/g, '')
+      : 'AllBatches';
+  XLSX.writeFile(wb, `EliteTrack_${batchTag}_${students.length}_Students_Consolidated_${dateStr}.xlsx`);
 }

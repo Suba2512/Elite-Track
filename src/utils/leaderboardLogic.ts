@@ -1,4 +1,5 @@
 import { StudentRecord } from '../types';
+import { matchesBatchAndForum } from './batchUtils';
 
 export type LeaderboardDimension = 'overall' | 'leetcode' | 'codeforces' | 'codechef' | 'streaks';
 export type LeaderboardTimeWindow = 'all-time' | 'monthly' | 'weekly';
@@ -103,6 +104,8 @@ export function computeLeaderboard(
     dimension?: LeaderboardDimension;
     timeWindow?: LeaderboardTimeWindow;
     department?: string;
+    batchYear?: string;
+    forumName?: string;
     searchQuery?: string;
   } = {}
 ): LeaderboardEntry[] {
@@ -110,17 +113,22 @@ export function computeLeaderboard(
     dimension = 'overall',
     timeWindow = 'all-time',
     department = 'All',
+    batchYear = 'All',
+    forumName = 'All',
     searchQuery = '',
   } = options;
 
   const q = searchQuery.trim().toLowerCase();
 
-  // 1. Filter students (Only CSE, IT, AI&DS are eligible - ECE excluded)
+  // 1. Filter students (Only CSE, IT, AI&DS are eligible - ECE excluded) + Batch & Forum
   const filtered = students.filter((s) => {
     if (!isEligibleDepartment(s.department)) {
       return false;
     }
     if (department !== 'All' && s.department !== department) {
+      return false;
+    }
+    if (!matchesBatchAndForum(s, batchYear, forumName)) {
       return false;
     }
     if (q) {
@@ -145,11 +153,15 @@ export function computeLeaderboard(
 
     const cfSolves = cfPlat?.solvedCount ?? 0;
     const cfRating = extractRatingNumber(cfPlat?.rating, cfPlat?.secondaryValue);
-    const cfRank = cfPlat?.rank || (cfRating >= 1600 ? 'Expert' : cfRating >= 1400 ? 'Specialist' : cfRating >= 1200 ? 'Pupil' : 'Newbie');
+    const cfRank = String(
+      cfPlat?.rank || (cfRating >= 1600 ? 'Expert' : cfRating >= 1400 ? 'Specialist' : cfRating >= 1200 ? 'Pupil' : 'Newbie')
+    );
 
     const ccSolves = ccPlat?.solvedCount ?? 0;
     const ccRating = extractRatingNumber(ccPlat?.rating, ccPlat?.secondaryValue);
-    const ccStars = ccPlat?.rank || (ccRating >= 2000 ? '5★' : ccRating >= 1800 ? '4★' : ccRating >= 1600 ? '3★' : '2★');
+    const ccStars = String(
+      ccPlat?.rank || (ccRating >= 2000 ? '5★' : ccRating >= 1800 ? '4★' : ccRating >= 1600 ? '3★' : '2★')
+    );
 
     const streakDays = student.streakDays ?? 0;
     const weeklySolved = student.weeklyCurrentSolved ?? 0;

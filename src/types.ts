@@ -80,10 +80,8 @@ export interface CodingPlatformProfile {
   mediumSolved?: number;
   hardSolved?: number;
   rating?: number;
-  rank?: string;
-  streakDays?: number;
-  rating?: number;
   rank?: string | number;
+  streakDays?: number;
 }
 
 export type CommandStatus = 'Not started' | 'In progress' | 'Done';
@@ -107,6 +105,8 @@ export interface MentorCommand {
   targetType: 'all' | 'individual' | 'department';
   targetDepartment?: string;
   targetStudentId?: string;
+  targetBatchYear?: string;
+  targetForumName?: string;
   attachments: string[];
   createdAt: string;
   myStatus: CommandStatus;
@@ -275,11 +275,25 @@ export interface MonthlyTechnicalActivity {
   dateAdded: string;
 }
 
+export interface CohortGroup {
+  id: string;
+  name: string;
+  batchYear: string;
+  forumName: string;
+  departmentScope?: string;
+  isActive: boolean;
+  archivedAt?: string | null;
+}
+
 export interface StudentRecord {
   id: string;
   name: string;
   rollNo: string;
   department: string;
+  batchYear?: string;
+  forumName?: string;
+  cohortId?: string;
+  yearOfStudy?: number;
   email: string;
   avatarUrl: string;
   careerObjective: string;

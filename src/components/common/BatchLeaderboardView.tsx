@@ -18,6 +18,12 @@ import {
   LeaderboardTimeWindow,
   ELIGIBLE_DEPARTMENTS,
 } from '../../utils/leaderboardLogic';
+import {
+  formatBatchShortLabel,
+  getAvailableBatches,
+  getAvailableForums,
+  getStudentForumName,
+} from '../../utils/batchUtils';
 import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
 import { EmptyState } from './EmptyState';
 
@@ -25,6 +31,8 @@ interface BatchLeaderboardViewProps {
   students: StudentRecord[];
   commands?: MentorCommand[];
   defaultDepartment?: string;
+  defaultBatchYear?: string;
+  defaultForumName?: string;
   onSelectStudent: (student: StudentRecord) => void;
   onIssueDirectiveToStudent?: (student: StudentRecord) => void;
   onTriggerToast?: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
@@ -34,6 +42,8 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
   students,
   commands = [],
   defaultDepartment = 'All',
+  defaultBatchYear = 'All',
+  defaultForumName = 'All',
   onSelectStudent,
   onIssueDirectiveToStudent,
   onTriggerToast,
@@ -41,12 +51,19 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
   const [dimension, setDimension] = useState<LeaderboardDimension>('overall');
   const [timeWindow, setTimeWindow] = useState<LeaderboardTimeWindow>('all-time');
   const [department, setDepartment] = useState<string>(defaultDepartment);
+  const [batchYear, setBatchYear] = useState<string>(defaultBatchYear);
+  const [forumName, setForumName] = useState<string>(defaultForumName);
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  const batchOptions = ['All', ...getAvailableBatches(students)];
+  const forumOptions = ['All', ...getAvailableForums(students)];
 
   const rankedEntries = computeLeaderboard(students, {
     dimension,
     timeWindow,
     department,
+    batchYear,
+    forumName,
     searchQuery,
   });
 
@@ -70,12 +87,16 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
 
   const handleExport = () => {
     try {
-      exportConsolidatedBatchWorkbook(students, commands);
+      exportConsolidatedBatchWorkbook(
+        rankedEntries.map((r) => r.student),
+        commands,
+        { batchYear, forumName, department }
+      );
       if (onTriggerToast) {
         onTriggerToast(
           'success',
           'Leaderboard Exported',
-          'Consolidated batch placement workbook downloaded (.xlsx).'
+          `Consolidated workbook downloaded for ${batchYear === 'All' ? 'All Batches' : `Batch ${batchYear}`}.`
         );
       }
     } catch (err: any) {
@@ -326,28 +347,56 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
 
       {/* Filter and Search Bar */}
       <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student or roll number..."
-              className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none text-slate-900 dark:text-white font-mono placeholder:font-sans"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student or roll number..."
+                className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none text-slate-900 dark:text-white font-mono placeholder:font-sans"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <select
+              aria-label="Filter leaderboard by batch year"
+              value={batchYear}
+              onChange={(e) => setBatchYear(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+            >
+              {batchOptions.map((b) => (
+                <option key={b} value={b}>
+                  {b === 'All' ? 'All Batches' : `Batch ${b}`}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter leaderboard by forum"
+              value={forumName}
+              onChange={(e) => setForumName(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+            >
+              {forumOptions.map((f) => (
+                <option key={f} value={f}>
+                  {f === 'All' ? 'All Forums' : f}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-1 sm:pb-0">
             {departmentOptions.map((dept) => (
               <button
                 key={dept}
@@ -434,7 +483,10 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                             {entry.student.name}
                           </p>
                           <p className="text-[10px] text-slate-400 font-mono">
-                            {entry.student.rollNo}
+                            {entry.student.rollNo} · {formatBatchShortLabel(entry.student.batchYear, entry.student.rollNo)}
+                          </p>
+                          <p className="text-[9px] text-amber-600 dark:text-amber-400 font-semibold">
+                            {getStudentForumName(entry.student)}
                           </p>
                         </div>
                       </div>

@@ -51,6 +51,11 @@ import {
   calculateTotalSolvedAcrossPlatforms,
   updateCommandReply,
 } from './utils/logic';
+import {
+  formatBatchShortLabel,
+  getStudentForumName,
+  isCommandTargetedToStudent,
+} from './utils/batchUtils';
 import { AuthAndOnboarding } from './components/AuthAndOnboarding';
 import { DesignSystemDrawer } from './components/DesignSystemDrawer';
 import { SystemStatesView } from './components/SystemStatesView';
@@ -939,8 +944,16 @@ export default function App() {
                   <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
                     <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-100 dark:border-slate-800/80 mb-1">
                       <BrandLogo variant="horizontal" size="xs" className="h-5 w-auto" />
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
-                        Batch 2026
+                      <span
+                        title={getStudentForumName(currentStudent)}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold"
+                      >
+                        {formatBatchShortLabel(currentStudent.batchYear, currentStudent.rollNo)}
+                      </span>
+                    </div>
+                    <div className="px-2 pb-1">
+                      <span className="inline-block text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">
+                        {getStudentForumName(currentStudent)}
                       </span>
                     </div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
@@ -1001,7 +1014,7 @@ export default function App() {
                       activeTab={studentTab}
                       student={currentStudent}
                       onUpdateStudent={handleUpdateCurrentStudent}
-                      commands={commands}
+                      commands={commands.filter((c) => isCommandTargetedToStudent(c, currentStudent))}
                       opportunities={opportunities}
                       achievements={achievements}
                       onNavigateTab={handleSelectStudentTab}
@@ -1021,7 +1034,7 @@ export default function App() {
                       activeTab={studentTab}
                       student={currentStudent}
                       onUpdateStudent={handleUpdateCurrentStudent}
-                      commands={commands}
+                      commands={commands.filter((c) => isCommandTargetedToStudent(c, currentStudent))}
                       onReplyCommand={handleReplyCommand}
                       opportunities={opportunities}
                       persistentContests={persistentContests}

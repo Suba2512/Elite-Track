@@ -23,8 +23,16 @@ import {
 import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types';
 import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
+import { BatchScopeBar } from '../common/BatchScopeBar';
 import { createMentorDirective } from '../../utils/supabaseDataService';
 import { BrandLogo } from '../common/BrandLogo';
+import {
+  formatBatchShortLabel,
+  getAvailableBatches,
+  getAvailableForums,
+  getStudentForumName,
+  matchesBatchAndForum,
+} from '../../utils/batchUtils';
 
 interface MentorWorkspaceProps {
   students: StudentRecord[];
@@ -50,6 +58,8 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   onEditProfile,
 }) => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'leaderboard' | 'students' | 'directives' | 'verifications' | 'opportunities'>('dashboard');
+  const [selectedBatch, setSelectedBatch] = useState<string>('All');
+  const [selectedForum, setSelectedForum] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
 
@@ -59,14 +69,21 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   const [cmdDesc, setCmdDesc] = useState('');
   const [cmdDueDate, setCmdDueDate] = useState('');
   const [cmdTargetType, setCmdTargetType] = useState<'all' | 'individual' | 'department'>('all');
+  const [cmdTargetBatch, setCmdTargetBatch] = useState<string>('All');
+  const [cmdTargetForum, setCmdTargetForum] = useState<string>('All');
   const [isSubmittingCmd, setIsSubmittingCmd] = useState(false);
 
   // WhatsApp Broadcast state
   const [showWhatsAppBroadcastModal, setShowWhatsAppBroadcastModal] = useState(false);
   const [broadcastMessage, setBroadcastMessage] = useState('');
 
-  // Filter students by search term
-  const filteredStudents = students.filter(
+  // Scope students by active Batch & Forum first so different batches stay separated
+  const scopedStudents = students.filter((s) =>
+    matchesBatchAndForum(s, selectedBatch, selectedForum)
+  );
+
+  // Filter scoped students by search term
+  const filteredStudents = scopedStudents.filter(
     (s) =>
       s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.rollNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -89,6 +106,8 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
         assignedBy: mentorName,
         targetType: cmdTargetType,
         targetDepartment: mentorDept,
+        targetBatchYear: cmdTargetBatch,
+        targetForumName: cmdTargetForum,
       });
 
       if (ok) {
@@ -191,7 +210,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
         {[
           { id: 'dashboard' as const, label: 'Overview Dashboard' },
           { id: 'leaderboard' as const, label: 'Batch Leaderboard' },
-          { id: 'students' as const, label: `Students (${students.length})` },
+          { id: 'students' as const, label: `Students (${scopedStudents.length})` },
           { id: 'directives' as const, label: `Directives (${commands.length})` },
           { id: 'verifications' as const, label: 'Achievement Verification Queue' },
           { id: 'opportunities' as const, label: 'Opportunity Hub Review' },
@@ -203,16 +222,25 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
               setActiveTab(tab.id);
               setSelectedStudent(null);
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-              activeTab === tab.id
+            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${activeTab === tab.id
                 ? 'bg-[#0A192F] text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+              }`}
           >
             {tab.label}
           </button>
         ))}
       </div>
+
+      <BatchScopeBar
+        students={students}
+        selectedBatch={selectedBatch}
+        onChangeBatch={setSelectedBatch}
+        selectedForum={selectedForum}
+        onChangeForum={setSelectedForum}
+        scopedCount={scopedStudents.length}
+        labelPrefix="Batch & Forum Filter"
+      />
 
       {/* TAB 1: OVERVIEW DASHBOARD */}
       {activeTab === 'dashboard' && (
@@ -222,9 +250,11 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs font-semibold text-slate-500">Registered Students</span>
               <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
-                {students.length}
+                {scopedStudents.length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Department batch</span>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">
+                {selectedBatch === 'All' ? 'All active batches' : `Batch ${selectedBatch}`}
+              </span>
             </div>
 
             <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -238,7 +268,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs font-semibold text-slate-500">Total Problems Solved</span>
               <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
-                {students.reduce((acc, s) => acc + (s.totalSolved || 0), 0)}
+                {scopedStudents.reduce((acc, s) => acc + (s.totalSolved || 0), 0)}
               </p>
               <span className="text-[11px] text-slate-400 mt-0.5 block">Verified across platforms</span>
             </div>
@@ -310,6 +340,8 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
           students={students}
           commands={commands}
           defaultDepartment="All"
+          defaultBatchYear={selectedBatch}
+          defaultForumName={selectedForum}
           onSelectStudent={(st) => setSelectedStudent(st)}
           onIssueDirectiveToStudent={(st) => {
             setCmdTargetType('individual');
@@ -345,6 +377,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                 <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-5 py-3">Student Name & Roll No</th>
+                    <th className="px-5 py-3">Batch & Forum</th>
                     <th className="px-5 py-3">Department</th>
                     <th className="px-5 py-3 text-right">Total Solved</th>
                     <th className="px-5 py-3">Platforms</th>
@@ -357,6 +390,14 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                       <td className="px-5 py-3.5">
                         <p className="font-bold text-slate-900 dark:text-white">{st.name}</p>
                         <p className="font-mono text-[11px] text-slate-400">{st.rollNo || 'Pending Roll No'}</p>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="inline-block px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-bold">
+                          {formatBatchShortLabel(st.batchYear, st.rollNo)}
+                        </span>
+                        <span className="block text-[10px] text-slate-400 mt-0.5">
+                          {getStudentForumName(st)}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
                         {st.department}
@@ -519,13 +560,12 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                   <div key={opp.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          opp.pipelineStage === 'Approved'
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${opp.pipelineStage === 'Approved'
                             ? 'bg-emerald-100 text-emerald-800'
                             : opp.pipelineStage === 'Rejected'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
                           {opp.pipelineStage}
                         </span>
                         <strong className="text-xs text-slate-900 dark:text-white">{opp.title}</strong>
@@ -790,6 +830,46 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                   >
                     <option value="all">All Registered Students</option>
                     <option value="department">My Department Only</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="directive-batch" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Batch
+                  </label>
+                  <select
+                    id="directive-batch"
+                    value={cmdTargetBatch}
+                    onChange={(e) => setCmdTargetBatch(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs"
+                  >
+                    <option value="All">All Batches</option>
+                    {getAvailableBatches(students).map((b) => (
+                      <option key={b} value={b}>
+                        Batch {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="directive-forum" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Forum
+                  </label>
+                  <select
+                    id="directive-forum"
+                    value={cmdTargetForum}
+                    onChange={(e) => setCmdTargetForum(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs"
+                  >
+                    <option value="All">All Forums</option>
+                    {getAvailableForums(students).map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

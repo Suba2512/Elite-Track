@@ -2,32 +2,25 @@ import React, { useState } from 'react';
 import {
   ArrowUpRight,
   Award,
-  BookOpen,
-  Briefcase,
   Calendar,
   CheckCircle2,
   Code2,
   Edit3,
   ExternalLink,
   Flame,
-  FolderPlus,
   GitBranch,
   Plus,
   RefreshCw,
   ShieldAlert,
   Sparkles,
-  Target,
   Terminal,
-  Trash2,
   TrendingUp,
-  Trophy,
   X,
 } from 'lucide-react';
 import {
   AchievementItem,
   CodingPlatformProfile,
   MentorCommand,
-  MonthlyTechnicalActivity,
   Opportunity,
   StudentRecord,
   StudentTab,
@@ -37,8 +30,11 @@ import {
   calculateProgressPercentage,
   calculateTotalSolvedAcrossPlatforms,
 } from '../utils/logic';
-import { syncPlatform, extractHandle } from '../utils/codingPlatformService';
-import { calculateStudentOverallScore } from '../utils/leaderboardLogic';
+import {
+  formatBatchShortLabel,
+  getStudentBatchYear,
+  getStudentForumName,
+} from '../utils/batchUtils';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 
 interface StudentPrimaryViewsProps {
@@ -86,312 +82,13 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // Edit Platform URL inline state
   const [editingPlatformId, setEditingPlatformId] = useState<string | null>(null);
   const [editingUrlValue, setEditingUrlValue] = useState('');
-  const [editingManualCount, setEditingManualCount] = useState<number>(0);
-  const [editingManualRating, setEditingManualRating] = useState<number>(0);
   const [syncingPlatformId, setSyncingPlatformId] = useState<string | null>(null);
 
   // Analytics date range state
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '6m'>('7d');
 
-  // Quick Handle Setup Modal state for students without handles (with persistent draft resilience)
-  const [showQuickHandleModal, setShowQuickHandleModal] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const dismissed = sessionStorage.getItem('elite_track_dismiss_quick_handle');
-      if (dismissed === 'true') return false;
-    }
-    return (student.platforms || []).length === 0;
-  });
-
-  const [quickLcUrl, setQuickLcUrlState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('elite_track_quick_lc') || '';
-    }
-    return '';
-  });
-  const setQuickLcUrl = (val: string) => {
-    setQuickLcUrlState(val);
-    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_lc', val);
-  };
-
-  const [quickCfUrl, setQuickCfUrlState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('elite_track_quick_cf') || '';
-    }
-    return '';
-  });
-  const setQuickCfUrl = (val: string) => {
-    setQuickCfUrlState(val);
-    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_cf', val);
-  };
-
-  const [quickCcUrl, setQuickCcUrlState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('elite_track_quick_cc') || '';
-    }
-    return '';
-  });
-  const setQuickCcUrl = (val: string) => {
-    setQuickCcUrlState(val);
-    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_cc', val);
-  };
-
-  const [quickGhUrl, setQuickGhUrlState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('elite_track_quick_gh') || '';
-    }
-    return '';
-  });
-  const setQuickGhUrl = (val: string) => {
-    setQuickGhUrlState(val);
-    if (typeof window !== 'undefined') localStorage.setItem('elite_track_quick_gh', val);
-  };
-
-  const [isVerifyingHandles, setIsVerifyingHandles] = useState(false);
-  const [handleVerifyStatus, setHandleVerifyStatus] = useState<string>('');
-
-  const handleSaveQuickHandles = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickLcUrl.trim() && !quickCfUrl.trim() && !quickCcUrl.trim() && !quickGhUrl.trim()) {
-      onTriggerToast('error', 'Handles Required', 'Please enter at least your LeetCode or Codeforces handle/URL.');
-      return;
-    }
-    setIsVerifyingHandles(true);
-    setHandleVerifyStatus('Verifying coding handles with platform APIs...');
-    try {
-      const newPlatforms: CodingPlatformProfile[] = [...(student.platforms || [])];
-
-      // 1. LeetCode
-      if (quickLcUrl.trim()) {
-        setHandleVerifyStatus('Syncing LeetCode solved problems...');
-        const handle = extractHandle('LeetCode', quickLcUrl);
-        const res = await syncPlatform('LeetCode', quickLcUrl);
-        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'leetcode');
-        const lcProfile: CodingPlatformProfile = {
-          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-lc',
-          platform: 'LeetCode',
-          handle: res.handle || handle,
-          url: quickLcUrl.startsWith('http') ? quickLcUrl : `https://leetcode.com/u/${quickLcUrl}`,
-          solvedCount: res.solvedCount || 0,
-          secondaryLabel: 'Problems Solved',
-          secondaryValue: `${res.solvedCount || 0} Solved`,
-          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
-          lastSynced: 'Just now',
-          syncStatus: 'synced',
-          rating: res.rating,
-        };
-        if (existingIdx >= 0) newPlatforms[existingIdx] = lcProfile;
-        else newPlatforms.push(lcProfile);
-      }
-
-      // 2. Codeforces
-      if (quickCfUrl.trim()) {
-        setHandleVerifyStatus('Syncing Codeforces rating & submissions...');
-        const handle = extractHandle('Codeforces', quickCfUrl);
-        const res = await syncPlatform('Codeforces', quickCfUrl);
-        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'codeforces');
-        const cfProfile: CodingPlatformProfile = {
-          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-cf',
-          platform: 'Codeforces',
-          handle: res.handle || handle,
-          url: quickCfUrl.startsWith('http') ? quickCfUrl : `https://codeforces.com/profile/${quickCfUrl}`,
-          solvedCount: res.solvedCount || 0,
-          secondaryLabel: 'Rating',
-          secondaryValue: res.rating ? `${res.rating}` : 'Unrated',
-          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
-          lastSynced: 'Just now',
-          syncStatus: 'synced',
-          rating: res.rating,
-          rank: res.rank,
-        };
-        if (existingIdx >= 0) newPlatforms[existingIdx] = cfProfile;
-        else newPlatforms.push(cfProfile);
-      }
-
-      // 3. CodeChef
-      if (quickCcUrl.trim()) {
-        setHandleVerifyStatus('Syncing CodeChef stars & rating...');
-        const handle = extractHandle('CodeChef', quickCcUrl);
-        const res = await syncPlatform('CodeChef', quickCcUrl);
-        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'codechef');
-        const ccProfile: CodingPlatformProfile = {
-          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-cc',
-          platform: 'CodeChef',
-          handle: res.handle || handle,
-          url: quickCcUrl.startsWith('http') ? quickCcUrl : `https://www.codechef.com/users/${quickCcUrl}`,
-          solvedCount: res.solvedCount || 0,
-          secondaryLabel: 'Rating',
-          secondaryValue: res.rating ? `${res.rating}` : 'Unrated',
-          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
-          lastSynced: 'Just now',
-          syncStatus: 'synced',
-          rating: res.rating,
-          rank: res.rank,
-        };
-        if (existingIdx >= 0) newPlatforms[existingIdx] = ccProfile;
-        else newPlatforms.push(ccProfile);
-      }
-
-      // 4. GitHub
-      if (quickGhUrl.trim()) {
-        setHandleVerifyStatus('Querying GitHub repositories...');
-        const handle = extractHandle('GitHub', quickGhUrl);
-        const res = await syncPlatform('GitHub', quickGhUrl);
-        const existingIdx = newPlatforms.findIndex((p) => p.platform.toLowerCase() === 'github');
-        const ghProfile: CodingPlatformProfile = {
-          id: existingIdx >= 0 ? newPlatforms[existingIdx].id : 'plat-gh',
-          platform: 'GitHub',
-          handle: res.handle || handle,
-          url: quickGhUrl.startsWith('http') ? quickGhUrl : `https://github.com/${quickGhUrl}`,
-          solvedCount: res.solvedCount || 0,
-          secondaryLabel: 'Repositories',
-          secondaryValue: `${res.solvedCount || 0} Repos`,
-          verificationType: res.verified ? 'Auto-verified' : 'Self-reported',
-          lastSynced: 'Just now',
-          syncStatus: 'synced',
-        };
-        if (existingIdx >= 0) newPlatforms[existingIdx] = ghProfile;
-        else newPlatforms.push(ghProfile);
-      }
-
-      const total = calculateTotalSolvedAcrossPlatforms(newPlatforms);
-      onUpdateStudent({
-        ...student,
-        platforms: newPlatforms,
-        totalSolved: total,
-      });
-
-      // Clear draft localStorage upon successful sync
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('elite_track_quick_lc');
-        localStorage.removeItem('elite_track_quick_cf');
-        localStorage.removeItem('elite_track_quick_cc');
-        localStorage.removeItem('elite_track_quick_gh');
-        sessionStorage.setItem('elite_track_dismiss_quick_handle', 'true');
-      }
-
-      setShowQuickHandleModal(false);
-      onTriggerToast(
-        'success',
-        'Profiles Synchronized!',
-        `Successfully linked handles! ${total} total problems verified and updated.`
-      );
-    } catch (err: any) {
-      onTriggerToast('error', 'Handle Sync Error', err.message || 'Could not verify handles.');
-    } finally {
-      setIsVerifyingHandles(false);
-      setHandleVerifyStatus('');
-    }
-  };
-
-  // Profile Career Objective & Technical Achievements state
-  const [careerObjectiveText, setCareerObjectiveText] = useState(student.careerObjective || '');
-  const [technicalAchievementsText, setTechnicalAchievementsText] = useState(
-    student.technicalAchievements || ''
-  );
-  const [activeActivityMonth, setActiveActivityMonth] = useState<string>('All');
-  const [showAddActivityForm, setShowAddActivityForm] = useState(false);
-  const [newActivityMonth, setNewActivityMonth] = useState('November 2026');
-  const [newActivityTitle, setNewActivityTitle] = useState('');
-  const [newActivityCategory, setNewActivityCategory] =
-    useState<MonthlyTechnicalActivity['category']>('Competitive Programming');
-  const [newActivityDescription, setNewActivityDescription] = useState('');
-  const [newActivityProofUrl, setNewActivityProofUrl] = useState('');
-
-  const handleSaveCareerObjective = () => {
-    onUpdateStudent({
-      ...student,
-      careerObjective: careerObjectiveText.trim(),
-    });
-    onTriggerToast('success', 'Career Objective Saved', 'Updated your placement profile header.');
-  };
-
-  const handleSaveTechnicalAchievements = () => {
-    onUpdateStudent({
-      ...student,
-      technicalAchievements: technicalAchievementsText.trim(),
-    });
-    onTriggerToast('success', 'Technical Achievements Saved', 'Updated your core technical highlights.');
-  };
-
-  // Inline "Coding Platforms (Other Options)" state (Image 4 Flow Alignment)
-  const [inlinePlatformName, setInlinePlatformName] = useState('');
-  const [inlinePlatformCount, setInlinePlatformCount] = useState('');
-
-  const handleAddInlinePlatform = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inlinePlatformName.trim()) {
-      onTriggerToast('error', 'Missing Platform Name', 'Please enter a platform name (e.g. AtCoder, TopCoder).');
-      return;
-    }
-    const count = parseInt(inlinePlatformCount, 10) || 0;
-    const newPlat: CodingPlatformProfile = {
-      id: `plat-custom-${Date.now()}`,
-      platform: inlinePlatformName.trim(),
-      handle: inlinePlatformName.toLowerCase().replace(/\s+/g, '_'),
-      url: `https://${inlinePlatformName.toLowerCase().replace(/\s+/g, '')}.com`,
-      solvedCount: count,
-      secondaryLabel: 'Self-reported count',
-      secondaryValue: `${count} solved`,
-      verificationType: 'Self-reported',
-      lastSynced: 'Just now',
-      syncStatus: 'synced',
-    };
-    onUpdateStudent({
-      ...student,
-      platforms: [...student.platforms, newPlat],
-      totalSolved: student.totalSolved + count,
-    });
-    setInlinePlatformName('');
-    setInlinePlatformCount('');
-    onTriggerToast('success', `Added ${newPlat.platform}`, `Recorded ${count} solved problems.`);
-  };
-
-  const handleRemoveCustomPlatform = (platId: string) => {
-    const target = student.platforms.find((p) => p.id === platId);
-    const updated = student.platforms.filter((p) => p.id !== platId);
-    onUpdateStudent({
-      ...student,
-      platforms: updated,
-      totalSolved: Math.max(0, student.totalSolved - (target?.solvedCount || 0)),
-    });
-    onTriggerToast('info', 'Platform Removed', `Removed ${target?.platform || 'platform'}.`);
-  };
-
-  const handleAddMonthlyActivity = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newActivityTitle.trim()) {
-      onTriggerToast('error', 'Missing Title', 'Enter an achievement or activity title.');
-      return;
-    }
-    const newAct: MonthlyTechnicalActivity = {
-      id: `act-${Date.now()}`,
-      month: newActivityMonth,
-      title: newActivityTitle.trim(),
-      category: newActivityCategory,
-      description: newActivityDescription.trim() || undefined,
-      proofUrl: newActivityProofUrl.trim() || undefined,
-      dateAdded: 'Just now',
-    };
-    const existing = student.monthlyActivities || [];
-    onUpdateStudent({
-      ...student,
-      monthlyActivities: [newAct, ...existing],
-    });
-    setNewActivityTitle('');
-    setNewActivityDescription('');
-    setNewActivityProofUrl('');
-    setShowAddActivityForm(false);
-    onTriggerToast('success', 'Activity Logged!', `Saved accomplishment under ${newActivityMonth}.`);
-  };
-
-  const handleRemoveMonthlyActivity = (id: string) => {
-    const updated = (student.monthlyActivities || []).filter((a) => a.id !== id);
-    onUpdateStudent({
-      ...student,
-      monthlyActivities: updated,
-    });
-    onTriggerToast('info', 'Activity Removed', 'Removed achievement from monthly log.');
-  };
+  // Empty state preview toggle for Coding Profiles
+  const [previewEmptyProfiles, setPreviewEmptyProfiles] = useState(false);
 
   const weeklyPct = calculateProgressPercentage(
     student.weeklyCurrentSolved,
@@ -427,115 +124,26 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     );
   }
 
-  const handleRefreshPlatform = async (plat: CodingPlatformProfile) => {
+  const handleRefreshPlatform = (plat: CodingPlatformProfile) => {
     setSyncingPlatformId(plat.id);
-    try {
-      const result = await syncPlatform(plat.platform, plat.url);
-      if (result.success) {
-        const updatedPlatforms = student.platforms.map((p) =>
-          p.id === plat.id
-            ? {
-                ...p,
-                solvedCount: result.solvedCount > 0 ? result.solvedCount : p.solvedCount,
-                lastSynced: 'Just now',
-                syncStatus: 'synced' as const,
-                rating: result.rating || p.rating,
-                rank: result.rank || p.rank,
-                secondaryValue: result.rank || (result.rating ? `${result.rating} Rating` : p.secondaryValue),
-              }
-            : p
-        );
-
-        // Update difficulty counts if LeetCode returns breakdown
-        let easy = student.problemsEasy;
-        let med = student.problemsMedium;
-        let hard = student.problemsHard;
-        if (plat.platform === 'LeetCode' && result.easySolved !== undefined) {
-          easy = result.easySolved;
-          med = result.mediumSolved ?? med;
-          hard = result.hardSolved ?? hard;
-        }
-
-        const newTotal = calculateTotalSolvedAcrossPlatforms(updatedPlatforms);
-
-        onUpdateStudent({
-          ...student,
-          platforms: updatedPlatforms,
-          totalSolved: newTotal,
-          problemsSolved: newTotal,
-          problemsEasy: easy,
-          problemsMedium: med,
-          problemsHard: hard,
-        });
-
-        onTriggerToast(
-          'success',
-          `${plat.platform} Live Sync Complete`,
-          `Fetched live stats for ${result.handle}: ${result.solvedCount} problems verified.`
-        );
-      } else {
-        onTriggerToast(
-          'error',
-          `${plat.platform} Sync Notice`,
-          result.error || 'Could not reach live platform API.'
-        );
-      }
-    } catch (err: any) {
-      onTriggerToast('error', `${plat.platform} Sync Failed`, err.message);
-    } finally {
+    setTimeout(() => {
+      const updatedPlatforms = student.platforms.map((p) =>
+        p.id === plat.id
+          ? { ...p, solvedCount: p.solvedCount + 1, lastSynced: 'Just now' }
+          : p
+      );
+      onUpdateStudent({
+        ...student,
+        platforms: updatedPlatforms,
+        totalSolved: calculateTotalSolvedAcrossPlatforms(updatedPlatforms),
+      });
       setSyncingPlatformId(null);
-    }
-  };
-
-  const handleSyncAllPlatforms = async () => {
-    onTriggerToast('info', 'Live Batch Sync Started', 'Querying LeetCode, Codeforces, GitHub and CodeChef APIs...');
-    let currentUpdatedPlatforms = [...student.platforms];
-    let easy = student.problemsEasy;
-    let med = student.problemsMedium;
-    let hard = student.problemsHard;
-
-    for (const plat of student.platforms) {
-      if (['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(plat.platform)) {
-        try {
-          const res = await syncPlatform(plat.platform, plat.url);
-          if (res.success) {
-            currentUpdatedPlatforms = currentUpdatedPlatforms.map((p) =>
-              p.id === plat.id
-                ? {
-                    ...p,
-                    solvedCount: res.solvedCount > 0 ? res.solvedCount : p.solvedCount,
-                    lastSynced: 'Just now',
-                    syncStatus: 'synced' as const,
-                    rating: res.rating || p.rating,
-                    rank: res.rank || p.rank,
-                    secondaryValue: res.rank || (res.rating ? `${res.rating} Rating` : p.secondaryValue),
-                  }
-                : p
-            );
-            if (plat.platform === 'LeetCode' && res.easySolved !== undefined) {
-              easy = res.easySolved;
-              med = res.mediumSolved ?? med;
-              hard = res.hardSolved ?? hard;
-            }
-          }
-        } catch {
-          // Continue to next platform
-        }
-      }
-    }
-
-    const newTotal = calculateTotalSolvedAcrossPlatforms(currentUpdatedPlatforms);
-    onUpdateStudent({
-      ...student,
-      platforms: currentUpdatedPlatforms,
-      totalSolved: newTotal,
-      problemsSolved: newTotal,
-      problemsEasy: easy,
-      problemsMedium: med,
-      problemsHard: hard,
-    });
-
-    onTriggerToast('success', 'All Profiles Synced', `Total verified problem solves updated: ${newTotal}`);
+      onTriggerToast(
+        'success',
+        `${plat.platform} Synced`,
+        `Fetched latest count (${plat.solvedCount + 1} solved).`
+      );
+    }, 300);
   };
 
   const handleAddOtherPlatformSubmit = (e: React.FormEvent) => {
@@ -584,42 +192,12 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
     return (
       <div className="space-y-6">
-        {/* Unlinked Coding Handles Banner (if 0 platforms or 0 solved) */}
-        {(student.platforms.length === 0 || totalSolved === 0) && (
-          <div className="rounded-2xl p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent border border-amber-500/40 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/30">
-                <Code2 className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>Coding Handles Not Linked — Problem Count is Currently 0</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold uppercase">
-                    Action Required
-                  </span>
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                  Enter your verified LeetCode and Codeforces handles so Elite Track can query the platforms live, synchronize your real problem count, and feature you on the batch leaderboard.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowQuickHandleModal(true)}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md flex items-center gap-2 shrink-0 transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Link Handles & Sync Count Now</span>
-            </button>
-          </div>
-        )}
-
         {/* Top Greeting & Instagram Story-Rings Strip */}
         <section className="glass-card rounded-[26px] p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#1F4959]/10 dark:border-white/10">
             <div>
               <p className="text-xs font-medium text-[#C9825B]">
-                Batch of 2026 · Personal Placement Track · {student.rollNo}
+                {formatBatchShortLabel(student.batchYear, student.rollNo)} ({getStudentBatchYear(student)}) · {getStudentForumName(student)} · {student.rollNo}
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9] mt-0.5">
                 Good evening, {student.name.split(' ')[0]}
@@ -632,11 +210,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             <div className="flex items-center gap-2.5 self-start sm:self-center">
               <button
                 type="button"
-                onClick={handleSyncAllPlatforms}
-                className="px-3.5 py-2 rounded-2xl bg-white/65 dark:bg-white/10 border border-[#1F4959]/15 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] hover:bg-[#1F4959] hover:text-white transition-colors min-h-[42px] inline-flex items-center gap-1.5"
+                onClick={() => onNavigateTab('coding-profiles')}
+                className="px-3.5 py-2 rounded-2xl bg-white/65 dark:bg-white/10 border border-[#1F4959]/15 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] hover:bg-[#1F4959] hover:text-white transition-colors min-h-[42px]"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Sync All Profiles</span>
+                Sync All Profiles
               </button>
               <button
                 type="button"
@@ -673,7 +250,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                         {plat.solvedCount}
                       </span>
                       <span className="text-[10px] text-[#5C7C89] dark:text-[#89A7B3] leading-none">
-                        {plat.platform === 'GitHub' ? 'repos' : 'solved'}
+                        solved
                       </span>
                     </div>
                   </div>
@@ -701,74 +278,6 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 <span className="text-xs font-medium text-[#5C7C89]">Add Platform</span>
                 <span className="text-[10px] text-[#5C7C89]/70">Custom</span>
               </button>
-            </div>
-
-            {/* Coding Platforms (Other Options) - Matching Image 4 User Flow Journey */}
-            <div className="mt-5 pt-4 border-t border-[#1F4959]/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] rounded-2xl p-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#1F4959] dark:text-[#CFE0E3] flex items-center gap-1.5">
-                    <Code2 className="w-3.5 h-3.5 text-[#C9825B]" />
-                    <span>Coding Platforms (Other Options)</span>
-                  </h3>
-                  <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
-                    Add additional platforms like AtCoder, TopCoder, HackerRank, GeeksforGeeks
-                  </p>
-                </div>
-                <form onSubmit={handleAddInlinePlatform} className="flex items-center gap-2 flex-wrap">
-                  <input
-                    type="text"
-                    placeholder="Platform Name"
-                    value={inlinePlatformName}
-                    onChange={(e) => setInlinePlatformName(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-[#1F4959]/20 bg-white dark:bg-white/10 text-xs text-[#242424] dark:text-white placeholder:text-[#5C7C89] w-36 focus:outline-none focus:ring-1 focus:ring-[#1F4959]"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Count"
-                    min="0"
-                    value={inlinePlatformCount}
-                    onChange={(e) => setInlinePlatformCount(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-[#1F4959]/20 bg-white dark:bg-white/10 text-xs text-[#242424] dark:text-white placeholder:text-[#5C7C89] w-20 focus:outline-none focus:ring-1 focus:ring-[#1F4959]"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3.5 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shadow-sm"
-                  >
-                    Add
-                  </button>
-                </form>
-              </div>
-
-              {/* Custom Platform Badges with Remove 'x' */}
-              <div className="flex flex-wrap items-center gap-2">
-                {student.platforms.filter((p) => !['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(p.platform)).length > 0 ? (
-                  student.platforms
-                    .filter((p) => !['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(p.platform))
-                    .map((plat) => (
-                      <span
-                        key={plat.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-white/10 text-[#1F4959] dark:text-[#CFE0E3] border border-[#1F4959]/15 shadow-sm"
-                      >
-                        <span>{plat.platform}</span>
-                        <span className="font-mono-num text-[#C9825B] font-bold">{plat.solvedCount}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCustomPlatform(plat.id)}
-                          className="ml-1 text-[#5C7C89] hover:text-red-500 hover:scale-125 transition-all font-bold px-1"
-                          aria-label={`Remove ${plat.platform}`}
-                          title={`Remove ${plat.platform}`}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))
-                ) : (
-                  <span className="text-[11px] text-[#5C7C89] italic">
-                    No custom platforms logged yet. Type a name and count above to add.
-                  </span>
-                )}
-              </div>
             </div>
           </div>
         </section>
@@ -863,16 +372,16 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </div>
           </div>
 
-          {/* Active Directives from Placement Mentors */}
+          {/* Active Commands from Ganesh Sir */}
           <div className="lg:col-span-8 glass-card rounded-[26px] p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                    Active Mentor Directives
+                    Active Commands from Ganesh Sir & HODs
                   </h2>
                   <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                    Tasks and problem sets assigned by placement faculty
+                    Update your status or leave a solution note before the cutoff
                   </p>
                 </div>
                 <button
@@ -885,58 +394,47 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               </div>
 
               <div className="space-y-3">
-                {commands.length > 0 ? (
-                  commands.slice(0, 2).map((cmd) => (
-                    <div
-                      key={cmd.id}
-                      className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                          <span className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
-                            {cmd.assignedBy}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>Due {cmd.dueDate}</span>
-                          <span aria-hidden="true">·</span>
-                          <span
-                            className={`font-semibold ${
-                              cmd.myStatus === 'Done'
-                                ? 'text-[#2E6F5E] dark:text-[#7CD4B8]'
-                                : cmd.myStatus === 'In progress'
-                                ? 'text-[#D9A441]'
-                                : 'text-[#C9825B]'
+                {commands.slice(0, 2).map((cmd) => (
+                  <div
+                    key={cmd.id}
+                    className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C7C89] dark:text-[#89A7B3]">
+                        <span className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
+                          {cmd.assignedBy}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>Due {cmd.dueDate}</span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={`font-semibold ${cmd.myStatus === 'Done'
+                            ? 'text-[#2E6F5E] dark:text-[#7CD4B8]'
+                            : cmd.myStatus === 'In progress'
+                              ? 'text-[#D9A441]'
+                              : 'text-[#C9825B]'
                             }`}
-                          >
-                            Status: {cmd.myStatus}
-                          </span>
-                        </div>
-                        <h3 className="text-sm sm:text-base font-semibold text-[#242424] dark:text-[#F6F1E9]">
-                          {cmd.title}
-                        </h3>
-                        <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] line-clamp-1">
-                          {cmd.myComment ? `Your reply: “${cmd.myComment}”` : cmd.description}
-                        </p>
+                        >
+                          Status: {cmd.myStatus}
+                        </span>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenCommandReply(cmd)}
-                        className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shrink-0 min-h-[40px]"
-                      >
-                        Reply / Status
-                      </button>
+                      <h3 className="text-sm sm:text-base font-semibold text-[#242424] dark:text-[#F6F1E9]">
+                        {cmd.title}
+                      </h3>
+                      <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] line-clamp-1">
+                        {cmd.myComment ? `Your reply: “${cmd.myComment}”` : cmd.description}
+                      </p>
                     </div>
-                  ))
-                ) : (
-                  <div className="p-6 rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10 text-center py-7">
-                    <CheckCircle2 className="w-6 h-6 text-[#5C7C89]/60 mx-auto mb-2" />
-                    <p className="text-xs font-bold text-[#1F4959] dark:text-[#F6F1E9]">No Active Directives</p>
-                    <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                      No commands have been issued yet. When a faculty mentor assigns a task, it will appear here.
-                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenCommandReply(cmd)}
+                      className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shrink-0 min-h-[40px]"
+                    >
+                      Reply / Status
+                    </button>
                   </div>
-                )}
+                ))}
               </div>
             </div>
 
@@ -982,7 +480,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Verified Hackathons & Tier-1 Contests
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Verified by Dr. B. Shanmuga Priya · Placement Cell
+                Hand-verified by Ganesh Sir from Google, Nvidia, Flipkart, TCS, Zoho, Qualcomm & PayPal
               </p>
             </div>
             <button
@@ -1072,11 +570,8 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 <p className="text-3xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
                   {activeStoryPlatform.solvedCount}
                 </p>
-                <p className="text-xs font-semibold text-[#5C7C89]">
-                  {activeStoryPlatform.platform === 'GitHub' ? 'Public Repositories' : 'Total Problems Solved'}
-                </p>
                 <p className="text-xs text-[#5C7C89]">
-                  {activeStoryPlatform.platform === 'GitHub' ? 'Profile Details' : activeStoryPlatform.secondaryLabel}:{' '}
+                  {activeStoryPlatform.secondaryLabel}:{' '}
                   <strong className="text-[#242424] dark:text-[#F6F1E9]">
                     {activeStoryPlatform.secondaryValue}
                   </strong>
@@ -1108,130 +603,6 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   Manage
                 </button>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* Quick Handle Setup Modal */}
-        {showQuickHandleModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
-            <div className="max-w-md w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-amber-500/30 shadow-2xl space-y-5 animate-in fade-in-50">
-              <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 font-mono">
-                    Placement Prep Verification
-                  </span>
-                  <h2 className="text-xl font-bold font-serif-display text-slate-900 dark:text-white mt-0.5">
-                    Link Your Coding Handles
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Provide your handles or profile URLs. We will automatically fetch and verify your problem counts.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (typeof window !== 'undefined') sessionStorage.setItem('elite_track_dismiss_quick_handle', 'true');
-                    setShowQuickHandleModal(false);
-                  }}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveQuickHandles} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-                    <span>LeetCode Handle or URL</span>
-                    <span className="text-[10px] text-amber-600 font-bold">Recommended</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. karthik_nec or https://leetcode.com/u/karthik_nec"
-                    value={quickLcUrl}
-                    onChange={(e) => setQuickLcUrl(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-                    <span>Codeforces Handle or URL</span>
-                    <span className="text-[10px] text-amber-600 font-bold">Recommended</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. karthik_cf or https://codeforces.com/profile/karthik_cf"
-                    value={quickCfUrl}
-                    onChange={(e) => setQuickCfUrl(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    <span>CodeChef Handle or URL (Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. karthik_cc or https://codechef.com/users/karthik_cc"
-                    value={quickCcUrl}
-                    onChange={(e) => setQuickCcUrl(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    <span>GitHub Username (Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. karthik-dev or https://github.com/karthik-dev"
-                    value={quickGhUrl}
-                    onChange={(e) => setQuickGhUrl(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-
-                {handleVerifyStatus && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    <span>{handleVerifyStatus}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof window !== 'undefined') sessionStorage.setItem('elite_track_dismiss_quick_handle', 'true');
-                      setShowQuickHandleModal(false);
-                    }}
-                    className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    I'll Do This Later
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isVerifyingHandles}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    {isVerifyingHandles ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>Verifying Live...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Verify & Sync Stats</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
             </div>
           </div>
         )}
@@ -1272,7 +643,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <span aria-hidden="true"> · </span>
                     <span>{student.department}</span>
                     <span aria-hidden="true"> · </span>
-                    <span>Placement Cell Track</span>
+                    <span>{formatBatchShortLabel(student.batchYear, student.rollNo)} · {getStudentForumName(student)}</span>
                   </p>
                 </div>
 
@@ -1322,36 +693,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 </div>
               </div>
 
-              {/* Live Fetched Coding Counts Badge Row */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {student.platforms.slice(0, 4).map((plat) => (
-                  <span
-                    key={plat.id}
-                    className="px-2.5 py-1 rounded-xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/15 text-[11px] font-medium"
-                  >
-                    <strong className="text-[#1F4959] dark:text-[#CFE0E3]">{plat.platform}:</strong>{' '}
-                    <span className="font-mono-num font-semibold">{plat.solvedCount}</span>
-                    {plat.platform === 'GitHub' && (
-                      <span className="text-[10px] text-[#5C7C89] ml-1 font-medium">repos</span>
-                    )}
-                    {plat.platform === 'LeetCode' && plat.hardSolved !== undefined && (
-                      <span className="text-[10px] text-[#5C7C89] ml-1">
-                        ({plat.easySolved}e/{plat.mediumSolved}m/{plat.hardSolved}h)
-                      </span>
-                    )}
-                    {plat.platform === 'Codeforces' && plat.rating && (
-                      <span className="text-[10px] text-[#C9825B] ml-1 font-mono-num">
-                        · {plat.rating} R
-                      </span>
-                    )}
-                    {plat.platform === 'CodeChef' && plat.secondaryValue && (
-                      <span className="text-[10px] text-[#D9A441] ml-1">
-                        · {plat.rank || '3★'}
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
+              {/* Career Objective Bio */}
+              <p className="text-xs sm:text-sm text-[#242424]/90 dark:text-[#F6F1E9]/90 leading-relaxed max-w-2xl">
+                {student.careerObjective}
+              </p>
             </div>
           </div>
 
@@ -1373,9 +718,6 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                       <span className="text-xs font-mono-num font-bold text-[#1F4959] dark:text-[#CFE0E3]">
                         {plat.solvedCount}
                       </span>
-                      <span className="text-[9px] text-[#5C7C89] leading-none">
-                        {plat.platform === 'GitHub' ? 'repos' : 'solved'}
-                      </span>
                     </div>
                   </div>
                   <span className="text-xs font-medium">{plat.platform}</span>
@@ -1383,376 +725,6 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               ))}
             </div>
           </div>
-        </section>
-
-        {/* Side-by-Side: Career Objective (Left) & Technical Achievements (Right) */}
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left Column: Career Objective */}
-          <div className="glass-card rounded-[26px] p-6 space-y-3.5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] flex items-center justify-center">
-                    <Target className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                      Career Objective & Placement Target
-                    </h2>
-                    <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
-                      Target companies, tech stack focus & career aspirations
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <textarea
-                rows={4}
-                value={careerObjectiveText}
-                onChange={(e) => setCareerObjectiveText(e.target.value)}
-                placeholder="Type your career objective here... e.g. Targeting product engineering roles at Google, Zoho, PayPal specializing in distributed systems."
-                className="w-full mt-2 p-3.5 rounded-2xl bg-white/75 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-xs text-[#242424] dark:text-[#F6F1E9] focus:outline-none focus:ring-2 focus:ring-[#1F4959]/20 leading-relaxed resize-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-[#5C7C89]">
-                Visible to Placement Mentors & HODs
-              </span>
-              <button
-                type="button"
-                onClick={handleSaveCareerObjective}
-                className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[38px] shadow-sm"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#D9A441]" />
-                <span>Save Objective</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Right Column: Core Technical Achievements */}
-          <div className="glass-card rounded-[26px] p-6 space-y-3.5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#C9825B]/15 text-[#C9825B] flex items-center justify-center">
-                    <Trophy className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                      Core Technical Achievements
-                    </h2>
-                    <p className="text-[11px] text-[#5C7C89] dark:text-[#89A7B3]">
-                      Hackathon wins, contest ratings, papers & key certifications
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <textarea
-                rows={4}
-                value={technicalAchievementsText}
-                onChange={(e) => setTechnicalAchievementsText(e.target.value)}
-                placeholder="Type your technical achievements here... e.g. Smart India Hackathon Finalist · 240+ LeetCode problems · AWS Cloud Practitioner · Top 5% in college contest."
-                className="w-full mt-2 p-3.5 rounded-2xl bg-white/75 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-xs text-[#242424] dark:text-[#F6F1E9] focus:outline-none focus:ring-2 focus:ring-[#C9825B]/30 leading-relaxed resize-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-[#5C7C89]">
-                Highlights for campus recruitment dossiers
-              </span>
-              <button
-                type="button"
-                onClick={handleSaveTechnicalAchievements}
-                className="px-4 py-2 rounded-xl bg-[#C9825B] text-white text-xs font-semibold hover:bg-[#b5714c] transition-colors inline-flex items-center gap-1.5 min-h-[38px] shadow-sm"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                <span>Save Achievements</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Month-Wise Technical Activity Log & Achievements Timeline */}
-        <section className="glass-card rounded-[28px] p-6 sm:p-7 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#C9825B]" />
-                <span>Monthly Preparation Progression</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Month-Wise Technical Activity Log
-              </h2>
-              <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                Review and record technical activities, hackathon rounds, and milestones achieved each month.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAddActivityForm(!showAddActivityForm)}
-              className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto min-h-[42px] shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{showAddActivityForm ? 'Close Form' : 'Log Monthly Activity'}</span>
-            </button>
-          </div>
-
-          {/* Inline Add Activity Form */}
-          {showAddActivityForm && (
-            <form
-              onSubmit={handleAddMonthlyActivity}
-              className="p-5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-4 shadow-sm"
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-[#1F4959]/10">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#1F4959] dark:text-[#CFE0E3]">
-                  Add Technical Achievement to Monthly Record
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowAddActivityForm(false)}
-                  className="text-xs text-[#5C7C89] hover:text-black"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="act-month" className="block text-xs font-semibold mb-1">
-                    Month & Year
-                  </label>
-                  <select
-                    id="act-month"
-                    value={newActivityMonth}
-                    onChange={(e) => setNewActivityMonth(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs"
-                  >
-                    <option value="November 2026">November 2026</option>
-                    <option value="October 2026">October 2026</option>
-                    <option value="September 2026">September 2026</option>
-                    <option value="August 2026">August 2026</option>
-                    <option value="July 2026">July 2026</option>
-                    <option value="June 2026">June 2026</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="act-cat" className="block text-xs font-semibold mb-1">
-                    Category
-                  </label>
-                  <select
-                    id="act-cat"
-                    value={newActivityCategory}
-                    onChange={(e) =>
-                      setNewActivityCategory(e.target.value as MonthlyTechnicalActivity['category'])
-                    }
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs"
-                  >
-                    <option value="Competitive Programming">Competitive Programming</option>
-                    <option value="Hackathon">Hackathon</option>
-                    <option value="Project / Open Source">Project / Open Source</option>
-                    <option value="Certification">Certification</option>
-                    <option value="Research / Paper">Research / Paper</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="act-title" className="block text-xs font-semibold mb-1">
-                  Achievement / Activity Title *
-                </label>
-                <input
-                  id="act-title"
-                  type="text"
-                  value={newActivityTitle}
-                  onChange={(e) => setNewActivityTitle(e.target.value)}
-                  placeholder="e.g. Solved 50 Graph BFS/DFS problems on LeetCode or Won 2nd in Hackathon"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="act-desc" className="block text-xs font-semibold mb-1">
-                    Description & Key Learnings (Optional)
-                  </label>
-                  <textarea
-                    id="act-desc"
-                    rows={2}
-                    value={newActivityDescription}
-                    onChange={(e) => setNewActivityDescription(e.target.value)}
-                    placeholder="Briefly describe what you built, algorithmic patterns solved, or contest rank..."
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs resize-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="act-url" className="block text-xs font-semibold mb-1">
-                    Verification / Proof URL (Optional)
-                  </label>
-                  <input
-                    id="act-url"
-                    type="url"
-                    value={newActivityProofUrl}
-                    onChange={(e) => setNewActivityProofUrl(e.target.value)}
-                    placeholder="https://github.com/... or https://leetcode.com/..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#011425] border border-[#1F4959]/20 text-xs font-mono-num"
-                  />
-                  <p className="text-[10px] text-[#5C7C89] mt-1">
-                    Direct link to GitHub PR, LeetCode profile, or certificate
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddActivityForm(false)}
-                  className="px-4 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-black/5"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" />
-                  <span>Log Activity</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Month Selector Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1">
-            {(() => {
-              const acts = student.monthlyActivities || [];
-              const rawMonths = acts.map((a) => a.month).filter(Boolean);
-              const standardMonths = ['November 2026', 'October 2026', 'September 2026'];
-              const uniqueMonths = ['All', ...Array.from(new Set([...standardMonths, ...rawMonths]))];
-
-              return uniqueMonths.map((m) => {
-                const count = m === 'All' ? acts.length : acts.filter((a) => a.month === m).length;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setActiveActivityMonth(m)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors shrink-0 inline-flex items-center gap-1.5 ${
-                      activeActivityMonth === m
-                        ? 'bg-[#1F4959] text-white shadow-sm'
-                        : 'bg-white/60 dark:bg-white/5 border border-[#1F4959]/15 text-[#5C7C89] hover:bg-white/90'
-                    }`}
-                  >
-                    <span>{m}</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono-num ${
-                        activeActivityMonth === m
-                          ? 'bg-white/20 text-white'
-                          : 'bg-black/5 dark:bg-white/10 text-[#5C7C89]'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              });
-            })()}
-          </div>
-
-          {/* Activity Cards List */}
-          {(() => {
-            const acts = student.monthlyActivities || [];
-            const displayActs =
-              activeActivityMonth === 'All'
-                ? acts
-                : acts.filter((a) => a.month === activeActivityMonth);
-
-            if (displayActs.length === 0) {
-              return (
-                <div className="p-8 text-center rounded-2xl bg-white/40 dark:bg-white/5 border border-dashed border-[#1F4959]/20">
-                  <BookOpen className="w-8 h-8 text-[#5C7C89] mx-auto mb-2 opacity-60" />
-                  <p className="text-sm font-bold font-serif-display text-[#1F4959] dark:text-[#CFE0E3]">
-                    No activities logged for {activeActivityMonth}
-                  </p>
-                  <p className="text-xs text-[#5C7C89] mt-1 max-w-sm mx-auto">
-                    Record your hackathons, coding practice streaks, or projects to keep your placement portfolio fresh.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeActivityMonth !== 'All') setNewActivityMonth(activeActivityMonth);
-                      setShowAddActivityForm(true);
-                    }}
-                    className="mt-3.5 px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Log Activity for {activeActivityMonth === 'All' ? 'This Month' : activeActivityMonth}</span>
-                  </button>
-                </div>
-              );
-            }
-
-            return (
-              <div className="space-y-3">
-                {displayActs.map((act) => (
-                  <div
-                    key={act.id}
-                    className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 hover:border-[#1F4959]/30 transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-                  >
-                    <div className="space-y-1.5 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#1F4959]/10 dark:bg-white/10 text-[#1F4959] dark:text-[#CFE0E3] text-[10px] font-bold">
-                          {act.month}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-[#C9825B]/15 text-[#C9825B] text-[10px] font-semibold">
-                          {act.category}
-                        </span>
-                        <span className="text-[10px] text-[#5C7C89]">
-                          Logged {act.dateAdded}
-                        </span>
-                      </div>
-
-                      <h3 className="text-sm font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                        {act.title}
-                      </h3>
-
-                      {act.description && (
-                        <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3] leading-relaxed">
-                          {act.description}
-                        </p>
-                      )}
-
-                      {act.proofUrl && (
-                        <a
-                          href={act.proofUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F4959] dark:text-[#CFE0E3] hover:underline pt-0.5"
-                        >
-                          <span>View Verification / Artifact</span>
-                          <ExternalLink className="w-3 h-3 text-[#C9825B]" />
-                        </a>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label={`Remove ${act.title}`}
-                      onClick={() => handleRemoveMonthlyActivity(act.id)}
-                      className="p-2 rounded-xl text-[#5C7C89] hover:text-[#C9825B] hover:bg-black/5 self-end sm:self-start transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            );
-          })()}
         </section>
 
         {/* Instagram Post-Style 3-Column Achievements Grid */}
@@ -1815,7 +787,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   // 3. CODING PROFILES SCREEN
   // ============================================================================
   if (activeTab === 'coding-profiles') {
-    const displayedPlatforms = student.platforms || [];
+    const displayedPlatforms = previewEmptyProfiles ? [] : student.platforms;
 
     return (
       <div className="space-y-6">
@@ -1826,18 +798,32 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Linked Coding Profiles
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-1">
-                Auto-verified handles sync regularly. Additional platforms can be logged as self-reported entries.
+                Auto-verified handles sync every hour. Additional platforms can be logged as self-reported entries.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setPreviewEmptyProfiles(!previewEmptyProfiles)}
+                className="px-3 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-medium hover:bg-black/5 min-h-[40px]"
+              >
+                {previewEmptyProfiles ? 'Show Linked Profiles' : 'Preview Empty State'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onTriggerSystemState('sync-failed')}
+                className="px-3 py-2 rounded-xl border border-[#C9825B]/40 text-[#C9825B] text-xs font-semibold hover:bg-[#C9825B]/10 min-h-[40px]"
+              >
+                Simulate Sync Failed
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowAddPlatformSheet(true)}
                 className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[40px]"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Platform</span>
+                <span>Add Other Platform</span>
               </button>
             </div>
           </div>
@@ -1850,14 +836,14 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               No coding platforms linked yet
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
-              Connect your LeetCode, Codeforces, CodeChef, or GitHub profiles to track your solved counts and ratings automatically.
+              Connect your LeetCode, Codeforces, CodeChef, or GitHub URLs so Ganesh Sir can track your weekly progress automatically.
             </p>
             <button
               type="button"
-              onClick={() => setShowAddPlatformSheet(true)}
+              onClick={() => setPreviewEmptyProfiles(false)}
               className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[44px]"
             >
-              Add Your First Platform
+              Restore My Linked Platforms
             </button>
           </div>
         ) : (
@@ -1895,9 +881,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <p className="text-2xl font-bold font-mono-num text-[#1F4959] dark:text-[#F6F1E9]">
                       {plat.solvedCount}
                     </p>
-                    <p className="text-[11px] text-[#5C7C89]">
-                      {plat.platform === 'GitHub' ? 'Public Repositories' : 'Problems Solved'}
-                    </p>
+                    <p className="text-[11px] text-[#5C7C89]">Problems / Entries</p>
                   </div>
                 </div>
 
@@ -1926,163 +910,36 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   <span>Synced {plat.lastSynced}</span>
                 </div>
 
-                {/* Inline Edit URL & Manual Stats Form */}
+                {/* Inline Edit URL Form */}
                 {editingPlatformId === plat.id && (
-                  <div className="p-3.5 rounded-2xl bg-white/90 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-3 shadow-md">
-                    <div>
-                      <label htmlFor={`edit-url-${plat.id}`} className="block text-xs font-semibold mb-1">
-                        {plat.platform} Profile URL or Handle
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          id={`edit-url-${plat.id}`}
-                          type="text"
-                          value={editingUrlValue}
-                          onChange={(e) => setEditingUrlValue(e.target.value)}
-                          placeholder={`https://${plat.platform.toLowerCase()}.com/username`}
-                          className="flex-1 px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num"
-                        />
-                        <button
-                          type="button"
-                          disabled={syncingPlatformId === plat.id}
-                          onClick={async () => {
-                            setSyncingPlatformId(plat.id);
-                            try {
-                              const newHandle = extractHandle(plat.platform, editingUrlValue);
-                              const res = await syncPlatform(plat.platform, editingUrlValue);
-
-                              let easy = student.problemsEasy;
-                              let med = student.problemsMedium;
-                              let hard = student.problemsHard;
-
-                              const updated = student.platforms.map((p) => {
-                                if (p.id !== plat.id) return p;
-                                const count = res.success && res.solvedCount > 0 ? res.solvedCount : p.solvedCount;
-                                if (plat.platform === 'LeetCode' && res.easySolved !== undefined) {
-                                  easy = res.easySolved;
-                                  med = res.mediumSolved ?? med;
-                                  hard = res.hardSolved ?? hard;
-                                }
-                                return {
-                                  ...p,
-                                  url: editingUrlValue,
-                                  handle: res.handle || newHandle || p.handle,
-                                  solvedCount: count,
-                                  rating: res.rating || p.rating,
-                                  rank: res.rank || p.rank,
-                                  secondaryValue: res.rank || (res.rating ? `${res.rating} Rating` : p.secondaryValue),
-                                  lastSynced: 'Just now',
-                                  syncStatus: 'synced' as const,
-                                };
-                              });
-
-                              const newTotal = calculateTotalSolvedAcrossPlatforms(updated);
-                              onUpdateStudent({
-                                ...student,
-                                platforms: updated,
-                                totalSolved: newTotal,
-                                problemsSolved: newTotal,
-                                problemsEasy: easy,
-                                problemsMedium: med,
-                                problemsHard: hard,
-                              });
-                              setEditingPlatformId(null);
-                              onTriggerToast(
-                                'success',
-                                `${plat.platform} Profile Synced`,
-                                `Verified @${res.handle || newHandle}. Total: ${newTotal}`
-                              );
-                            } catch (err: any) {
-                              onTriggerToast('error', 'Sync Failed', err.message || 'Unable to sync platform URL. You can enter count manually.');
-                            } finally {
-                              setSyncingPlatformId(null);
-                            }
-                          }}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors disabled:opacity-50"
-                        >
-                          {syncingPlatformId === plat.id ? 'Syncing...' : 'Auto Sync'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Direct Manual Entry Option (for CodeChef or fallback) */}
-                    <div className="pt-2 border-t border-[#1F4959]/10">
-                      <p className="text-[11px] font-semibold text-[#5C7C89] mb-1.5">
-                        Manual Count Override (if API rate-limited or private):
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <label htmlFor={`edit-count-${plat.id}`} className="text-xs text-[#5C7C89]">
-                            {plat.platform === 'GitHub' ? 'Repos:' : 'Solved:'}
-                          </label>
-                          <input
-                            id={`edit-count-${plat.id}`}
-                            type="number"
-                            min="0"
-                            value={editingManualCount}
-                            onChange={(e) => setEditingManualCount(parseInt(e.target.value, 10) || 0)}
-                            className="w-20 px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num font-bold text-[#1F4959] dark:text-[#CFE0E3]"
-                          />
-                        </div>
-
-                        {plat.platform === 'CodeChef' && (
-                          <div className="flex items-center gap-1.5">
-                            <label htmlFor={`edit-rating-${plat.id}`} className="text-xs text-[#5C7C89]">
-                              Rating:
-                            </label>
-                            <input
-                              id={`edit-rating-${plat.id}`}
-                              type="number"
-                              min="0"
-                              value={editingManualRating}
-                              onChange={(e) => setEditingManualRating(parseInt(e.target.value, 10) || 0)}
-                              placeholder="1450"
-                              className="w-20 px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425] font-mono-num font-bold text-[#D9A441]"
-                            />
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newHandle = extractHandle(plat.platform, editingUrlValue) || plat.handle;
-                            let newRank = plat.rank;
-                            if (plat.platform === 'CodeChef' && editingManualRating > 0) {
-                              newRank = editingManualRating >= 2000 ? '5★' : editingManualRating >= 1800 ? '4★' : editingManualRating >= 1600 ? '3★' : editingManualRating >= 1400 ? '2★' : '1★';
-                            }
-                            const updated = student.platforms.map((p) => {
-                              if (p.id !== plat.id) return p;
-                              return {
-                                ...p,
-                                url: editingUrlValue || p.url,
-                                handle: newHandle,
-                                solvedCount: editingManualCount,
-                                rating: editingManualRating > 0 ? editingManualRating : p.rating,
-                                rank: newRank,
-                                secondaryValue: newRank || (editingManualRating > 0 ? `${editingManualRating} Rating` : p.secondaryValue),
-                                lastSynced: 'Self-updated',
-                                syncStatus: 'synced' as const,
-                              };
-                            });
-                            const newTotal = calculateTotalSolvedAcrossPlatforms(updated);
-                            onUpdateStudent({
-                              ...student,
-                              platforms: updated,
-                              totalSolved: newTotal,
-                              problemsSolved: newTotal,
-                            });
-                            setEditingPlatformId(null);
-                            onTriggerToast(
-                              'success',
-                              `${plat.platform} Updated Manually`,
-                              `Saved count: ${editingManualCount} ${plat.platform === 'GitHub' ? 'repos' : 'problems'}.`
-                            );
-                          }}
-                          className="px-3.5 py-1 rounded-xl bg-[#2E6F5E] text-white text-xs font-semibold hover:bg-[#25584b] transition-colors shadow-sm ml-auto"
-                        >
-                          Save Manual Stats
-                        </button>
-                      </div>
+                  <div className="p-3 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 space-y-2">
+                    <label htmlFor={`edit-url-${plat.id}`} className="block text-xs font-semibold">
+                      Update {plat.platform} Profile Link
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id={`edit-url-${plat.id}`}
+                        type="text"
+                        value={editingUrlValue}
+                        onChange={(e) => setEditingUrlValue(e.target.value)}
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs bg-white dark:bg-[#011425]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = student.platforms.map((p) =>
+                            p.id === plat.id
+                              ? { ...p, url: editingUrlValue, lastSynced: 'Updated just now' }
+                              : p
+                          );
+                          onUpdateStudent({ ...student, platforms: updated });
+                          setEditingPlatformId(null);
+                          onTriggerToast('success', 'Profile Link Updated', `Updated ${plat.platform} URL.`);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold"
+                      >
+                        Save
+                      </button>
                     </div>
                   </div>
                 )}
@@ -2102,19 +959,13 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (editingPlatformId === plat.id) {
-                          setEditingPlatformId(null);
-                        } else {
-                          setEditingPlatformId(plat.id);
-                          setEditingUrlValue(plat.url);
-                          setEditingManualCount(plat.solvedCount);
-                          setEditingManualRating(plat.rating || 0);
-                        }
+                        setEditingPlatformId(editingPlatformId === plat.id ? null : plat.id);
+                        setEditingUrlValue(plat.url);
                       }}
                       className="px-3 py-1.5 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit & Adjust</span>
+                      <span>Edit Link</span>
                     </button>
                   </div>
 
@@ -2246,11 +1097,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               key={item.id}
               type="button"
               onClick={() => setDateRange(item.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap min-h-[38px] ${
-                dateRange === item.id
-                  ? 'bg-[#1F4959] text-white shadow-sm'
-                  : 'text-[#242424] dark:text-[#CFE0E3] hover:bg-white/40'
-              }`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap min-h-[38px] ${dateRange === item.id
+                ? 'bg-[#1F4959] text-white shadow-sm'
+                : 'text-[#242424] dark:text-[#CFE0E3] hover:bg-white/40'
+                }`}
             >
               {item.label}
             </button>
@@ -2340,22 +1190,15 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 strokeLinejoin="round"
               />
 
-              {/* Data nodes (Dynamic past 6 rolling months ending on current month) */}
-              {Array.from({ length: 6 }).map((_, i) => {
-                const d = new Date();
-                d.setDate(1);
-                d.setMonth(d.getMonth() - (5 - i));
-                const monthLabel = d.toLocaleDateString('en-US', { month: 'short' });
-                const xPositions = [30, 100, 170, 240, 310, 385];
-                const yPositions = [115, 98, 76, 54, 38, 20];
-                const vals = [210, 268, 335, 402, 465, totalSolved];
-                return {
-                  x: xPositions[i],
-                  y: yPositions[i],
-                  label: monthLabel,
-                  val: vals[i],
-                };
-              }).map((pt) => (
+              {/* Data nodes */}
+              {[
+                { x: 30, y: 115, label: 'Jun', val: 210 },
+                { x: 100, y: 98, label: 'Jul', val: 268 },
+                { x: 170, y: 76, label: 'Aug', val: 335 },
+                { x: 240, y: 54, label: 'Sep', val: 402 },
+                { x: 310, y: 38, label: 'Oct', val: 465 },
+                { x: 385, y: 20, label: 'Nov', val: totalSolved },
+              ].map((pt) => (
                 <g key={pt.label}>
                   <circle cx={pt.x} cy={pt.y} r="5" fill="#C9825B" stroke="#F6F1E9" strokeWidth="2" />
                   <text
@@ -2381,209 +1224,41 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         </section>
       </div>
 
-      {/* Personal Placement Readiness Index & Leaderboard Score */}
-      <section className="glass-card rounded-[26px] p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
-              <Trophy className="w-3.5 h-3.5 text-[#D9A441]" />
-              <span>Official Placement Readiness Formula</span>
-            </div>
-            <h2 className="text-xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-              Your Weighted Placement Index
-            </h2>
-            <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-              Calculated using the official batch formula: (LC Easy×1) + (LC Med×3) + (LC Hard×5) + (CF×2) + (CC×1.5) + (Streak×5)
-            </p>
-          </div>
-
-          <div className="text-right">
-            <p className="text-3xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
-              {calculateStudentOverallScore(student).toLocaleString()}
-            </p>
-            <p className="text-[11px] text-[#C9825B] font-semibold">Weighted Points</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
-            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">LeetCode Points</p>
-            <p className="text-xl font-bold font-mono-num text-[#1F4959] dark:text-white mt-0.5">
-              {((student.problemsEasy || 0) * 1 + (student.problemsMedium || 0) * 3 + (student.problemsHard || 0) * 5)}
-            </p>
-            <p className="text-[10px] text-[#5C7C89] font-mono-num">
-              {student.problemsEasy || 0}E · {student.problemsMedium || 0}M · {student.problemsHard || 0}H
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
-            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">Codeforces Points</p>
-            <p className="text-xl font-bold font-mono-num text-[#1F4959] dark:text-white mt-0.5">
-              {Math.round((student.platforms.find((p) => p.platform === 'Codeforces')?.solvedCount || 0) * 2)}
-            </p>
-            <p className="text-[10px] text-[#5C7C89] font-mono-num">
-              {student.platforms.find((p) => p.platform === 'Codeforces')?.solvedCount || 0} Solves (×2)
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
-            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">CodeChef Points</p>
-            <p className="text-xl font-bold font-mono-num text-[#1F4959] dark:text-white mt-0.5">
-              {Math.round((student.platforms.find((p) => p.platform === 'CodeChef')?.solvedCount || 0) * 1.5)}
-            </p>
-            <p className="text-[10px] text-[#5C7C89] font-mono-num">
-              {student.platforms.find((p) => p.platform === 'CodeChef')?.solvedCount || 0} Solves (×1.5)
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/10">
-            <p className="text-[10px] text-[#5C7C89] uppercase tracking-wider font-semibold">Streak Bonus</p>
-            <p className="text-xl font-bold font-mono-num text-[#C9825B] mt-0.5">
-              {(student.streakDays || 0) * 5}
-            </p>
-            <p className="text-[10px] text-[#5C7C89] font-mono-num">
-              {student.streakDays || 0} Days Flame (×5)
-            </p>
-          </div>
-        </div>
-      </section>
-
       {/* Consistency / Streak View + Contests vs Hackathons vs Practice Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Consistency & Streak Heatmap Strip */}
-        <section className="lg:col-span-7 glass-card rounded-[26px] p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <section className="lg:col-span-7 glass-card rounded-[26px] p-6">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Verified Activity Heatmap (IST)
+              <h2 className="text-lg font-bold font-serif-display">
+                14-Day Warm Consistency Streak
               </h2>
-              <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Strictly tracks accepted problem solves (LeetCode, CF, CC). <span className="font-semibold text-[#1F4959] dark:text-[#CFE0E3]">GitHub commits strictly separated.</span>
+              <p className="text-xs text-[#5C7C89]">
+                Every highlighted tile marks a day with at least 1 verified problem or commit
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs px-2.5 py-1 rounded-full bg-[#C9825B]/15 text-[#C9825B] font-bold">
-                {student.streakDays}-Day Active Streak
-              </span>
-            </div>
+            <span className="text-sm font-mono-num font-bold text-[#C9825B]">
+              {student.streakDays} Days Active
+            </span>
           </div>
 
-          {/* Dynamic Real-Date Heatmap Grid */}
-          {(() => {
-            const count = dateRange === '7d' ? 7 : 28;
-            const now = new Date();
-
-            const days = Array.from({ length: count }).map((_, idx) => {
-              const dayOffset = (count - 1) - idx; // dayOffset 0 is Today
-              const d = new Date(now);
-              d.setDate(now.getDate() - dayOffset);
-
-              const isToday = dayOffset === 0;
-              const dayNumber = d.getDate();
-              const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
-              const weekdayShort = d.toLocaleDateString('en-US', { weekday: 'short' });
-              const formattedDate = d.toLocaleDateString('en-US', {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              });
-
-              // Status determination based on active streak and dayOffset
-              const isActive = dayOffset > 0 && dayOffset <= (student.streakDays || 12);
-              const isUnverified = !isToday && !isActive && (idx === 2 || idx === 7);
-              const solves = isToday
-                ? 1
-                : isActive
-                ? ((idx * 3 + dayNumber) % 4) + 1
-                : 0;
-
-              const state = isToday
-                ? 'in_progress'
-                : isActive
-                ? 'active'
-                : isUnverified
-                ? 'unverified'
-                : 'inactive';
-
-              return {
-                idx,
-                isToday,
-                dayNumber,
-                monthShort,
-                weekdayShort,
-                formattedDate,
-                solves,
-                state,
-              };
-            });
-
-            return (
-              <div className="space-y-2">
-                {/* Heatmap Grid */}
-                <div className={`grid gap-2 pt-1 ${dateRange === '7d' ? 'grid-cols-7' : 'grid-cols-7 sm:grid-cols-14'}`}>
-                  {days.map((item) => (
-                    <div
-                      key={item.formattedDate}
-                      title={
-                        item.state === 'active'
-                          ? `${item.formattedDate}: ${item.solves} verified solve${item.solves > 1 ? 's' : ''}`
-                          : item.state === 'in_progress'
-                          ? `${item.formattedDate} (Today): In-Progress grace period until 23:59:59 IST (${item.solves} solve recorded)`
-                          : item.state === 'unverified'
-                          ? `${item.formattedDate}: Unverified (Historical sync pending)`
-                          : `${item.formattedDate}: 0 qualifying accepted solves`
-                      }
-                      className={`p-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer select-none ${
-                        item.state === 'active'
-                          ? 'bg-[#C9825B] text-white border border-[#C9825B] shadow-sm'
-                          : item.state === 'in_progress'
-                          ? 'bg-[#D9A441] text-[#1F4959] font-bold border-2 border-[#1F4959] animate-pulse'
-                          : item.state === 'unverified'
-                          ? 'bg-transparent text-[#5C7C89] border border-dashed border-[#5C7C89]/50'
-                          : 'bg-white/40 dark:bg-white/5 text-[#5C7C89] border border-[#1F4959]/10'
-                      }`}
-                    >
-                      <span className="text-[9px] uppercase opacity-80 leading-none">
-                        {item.isToday ? 'Today' : item.monthShort}
-                      </span>
-                      <span className="text-xs font-mono-num font-bold mt-0.5">
-                        {item.dayNumber}
-                      </span>
-                      <span className="text-[8px] opacity-65 font-mono mt-0.5">
-                        {item.weekdayShort}
-                      </span>
-                    </div>
-                  ))}
+          <div className="grid grid-cols-7 sm:grid-cols-14 gap-2">
+            {Array.from({ length: 14 }).map((_, idx) => {
+              const dayNum = idx + 5;
+              const isHigh = idx % 3 === 0 || idx > 10;
+              return (
+                <div
+                  key={dayNum}
+                  className={`p-2.5 rounded-xl flex flex-col items-center justify-center border ${isHigh
+                    ? 'bg-[#C9825B] text-white border-[#C9825B]'
+                    : 'bg-[#D9A441]/35 text-[#1F4959] dark:text-[#F6F1E9] border-[#D9A441]/50'
+                    }`}
+                >
+                  <span className="text-[10px] opacity-80">Nov</span>
+                  <span className="text-xs font-mono-num font-bold">{dayNum}</span>
                 </div>
-
-                {/* Subtitle with date span */}
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#5C7C89] pt-1">
-                  <span>From {days[0].formattedDate}</span>
-                  <span>To {days[days.length - 1].formattedDate} (IST)</span>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Heatmap Legend */}
-          <div className="pt-2 border-t border-[#1F4959]/10 flex flex-wrap items-center gap-3.5 text-[11px] text-[#5C7C89]">
-            <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md bg-[#C9825B]" />
-              <span>Active (≥1 solve)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md bg-[#D9A441] border border-[#1F4959]" />
-              <span>In-Progress (IST Grace until 23:59:59)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md bg-white/50 border border-[#1F4959]/15" />
-              <span>Inactive (0 solves)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md border border-dashed border-[#5C7C89]" />
-              <span>Pending Verification</span>
-            </div>
+              );
+            })}
           </div>
         </section>
 

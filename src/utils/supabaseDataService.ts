@@ -20,7 +20,14 @@ import {
   ContestReminder,
   ActivityNotification,
   UserRole,
+  CohortGroup,
 } from '../types';
+import {
+  DEFAULT_BATCH_YEAR,
+  DEFAULT_FORUM_NAME,
+  inferBatchYearFromRollNo,
+  normalizeBatchYear,
+} from './batchUtils';
 
 /**
  * Creates a clean blank StudentRecord for an authenticated user without fabricated data
@@ -37,6 +44,8 @@ export function createBlankStudentRecord(
     name: displayName,
     rollNo: '',
     department: 'Computer Science & Engineering',
+    batchYear: DEFAULT_BATCH_YEAR,
+    forumName: DEFAULT_FORUM_NAME,
     email: email,
     avatarUrl:
       avatarUrl ||
@@ -225,6 +234,9 @@ export async function fetchLiveStudentProfile(
       name: profile?.full_name || baseRecord.name,
       rollNo: profile?.roll_no || '',
       department: profile?.department || 'Computer Science & Engineering',
+      batchYear: normalizeBatchYear(profile?.batch_year, profile?.roll_no),
+      forumName: profile?.forum_name || DEFAULT_FORUM_NAME,
+      cohortId: profile?.cohort_id || undefined,
       careerObjective: profile?.career_objective || '',
       technicalAchievements: profile?.technical_achievements || '',
       academicCgpa: latestCgpa,
@@ -261,12 +273,16 @@ export async function persistStudentProfile(
 
   try {
     // 1. Update public.profiles
+    const resolvedBatch = normalizeBatchYear(student.batchYear, student.rollNo);
+    const resolvedForum = student.forumName?.trim() || DEFAULT_FORUM_NAME;
     const { error: profErr } = await supabase
       .from('profiles')
       .update({
         full_name: student.name,
         roll_no: student.rollNo.trim() || null,
         department: student.department,
+        batch_year: resolvedBatch,
+        forum_name: resolvedForum,
         career_objective: student.careerObjective,
         technical_achievements: student.technicalAchievements,
         academic_cgpa: student.academicCgpa,
@@ -315,9 +331,13 @@ export async function persistStudentProfile(
 
 /**
  * Loads all real student records for faculty/HOD/Principal oversight
- * Scopes by department if HOD
+ * Supports optional department, batchYear, and forumName filtering
  */
-export async function fetchAllStudents(department?: string): Promise<StudentRecord[]> {
+export async function fetchAllStudents(
+  department?: string,
+  batchYear?: string,
+  forumName?: string
+): Promise<StudentRecord[]> {
   if (!supabase) return [];
 
   try {
@@ -326,8 +346,14 @@ export async function fetchAllStudents(department?: string): Promise<StudentReco
       .select('*, coding_profiles(*)')
       .eq('role', 'student');
 
-    if (department && department !== 'All Departments') {
+    if (department && department !== 'All Departments' && department !== 'All') {
       query = query.eq('department', department);
+    }
+    if (batchYear && batchYear !== 'All') {
+      query = query.eq('batch_year', normalizeBatchYear(batchYear));
+    }
+    if (forumName && forumName !== 'All') {
+      query = query.eq('forum_name', forumName);
     }
 
     const { data: rows, error } = await query.order('created_at', { ascending: false });
@@ -357,6 +383,9 @@ export async function fetchAllStudents(department?: string): Promise<StudentReco
         name: r.full_name || 'Student',
         rollNo: r.roll_no || 'Unassigned',
         department: r.department || 'Engineering',
+        batchYear: normalizeBatchYear(r.batch_year, r.roll_no),
+        forumName: r.forum_name || DEFAULT_FORUM_NAME,
+        cohortId: r.cohort_id || undefined,
         email: r.email,
         avatarUrl: r.avatar_url || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80`,
         careerObjective: r.career_objective || '',
@@ -382,6 +411,58 @@ export async function fetchAllStudents(department?: string): Promise<StudentReco
   } catch (err) {
     console.warn('[supabaseDataService] Error fetching all students:', err);
     return [];
+  }
+}
+
+/**
+ * Loads institutional cohorts/forums from Supabase with clean fallback
+ */
+export async function fetchCohorts(): Promise<CohortGroup[]> {
+  const fallback: CohortGroup[] = [
+    {
+      id: 'cohort-2026-elite',
+      name: 'Elite Placement Forum · Batch 2026',
+      batchYear: '2022 - 2026',
+      forumName: 'Elite Placement Forum',
+      departmentScope: 'All',
+      isActive: true,
+    },
+    {
+      id: 'cohort-2027-elite',
+      name: 'Elite Placement Forum · Batch 2027',
+      batchYear: '2023 - 2027',
+      forumName: 'Elite Placement Forum',
+      departmentScope: 'All',
+      isActive: true,
+    },
+    {
+      id: 'cohort-2028-upcoming',
+      name: 'Upcoming Forum · Batch 2028',
+      batchYear: '2024 - 2028',
+      forumName: 'Elite Placement Forum',
+      departmentScope: 'All',
+      isActive: true,
+    },
+  ];
+  if (!supabase) return fallback;
+
+  try {
+    const { data, error } = await supabase
+      .from('cohorts')
+      .select('*')
+      .order('batch_year', { ascending: true });
+    if (error || !data || data.length === 0) return fallback;
+    return data.map((c: any) => ({
+      id: c.id,
+      name: c.name,
+      batchYear: c.batch_year,
+      forumName: c.forum_name || DEFAULT_FORUM_NAME,
+      departmentScope: c.department_scope || 'All',
+      isActive: c.is_active ?? true,
+      archivedAt: c.archived_at || null,
+    }));
+  } catch {
+    return fallback;
   }
 }
 
@@ -418,8 +499,8 @@ export async function fetchLiveCommands(studentId?: string, department?: string)
         myAssignment?.status === 'done'
           ? 'Done'
           : myAssignment?.status === 'in_progress'
-          ? 'In progress'
-          : 'Not started';
+            ? 'In progress'
+            : 'Not started';
 
       return {
         id: c.id,
@@ -433,6 +514,8 @@ export async function fetchLiveCommands(studentId?: string, department?: string)
         targetType: c.target_type || 'all',
         targetDepartment: c.target_department,
         targetStudentId: c.target_student_id,
+        targetBatchYear: c.target_batch_year || 'All',
+        targetForumName: c.target_forum_name || 'All',
         attachments: c.attachments || [],
         createdAt: c.created_at ? new Date(c.created_at).toLocaleDateString() : 'Recently',
         myStatus,
@@ -463,6 +546,9 @@ export async function createMentorDirective(cmd: {
   assignedBy: string;
   targetType: 'all' | 'individual' | 'department';
   targetDepartment?: string;
+  targetStudentId?: string;
+  targetBatchYear?: string;
+  targetForumName?: string;
   attachments?: string[];
 }): Promise<boolean> {
   if (!supabase) return false;
@@ -475,6 +561,9 @@ export async function createMentorDirective(cmd: {
       assigned_by: cmd.assignedBy,
       target_type: cmd.targetType,
       target_department: cmd.targetDepartment || null,
+      target_student_id: cmd.targetStudentId || null,
+      target_batch_year: cmd.targetBatchYear || 'All',
+      target_forum_name: cmd.targetForumName || 'All',
       attachments: cmd.attachments || [],
       created_at: new Date().toISOString(),
     });

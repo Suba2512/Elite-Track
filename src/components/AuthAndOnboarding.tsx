@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { AuthScreen, CodingPlatformProfile, StudentRecord, UserRole } from '../types';
 import { calculateProgressPercentage, calculateTotalSolvedAcrossPlatforms } from '../utils/logic';
+import {
+  DEFAULT_BATCH_YEAR,
+  DEFAULT_FORUM_NAME,
+  inferBatchYearFromRollNo,
+} from '../utils/batchUtils';
 import { extractHandle, syncPlatform } from '../utils/codingPlatformService';
 import {
   signInWithGoogle,
@@ -95,9 +100,42 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     }
     return student.rollNo || '';
   });
+
+  const [batchYear, setBatchYearState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('elite_track_onboarding_batch');
+      if (saved) return saved;
+    }
+    return student.batchYear || inferBatchYearFromRollNo(student.rollNo) || DEFAULT_BATCH_YEAR;
+  });
+  const setBatchYear = (val: string, isManual: boolean = true) => {
+    setBatchYearState(val);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('elite_track_onboarding_batch', val);
+      if (isManual) localStorage.setItem('elite_track_onboarding_batch_manual', 'true');
+    }
+  };
+
+  const [forumName, setForumNameState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('elite_track_onboarding_forum') || student.forumName || DEFAULT_FORUM_NAME;
+    }
+    return student.forumName || DEFAULT_FORUM_NAME;
+  });
+  const setForumName = (val: string) => {
+    setForumNameState(val);
+    if (typeof window !== 'undefined') localStorage.setItem('elite_track_onboarding_forum', val);
+  };
+
   const setRollNo = (val: string) => {
     setRollNoState(val);
-    if (typeof window !== 'undefined') localStorage.setItem('elite_track_onboarding_rollno', val);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('elite_track_onboarding_rollno', val);
+      if (localStorage.getItem('elite_track_onboarding_batch_manual') !== 'true') {
+        const inferred = inferBatchYearFromRollNo(val);
+        if (inferred) setBatchYear(inferred, false);
+      }
+    }
   };
 
   const [department, setDepartmentState] = useState(() => {
@@ -439,6 +477,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       name: name.trim() || student.name,
       rollNo: rollNo.trim() || student.rollNo,
       department,
+      batchYear,
+      forumName,
       careerObjective: careerObjective.trim() || student.careerObjective,
       whatsappNumber: whatsappNumber.trim(),
       whatsappConsent,
@@ -452,6 +492,9 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       localStorage.removeItem('elite_track_onboarding_step');
       localStorage.removeItem('elite_track_onboarding_name');
       localStorage.removeItem('elite_track_onboarding_rollno');
+      localStorage.removeItem('elite_track_onboarding_batch');
+      localStorage.removeItem('elite_track_onboarding_batch_manual');
+      localStorage.removeItem('elite_track_onboarding_forum');
       localStorage.removeItem('elite_track_onboarding_dept');
       localStorage.removeItem('elite_track_onboarding_career');
       localStorage.removeItem('elite_track_draft_lc');
@@ -665,6 +708,10 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         setName={setName}
         rollNo={rollNo}
         setRollNo={setRollNo}
+        batchYear={batchYear}
+        setBatchYear={(val) => setBatchYear(val, true)}
+        forumName={forumName}
+        setForumName={setForumName}
         department={department}
         setDepartment={setDepartment}
         careerObjective={careerObjective}

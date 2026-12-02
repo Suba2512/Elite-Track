@@ -29,8 +29,17 @@ import {
 import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types';
 import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
+import { BatchScopeBar } from '../common/BatchScopeBar';
 import { BrandLogo } from '../common/BrandLogo';
 import { createMentorDirective } from '../../utils/supabaseDataService';
+import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
+import {
+  formatBatchShortLabel,
+  getAvailableBatches,
+  getAvailableForums,
+  getStudentForumName,
+  matchesBatchAndForum,
+} from '../../utils/batchUtils';
 
 interface PrincipalWorkspaceProps {
   principalName: string;
@@ -62,6 +71,8 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
     'overview' | 'leaderboard' | 'students' | 'departments' | 'placement' | 'governance' | 'opportunities' | 'reports'
   >('overview');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('All');
+  const [selectedBatch, setSelectedBatch] = useState<string>('All');
+  const [selectedForum, setSelectedForum] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
 
@@ -71,6 +82,8 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
   const [cmdDesc, setCmdDesc] = useState('');
   const [cmdDueDate, setCmdDueDate] = useState('');
   const [cmdTargetDept, setCmdTargetDept] = useState<'All' | 'CSE' | 'IT' | 'AI&DS'>('All');
+  const [cmdTargetBatch, setCmdTargetBatch] = useState<string>('All');
+  const [cmdTargetForum, setCmdTargetForum] = useState<string>('All');
   const [cmdTargetStudent, setCmdTargetStudent] = useState<string>('');
   const [isSubmittingCmd, setIsSubmittingCmd] = useState(false);
 
@@ -94,9 +107,14 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
     return dept.toUpperCase();
   };
 
+  // Scope institutional roster by selected Batch & Forum
+  const batchScopedStudents = students.filter((s) =>
+    matchesBatchAndForum(s, selectedBatch, selectedForum)
+  );
+
   // Department metrics calculation
   const deptStats = departments.map((dept) => {
-    const deptStudents = students.filter((s) => normalizeDept(s.department) === dept);
+    const deptStudents = batchScopedStudents.filter((s) => normalizeDept(s.department) === dept);
     const totalSolved = deptStudents.reduce((acc, s) => acc + (s.totalSolved || 0), 0);
     const avgSolved = deptStudents.length > 0 ? Math.round(totalSolved / deptStudents.length) : 0;
     const placementReadyCount = deptStudents.filter((s) => (s.totalSolved || 0) >= 300).length;
@@ -114,14 +132,14 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
     };
   });
 
-  const totalStudents = students.length;
-  const totalSolvedInstitution = students.reduce((acc, s) => acc + (s.totalSolved || 0), 0);
+  const totalStudents = batchScopedStudents.length;
+  const totalSolvedInstitution = batchScopedStudents.reduce((acc, s) => acc + (s.totalSolved || 0), 0);
   const avgSolvedInstitution = totalStudents > 0 ? Math.round(totalSolvedInstitution / totalStudents) : 0;
-  const totalPlacementReady = students.filter((s) => (s.totalSolved || 0) >= 300).length;
-  const totalInProgress = students.filter((s) => (s.totalSolved || 0) >= 100 && (s.totalSolved || 0) < 300).length;
-  const totalNeedsIntervention = students.filter((s) => (s.totalSolved || 0) < 100).length;
+  const totalPlacementReady = batchScopedStudents.filter((s) => (s.totalSolved || 0) >= 300).length;
+  const totalInProgress = batchScopedStudents.filter((s) => (s.totalSolved || 0) >= 100 && (s.totalSolved || 0) < 300).length;
+  const totalNeedsIntervention = batchScopedStudents.filter((s) => (s.totalSolved || 0) < 100).length;
 
-  const filteredStudents = students.filter((s) => {
+  const filteredStudents = batchScopedStudents.filter((s) => {
     const norm = normalizeDept(s.department);
     const matchesDept = selectedDeptFilter === 'All' || norm === selectedDeptFilter;
     const matchesSearch =
@@ -149,6 +167,8 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
         targetType: cmdTargetStudent ? 'individual' : cmdTargetDept === 'All' ? 'all' : 'department',
         targetDepartment: cmdTargetDept === 'All' ? undefined : cmdTargetDept,
         targetStudentId: cmdTargetStudent || undefined,
+        targetBatchYear: cmdTargetBatch,
+        targetForumName: cmdTargetForum,
       });
 
       if (ok) {
@@ -251,10 +271,14 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => {
+              exportConsolidatedBatchWorkbook(batchScopedStudents, commands, {
+                batchYear: selectedBatch,
+                forumName: selectedForum,
+              });
               onTriggerToast(
-                'info',
-                'Institutional Report Generated',
-                'Consolidated executive report ready for academic audit.'
+                'success',
+                'Institutional Audit Exported',
+                `Exported Excel workbook for ${selectedBatch === 'All' ? 'All Batches' : `Batch ${selectedBatch}`}.`
               );
             }}
             className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-black/60 text-white hover:bg-slate-800 border border-slate-700/60 text-xs font-bold transition-all flex items-center gap-2 shadow-sm cursor-pointer"
@@ -270,7 +294,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
         {[
           { id: 'overview' as const, label: 'Institution Overview' },
           { id: 'leaderboard' as const, label: 'Batch Leaderboard' },
-          { id: 'students' as const, label: `Students Roster (${students.length})` },
+          { id: 'students' as const, label: `Students Roster (${batchScopedStudents.length})` },
           { id: 'departments' as const, label: 'Department Analytics' },
           { id: 'placement' as const, label: 'Placement Readiness' },
           { id: 'governance' as const, label: `Directives (${commands.length})` },
@@ -291,6 +315,16 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           </button>
         ))}
       </div>
+
+      <BatchScopeBar
+        students={students}
+        selectedBatch={selectedBatch}
+        onChangeBatch={setSelectedBatch}
+        selectedForum={selectedForum}
+        onChangeForum={setSelectedForum}
+        scopedCount={batchScopedStudents.length}
+        labelPrefix="Institutional Cohort Filter"
+      />
 
       {/* Tab 1: Institution Overview */}
       {activeTab === 'overview' && (
@@ -408,6 +442,8 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           students={students}
           commands={commands}
           defaultDepartment="All"
+          defaultBatchYear={selectedBatch}
+          defaultForumName={selectedForum}
           onSelectStudent={(s) => setSelectedStudent(s)}
           onIssueDirectiveToStudent={(s) => {
             setCmdTargetStudent(s.id);
@@ -482,7 +518,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                       <th className="py-3 px-4 font-semibold">Student Name</th>
                       <th className="py-3 px-4 font-semibold">Roll No</th>
                       <th className="py-3 px-4 font-semibold">Dept</th>
-                      <th className="py-3 px-4 font-semibold">Year</th>
+                      <th className="py-3 px-4 font-semibold">Batch & Forum</th>
                       <th className="py-3 px-4 font-semibold">Solved Problems</th>
                       <th className="py-3 px-4 font-semibold">Platforms</th>
                       <th className="py-3 px-4 font-semibold">Readiness Status</th>
@@ -509,7 +545,14 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                         <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300">
                           {normalizeDept(s.department)}
                         </td>
-                        <td className="py-3 px-4 text-slate-500">{s.yearOfStudy ? `Year ${s.yearOfStudy}` : '—'}</td>
+                        <td className="py-3 px-4">
+                          <span className="inline-block px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-bold">
+                            {formatBatchShortLabel(s.batchYear, s.rollNo)}
+                          </span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5">
+                            {getStudentForumName(s)}
+                          </span>
+                        </td>
                         <td className="py-3 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
                           {s.totalSolved || 0}
                         </td>
@@ -884,7 +927,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                     {selectedStudent.name}
                   </h3>
                   <p className="text-xs text-slate-500 font-mono">
-                    {selectedStudent.rollNo} · {normalizeDept(selectedStudent.department)} · Year {selectedStudent.yearOfStudy || 4}
+                    {selectedStudent.rollNo} · {normalizeDept(selectedStudent.department)} · {formatBatchShortLabel(selectedStudent.batchYear, selectedStudent.rollNo)} · {getStudentForumName(selectedStudent)}
                   </p>
                 </div>
               </div>
@@ -1056,6 +1099,44 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                   <option value="IT">Information Technology (IT)</option>
                   <option value="AI&DS">Artificial Intelligence & Data Science (AI&DS)</option>
                 </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Batch
+                  </label>
+                  <select
+                    value={cmdTargetBatch}
+                    onChange={(e) => setCmdTargetBatch(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  >
+                    <option value="All">All Batches</option>
+                    {getAvailableBatches(students).map((b) => (
+                      <option key={b} value={b}>
+                        Batch {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Forum
+                  </label>
+                  <select
+                    value={cmdTargetForum}
+                    onChange={(e) => setCmdTargetForum(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  >
+                    <option value="All">All Forums</option>
+                    {getAvailableForums(students).map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>

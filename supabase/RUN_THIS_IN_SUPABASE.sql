@@ -29,16 +29,47 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
--- 3. ENSURE APPROVED_USERS HAS DEPARTMENT COLUMN
+-- 3. ENSURE APPROVED_USERS HAS DEPARTMENT, BATCH_YEAR & FORUM_NAME COLUMNS
 ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS department TEXT;
+ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS batch_year TEXT;
+ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS forum_name TEXT;
 
--- 4. ENSURE PROFILES HAS ALL INSTITUTIONAL FIELDS
+-- 4. COHORTS / FORUMS REGISTRY & PROFILES INSTITUTIONAL FIELDS
+CREATE TABLE IF NOT EXISTS public.cohorts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    batch_year TEXT NOT NULL,
+    forum_name TEXT NOT NULL DEFAULT 'Elite Placement Forum',
+    department_scope TEXT DEFAULT 'All',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    archived_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (batch_year, forum_name)
+);
+
+INSERT INTO public.cohorts (name, batch_year, forum_name, department_scope, is_active) VALUES
+  ('Elite Placement Forum · Batch 2026', '2022 - 2026', 'Elite Placement Forum', 'All', TRUE),
+  ('Elite Placement Forum · Batch 2027', '2023 - 2027', 'Elite Placement Forum', 'All', TRUE),
+  ('Upcoming Forum · Batch 2028', '2024 - 2028', 'Elite Placement Forum', 'All', TRUE),
+  ('Junior Coding Forum · Batch 2028', '2024 - 2028', 'Junior Coding Forum', 'All', TRUE)
+ON CONFLICT (batch_year, forum_name) DO NOTHING;
+
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS degree TEXT DEFAULT 'B.E.';
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS batch_year TEXT DEFAULT '2022 - 2026';
+ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS forum_name TEXT DEFAULT 'Elite Placement Forum';
+ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS cohort_id UUID REFERENCES public.cohorts(id) ON DELETE SET NULL;
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS academic_cgpa NUMERIC DEFAULT 0;
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS technical_achievements TEXT;
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS whatsapp_verified BOOLEAN DEFAULT FALSE;
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS roll_no TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_profiles_batch_forum ON public.profiles(batch_year, forum_name);
+
+-- Ensure commands can scope by department, batch_year, and forum_name
+ALTER TABLE IF EXISTS public.commands ADD COLUMN IF NOT EXISTS target_department TEXT;
+ALTER TABLE IF EXISTS public.commands ADD COLUMN IF NOT EXISTS target_student_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
+ALTER TABLE IF EXISTS public.commands ADD COLUMN IF NOT EXISTS target_batch_year TEXT DEFAULT 'All';
+ALTER TABLE IF EXISTS public.commands ADD COLUMN IF NOT EXISTS target_forum_name TEXT DEFAULT 'All';
 
 -- 5. ACADEMIC RECORDS (Semester GPA, CGPA & Academic Standing)
 CREATE TABLE IF NOT EXISTS public.academic_records (
@@ -221,6 +252,8 @@ DECLARE
   v_role public.profiles.role%TYPE := 'student';
   v_name TEXT;
   v_dept TEXT := 'Computer Science & Engineering';
+  v_batch TEXT := '2022 - 2026';
+  v_forum TEXT := 'Elite Placement Forum';
 BEGIN
   -- Extract real full name dynamically from Google OAuth account metadata
   v_name := COALESCE(
@@ -237,15 +270,28 @@ BEGIN
   IF FOUND THEN
     v_role := v_approved.role;
     v_dept := COALESCE(v_approved.department, 'Administration');
+    v_batch := COALESCE(v_approved.batch_year, '2022 - 2026');
+    v_forum := COALESCE(v_approved.forum_name, 'Elite Placement Forum');
   ELSE
-    -- Standard student registration
+    -- Standard student registration (detect batch from email prefix if numeric, e.g. 23cse001@...)
     v_role := 'student';
     v_dept := COALESCE(NEW.raw_user_meta_data->>'department', 'Computer Science & Engineering');
+    v_batch := COALESCE(
+      NEW.raw_user_meta_data->>'batch_year',
+      CASE
+        WHEN split_part(NEW.email, '@', 1) ~ '^22' THEN '2022 - 2026'
+        WHEN split_part(NEW.email, '@', 1) ~ '^23' THEN '2023 - 2027'
+        WHEN split_part(NEW.email, '@', 1) ~ '^24' THEN '2024 - 2028'
+        WHEN split_part(NEW.email, '@', 1) ~ '^25' THEN '2025 - 2029'
+        ELSE '2022 - 2026'
+      END
+    );
+    v_forum := COALESCE(NEW.raw_user_meta_data->>'forum_name', 'Elite Placement Forum');
   END IF;
 
   -- 2. Insert or update the profile row in public.profiles with real Google name
   INSERT INTO public.profiles (
-    id, email, role, full_name, avatar_url, department,
+    id, email, role, full_name, avatar_url, department, batch_year, forum_name,
     onboarding_completed, whatsapp_opt_in, created_at, updated_at
   ) VALUES (
     NEW.id,
@@ -254,6 +300,8 @@ BEGIN
     v_name,
     NEW.raw_user_meta_data->>'avatar_url',
     v_dept,
+    v_batch,
+    v_forum,
     CASE WHEN v_role IN ('faculty', 'hod', 'principal', 'super_admin') THEN TRUE ELSE FALSE END,
     FALSE,
     NOW(),
