@@ -35,9 +35,17 @@
     cursor: default;
   }
 
-  /* Solid application cursor: static text, cards, and labels stay as solid arrow pointer */
+  /* Solid application cursor & zero stray typing carets on non-editable UI */
   html,
   body,
+  main,
+  article,
+  section,
+  aside,
+  header,
+  nav,
+  footer,
+  div,
   h1,
   h2,
   h3,
@@ -47,47 +55,69 @@
   p,
   span,
   label,
+  strong,
+  b,
+  em,
+  i,
+  small,
+  ul,
+  ol,
+  li,
+  dl,
+  dt,
+  dd,
   table,
+  thead,
+  tbody,
   tr,
   th,
   td,
-  div,
-  section,
-  header,
-  nav,
-  aside,
-  footer {
+  figure,
+  figcaption,
+  code,
+  pre,
+  svg,
+  img {
     cursor: default;
-  }
-
-  /* Prevent text-selection highlight caret on static headings and UI controls */
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
-  label,
-  header,
-  nav,
-  button,
-  [role="button"],
-  .select-none {
+    caret-color: transparent;
     user-select: none;
     -webkit-user-select: none;
   }
 
-  /* Only actual editable text inputs and textareas show the text I-beam cursor */
+  /* Prevent text-selection highlight caret on static headings and UI controls */
+  button,
+  [role="button"],
+  .select-none {
+    caret-color: transparent !important;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Explicitly opt-in text selection without showing an insertion caret */
+  .select-text {
+    cursor: text !important;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    caret-color: transparent !important;
+  }
+
+  /* Only actual editable text inputs and textareas show the text I-beam cursor & blinking caret */
   input[type="text"],
   input[type="email"],
   input[type="password"],
   input[type="number"],
   input[type="search"],
   input[type="tel"],
+  input[type="url"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input:not([type]),
   textarea,
   [contenteditable="true"],
   .cursor-text {
     cursor: text !important;
+    caret-color: auto !important;
     user-select: text !important;
     -webkit-user-select: text !important;
   }
@@ -102,8 +132,21 @@
   input[type="radio"],
   input[type="submit"],
   input[type="button"],
-  .cursor-interactive {
+  .cursor-interactive,
+  .cursor-pointer {
     cursor: pointer !important;
+    caret-color: transparent !important;
+  }
+
+  /* Ensure child spans, icons, and text inside interactive controls inherit the hand pointer */
+  button *,
+  [role="button"] *,
+  a:not(.brand-title) *,
+  summary *,
+  .cursor-interactive *,
+  .cursor-pointer * {
+    cursor: inherit !important;
+    caret-color: transparent !important;
   }
 
   /* Micro-interaction: tactile lift on hover and spring press on click */
@@ -424,6 +467,10 @@ input[type="password"],
 input[type="number"],
 input[type="search"],
 input[type="tel"],
+input[type="url"],
+input[type="date"],
+input[type="datetime-local"],
+input:not([type]),
 textarea,
 select {
   background: rgba(255, 255, 255, 0.85) !important;
@@ -442,6 +489,10 @@ select {
 .dark input[type="number"],
 .dark input[type="search"],
 .dark input[type="tel"],
+.dark input[type="url"],
+.dark input[type="date"],
+.dark input[type="datetime-local"],
+.dark input:not([type]),
 .dark textarea,
 .dark select {
   background: rgba(12, 12, 16, 0.85) !important;
