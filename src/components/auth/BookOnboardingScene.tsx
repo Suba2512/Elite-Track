@@ -14,7 +14,7 @@ import {
   Bell,
   Sparkles,
 } from 'lucide-react';
-import { CodingPlatformProfile } from '../../types';
+import { PlatformSyncPreview } from '../../types';
 import { BrandLogo } from '../common/BrandLogo';
 import {
   DEFAULT_BATCH_YEAR,
@@ -48,8 +48,8 @@ interface BookOnboardingSceneProps {
   careerObjective: string;
   setCareerObjective: (val: string) => void;
   platformsList: PlatformItem[];
-  platformSyncData: Record<string, CodingPlatformProfile>;
-  setPlatformSyncData: React.Dispatch<React.SetStateAction<Record<string, CodingPlatformProfile>>>;
+  platformSyncData: Record<string, PlatformSyncPreview>;
+  setPlatformSyncData: React.Dispatch<React.SetStateAction<Record<string, PlatformSyncPreview>>>;
   checkingPlatform: string | null;
   handleVerifyPlatform: (name: string, url: string) => void;
   inAppEnabled: boolean;

@@ -234,7 +234,7 @@ test('calculateStudentOverallScore follows transparent weighted formula', () => 
   };
   // (100*1) + (50*3) + (10*5) + (60*4) + (40*1) + (14*5)
   // 100 + 150 + 50 + 240 + 40 + 70 = 650
-  assert.equal(calculateStudentOverallScore(student), 650);
+  assert.equal(calculateStudentOverallScore(student as any), 650);
 });
 
 test('computeLeaderboard ranks students accurately and assigns podium badges', () => {
@@ -277,7 +277,7 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
   };
 
   // ECE is excluded - only s1 and s2 are included
-  const ranked = computeLeaderboard([s2, s3Ece, s1], { dimension: 'overall' });
+  const ranked = computeLeaderboard([s2, s3Ece, s1] as any, { dimension: 'overall' });
   assert.equal(ranked.length, 2);
   assert.equal(ranked[0].student.id, 's1');
   assert.equal(ranked[0].rank, 1);
@@ -287,7 +287,7 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
   assert.equal(ranked[1].badge, 'silver');
 
   // Department filter
-  const itOnly = computeLeaderboard([s1, s2, s3Ece], { department: 'Information Technology' });
+  const itOnly = computeLeaderboard([s1, s2, s3Ece] as any, { department: 'Information Technology' });
   assert.equal(itOnly.length, 1);
   assert.equal(itOnly[0].student.id, 's2');
 });

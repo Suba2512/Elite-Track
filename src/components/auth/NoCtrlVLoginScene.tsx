@@ -60,14 +60,19 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
 
   return (
     <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 pt-16 pb-4 sm:pb-6 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
-      {/* Ambient Fluid Glows for Liquid Glass Refraction */}
+      {/* Ambient Fluid Glows for Liquid Glass Refraction (Zero-Blur Radial Gradients) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div
-          className="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[680px] rounded-full bg-gradient-to-b from-amber-500/18 via-yellow-600/8 to-transparent blur-[140px] animate-pulse"
-          style={{ animationDuration: '7s' }}
+          className="absolute -top-32 left-1/2 -translate-x-1/2 w-[760px] h-[760px] rounded-full"
+          style={{
+            background: 'radial-gradient(circle, rgba(245,158,11,0.16) 0%, rgba(202,138,4,0.06) 45%, transparent 72%)',
+          }}
         />
         <div
-          className="absolute bottom-[-100px] left-1/4 w-[500px] h-[500px] rounded-full bg-amber-600/12 blur-[120px]"
+          className="absolute bottom-[-100px] left-1/4 w-[580px] h-[580px] rounded-full"
+          style={{
+            background: 'radial-gradient(circle, rgba(217,119,6,0.12) 0%, transparent 70%)',
+          }}
         />
       </div>
 
@@ -106,13 +111,13 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
       >
         {/* 3D Mechanical Keyboard Deck */}
         <div
-          className="w-full transition-all duration-[2800ms] ease-[cubic-bezier(0.2,1,0.35,1)] select-none pointer-events-none"
+          className="w-full transition-all duration-[2200ms] ease-[cubic-bezier(0.2,1,0.35,1)] select-none pointer-events-none"
           style={{
             transform: isZoomedOut
               ? 'scale(1) translateY(0) rotateX(10deg)'
-              : 'scale(2.4) translateY(24%) rotateX(16deg)',
-            opacity: isZoomedOut ? 1 : 0.65,
-            filter: isZoomedOut ? 'blur(0px)' : 'blur(2px)',
+              : 'scale(2.1) translateY(20%) rotateX(14deg)',
+            opacity: isZoomedOut ? 1 : 0.72,
+            willChange: 'transform, opacity',
           }}
         >
           {/* Mechanical Keyboard Chassis */}

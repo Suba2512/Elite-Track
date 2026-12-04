@@ -1005,9 +1005,9 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                               </span>
                             )}
                           </div>
-                          {p.profileUrl && (
+                          {p.url && (
                             <a
-                              href={p.profileUrl}
+                              href={p.url}
                               target="_blank"
                               rel="noreferrer"
                               className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500"

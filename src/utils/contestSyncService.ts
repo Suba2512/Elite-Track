@@ -4,6 +4,39 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 const LOCAL_CONTEST_KEY = 'elite_track_persistent_contests';
 const LOCAL_REMINDER_KEY = 'elite_track_contest_reminders';
 
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = 3500): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Synchronous instant snapshot from localStorage or recurring schedule so UI never blocks.
+ */
+export function getInstantContestsSnapshot(): PersistentContest[] {
+  if (typeof window !== 'undefined') {
+    const stored = localStorage.getItem(LOCAL_CONTEST_KEY);
+    if (stored) {
+      try {
+        const parsed: PersistentContest[] = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((c) => ({
+            ...c,
+            status: determineContestStatus(c.startTime, c.endTime),
+          }));
+        }
+      } catch {
+        // Ignore malformed local cache
+      }
+    }
+  }
+  return generateRecurringContests();
+}
+
 /**
  * Calculates current contest status based on start and end timestamps.
  * Preserves historical records as 'completed'.
@@ -28,32 +61,76 @@ export async function fetchLiveContestsFromAPIs(): Promise<PersistentContest[]> 
   const contests: PersistentContest[] = [];
   const now = new Date();
 
-  // 1. Codeforces Contests
-  try {
-    const res = await fetch('https://codeforces.com/api/contest.list?gym=false', {
-      headers: { Accept: 'application/json' },
-    });
-    if (res.ok) {
-      const json = await res.json();
-      if (json.status === 'OK' && Array.isArray(json.result)) {
-        // Take upcoming, ongoing, and recently completed (last 10 days)
-        const cfContests = json.result.filter((c: any) => {
-          if (c.phase === 'BEFORE' || c.phase === 'CODING') return true;
-          if (c.startTimeSeconds && Date.now() - c.startTimeSeconds * 1000 < 10 * 86400000) return true;
-          return false;
-        });
+  const cfPromise = (async () => {
+    try {
+      const res = await fetchWithTimeout('https://codeforces.com/api/contest.list?gym=false', {
+        headers: { Accept: 'application/json' },
+      }, 3500);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.status === 'OK' && Array.isArray(json.result)) {
+          const cfContests = json.result.filter((c: any) => {
+            if (c.phase === 'BEFORE' || c.phase === 'CODING') return true;
+            if (c.startTimeSeconds && Date.now() - c.startTimeSeconds * 1000 < 10 * 86400000) return true;
+            return false;
+          });
 
-        for (const c of cfContests.slice(0, 15)) {
-          const startTime = new Date(c.startTimeSeconds * 1000).toISOString();
-          const endTime = new Date((c.startTimeSeconds + c.durationSeconds) * 1000).toISOString();
-          const durationMinutes = Math.round(c.durationSeconds / 60);
+          for (const c of cfContests.slice(0, 15)) {
+            const startTime = new Date(c.startTimeSeconds * 1000).toISOString();
+            const endTime = new Date((c.startTimeSeconds + c.durationSeconds) * 1000).toISOString();
+            const durationMinutes = Math.round(c.durationSeconds / 60);
+
+            contests.push({
+              id: `cf-${c.id}`,
+              externalId: String(c.id),
+              platform: 'Codeforces',
+              title: c.name,
+              url: `https://codeforces.com/contest/${c.id}`,
+              startTime,
+              endTime,
+              durationMinutes,
+              status: determineContestStatus(startTime, endTime),
+              lastSyncedAt: now.toISOString(),
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[ContestSync] Codeforces sync failed, using cached/stored:', err);
+    }
+  })();
+
+  const lcPromise = (async () => {
+    try {
+      const query = `
+        query upcomingContests {
+          topTwoContests {
+            title
+            titleSlug
+            startTime
+            duration
+          }
+        }
+      `;
+      const res = await fetchWithTimeout('https://leetcode.com/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query }),
+      }, 3500);
+      if (res.ok) {
+        const json = await res.json();
+        const topTwo = json.data?.topTwoContests || [];
+        for (const lc of topTwo) {
+          const startTime = new Date(lc.startTime * 1000).toISOString();
+          const endTime = new Date((lc.startTime + lc.duration) * 1000).toISOString();
+          const durationMinutes = Math.round(lc.duration / 60);
 
           contests.push({
-            id: `cf-${c.id}`,
-            externalId: String(c.id),
-            platform: 'Codeforces',
-            title: c.name,
-            url: `https://codeforces.com/contest/${c.id}`,
+            id: `lc-${lc.titleSlug}`,
+            externalId: lc.titleSlug,
+            platform: 'LeetCode',
+            title: lc.title,
+            url: `https://leetcode.com/contest/${lc.titleSlug}`,
             startTime,
             endTime,
             durationMinutes,
@@ -62,87 +139,47 @@ export async function fetchLiveContestsFromAPIs(): Promise<PersistentContest[]> 
           });
         }
       }
+    } catch (err) {
+      console.warn('[ContestSync] LeetCode sync failed, using cached/stored:', err);
     }
-  } catch (err) {
-    console.warn('[ContestSync] Codeforces sync failed, using cached/stored:', err);
-  }
+  })();
 
-  // 2. LeetCode Weekly / Biweekly Contests
-  try {
-    const query = `
-      query upcomingContests {
-        topTwoContests {
-          title
-          titleSlug
-          startTime
-          duration
+  const ccPromise = (async () => {
+    try {
+      const res = await fetchWithTimeout('https://www.codechef.com/api/list/contests/all?sort_by=START&sorting_order=asc&offset=0&mode=all', {
+        headers: { Accept: 'application/json' },
+      }, 3500);
+      if (res.ok) {
+        const json = await res.json();
+        const future = json.future_contests || [];
+        const present = json.present_contests || [];
+        const combined = [...present, ...future];
+
+        for (const cc of combined.slice(0, 10)) {
+          const start = new Date(cc.contest_start_date_iso || cc.contest_start_date).toISOString();
+          const end = new Date(cc.contest_end_date_iso || cc.contest_end_date).toISOString();
+          const durationMinutes = parseInt(cc.contest_duration, 10) || 120;
+
+          contests.push({
+            id: `cc-${cc.contest_code}`,
+            externalId: cc.contest_code,
+            platform: 'CodeChef',
+            title: cc.contest_name,
+            url: `https://www.codechef.com/${cc.contest_code}`,
+            startTime: start,
+            endTime: end,
+            durationMinutes,
+            status: determineContestStatus(start, end),
+            lastSyncedAt: now.toISOString(),
+          });
         }
       }
-    `;
-    const res = await fetch('https://leetcode.com/graphql', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      const topTwo = json.data?.topTwoContests || [];
-      for (const lc of topTwo) {
-        const startTime = new Date(lc.startTime * 1000).toISOString();
-        const endTime = new Date((lc.startTime + lc.duration) * 1000).toISOString();
-        const durationMinutes = Math.round(lc.duration / 60);
-
-        contests.push({
-          id: `lc-${lc.titleSlug}`,
-          externalId: lc.titleSlug,
-          platform: 'LeetCode',
-          title: lc.title,
-          url: `https://leetcode.com/contest/${lc.titleSlug}`,
-          startTime,
-          endTime,
-          durationMinutes,
-          status: determineContestStatus(startTime, endTime),
-          lastSyncedAt: now.toISOString(),
-        });
-      }
+    } catch (err) {
+      console.warn('[ContestSync] CodeChef sync failed, using cached/stored:', err);
     }
-  } catch (err) {
-    console.warn('[ContestSync] LeetCode sync failed, using cached/stored:', err);
-  }
+  })();
 
-  // 3. CodeChef Starters Contests
-  try {
-    const res = await fetch('https://www.codechef.com/api/list/contests/all?sort_by=START&sorting_order=asc&offset=0&mode=all', {
-      headers: { Accept: 'application/json' },
-    });
-    if (res.ok) {
-      const json = await res.json();
-      const future = json.future_contests || [];
-      const present = json.present_contests || [];
-      const combined = [...present, ...future];
-
-      for (const cc of combined.slice(0, 10)) {
-        const start = new Date(cc.contest_start_date_iso || cc.contest_start_date).toISOString();
-        const end = new Date(cc.contest_end_date_iso || cc.contest_end_date).toISOString();
-        const durationMinutes = parseInt(cc.contest_duration, 10) || 120;
-
-        contests.push({
-          id: `cc-${cc.contest_code}`,
-          externalId: cc.contest_code,
-          platform: 'CodeChef',
-          title: cc.contest_name,
-          url: `https://www.codechef.com/${cc.contest_code}`,
-          startTime: start,
-          endTime: end,
-          durationMinutes,
-          status: determineContestStatus(start, end),
-          lastSyncedAt: now.toISOString(),
-        });
-      }
-    }
-  } catch (err) {
-    console.warn('[ContestSync] CodeChef sync failed, using cached/stored:', err);
-  }
+  await Promise.allSettled([cfPromise, lcPromise, ccPromise]);
 
   // 4. Merge universal recurring weekly schedules for LeetCode (Sundays 8:00 AM IST & alternate Sat 8:00 PM IST)
   // and CodeChef Starters (Wednesdays 8:00 PM IST) for December 2026 and surrounding months

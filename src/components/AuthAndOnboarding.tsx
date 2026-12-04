@@ -12,7 +12,7 @@ import {
   UserCheck,
   XCircle,
 } from 'lucide-react';
-import { AuthScreen, CodingPlatformProfile, StudentRecord, UserRole } from '../types';
+import { AuthScreen, CodingPlatformProfile, PlatformSyncPreview, StudentRecord, UserRole } from '../types';
 import { calculateProgressPercentage, calculateTotalSolvedAcrossPlatforms } from '../utils/logic';
 import {
   DEFAULT_BATCH_YEAR,
@@ -207,17 +207,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     if (typeof window !== 'undefined') localStorage.setItem('elite_track_draft_gh', val);
   };
   const [checkingPlatform, setCheckingPlatform] = useState<string | null>(null);
-  const [platformSyncData, setPlatformSyncData] = useState<Record<string, {
-    verified: boolean;
-    handle: string;
-    solvedCount: number;
-    easySolved?: number;
-    mediumSolved?: number;
-    hardSolved?: number;
-    rating?: number;
-    rank?: string;
-    message?: string;
-  }>>({});
+  const [platformSyncData, setPlatformSyncData] = useState<Record<string, PlatformSyncPreview>>({});
 
   // WhatsApp & Notifications
   const [inAppEnabled, setInAppEnabled] = useState(student.inAppNotifications);
@@ -260,8 +250,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       if (cleanEmail === 'smslgr2512@gmail.com') {
         try {
           if (isSupabaseConfigured) {
-            const { data, error } = await signInWithPasswordAuth(email, password);
-            if (!error && data?.user) {
+            const authData = await signInWithPasswordAuth(email, password);
+            if (authData?.user) {
               onTriggerToast('success', 'Super Admin Authenticated', 'Root governance session initialized.');
               onNavigateAuth('authenticated');
               return;
@@ -277,9 +267,8 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       }
 
       if (isSupabaseConfigured) {
-        const { data, error } = await signInWithPasswordAuth(email, password);
-        if (error) throw error;
-        if (data?.user) {
+        const authData = await signInWithPasswordAuth(email, password);
+        if (authData?.user) {
           onTriggerToast('success', 'Authentication Successful', 'Loading institutional workspace...');
           onNavigateAuth('authenticated');
         }
@@ -420,7 +409,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         url: lcUrl,
         solvedCount: lcData?.solvedCount ?? 0,
         secondaryLabel: 'Rank',
-        secondaryValue: lcData?.rank || 'Unrated',
+        secondaryValue: lcData?.rank != null ? String(lcData.rank) : 'Unrated',
         verificationType: lcData?.verified ? 'Auto-verified' : 'Self-reported',
         lastSynced: 'Just now',
         syncStatus: 'synced',

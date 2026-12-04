@@ -65,6 +65,18 @@ export type SystemStateScreen =
 
 export type ValidationStatus = 'idle' | 'checking' | 'found' | 'not-found' | 'private';
 
+export interface PlatformSyncPreview {
+  verified: boolean;
+  handle: string;
+  solvedCount: number;
+  easySolved?: number;
+  mediumSolved?: number;
+  hardSolved?: number;
+  rating?: number;
+  rank?: string | number;
+  message?: string;
+}
+
 export interface CodingPlatformProfile {
   id: string;
   platform: 'LeetCode' | 'Codeforces' | 'CodeChef' | 'GitHub' | string;
@@ -247,10 +259,13 @@ export interface ContestReminder {
   id: string;
   studentId: string;
   contestId: string;
-  reminderOffsetMinutes: 10 | 30 | 60 | 1440;
-  channel: 'in_app' | 'email';
-  scheduledAt: string;
-  status: 'pending' | 'delivered' | 'cancelled';
+  reminderOffsetMinutes?: 10 | 30 | 60 | 1440;
+  channel?: 'in_app' | 'email';
+  scheduledAt?: string;
+  status?: 'pending' | 'delivered' | 'cancelled';
+  reminderInterval?: '10m' | '30m' | '1h' | '1d';
+  reminderTime?: string;
+  dispatched?: boolean;
 }
 
 export interface ActivityNotification {
@@ -260,7 +275,7 @@ export interface ActivityNotification {
   message: string;
   timestamp: string;
   timeBucket: 'today' | 'earlier';
-  type: 'directive' | 'opportunity' | 'achievement' | 'contest_reminder' | 'announcement' | 'whatsapp';
+  type: 'directive' | 'command' | 'milestone' | 'opportunity' | 'achievement' | 'contest_reminder' | 'announcement' | 'whatsapp';
   unread: boolean;
   actionTab?: StudentTab;
 }

@@ -81,7 +81,7 @@ import {
   fetchLiveNotifications,
   createMentorDirective,
 } from './utils/supabaseDataService';
-import { syncContests, scheduleContestReminder } from './utils/contestSyncService';
+import { syncContests, scheduleContestReminder, getInstantContestsSnapshot } from './utils/contestSyncService';
 import {
   INITIAL_STUDENTS,
   INITIAL_COMMANDS,
@@ -206,6 +206,8 @@ export default function App() {
   };
 
   const loadedUserIdRef = useRef<string | null>(null);
+  const authInFlightUserIdRef = useRef<string | null>(null);
+  const isLoggingOutRef = useRef<boolean>(false);
 
   // Dedicated history-safe auth navigation (Pushes history so browser Back navigates between screens rather than exiting)
   const navigateToAuth = useCallback((next: AuthScreen) => {
@@ -262,22 +264,47 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [selectedOpportunity, selectedAchievement, quickReplyCommand, systemState, authScreen, studentTab]);
 
-  const handleLogout = async () => {
-    localStorage.removeItem('elite_track_auth');
-    localStorage.removeItem('elite_track_role');
-    localStorage.removeItem('elite_track_email');
-    localStorage.removeItem('elite_track_name');
-    localStorage.removeItem('elite_track_is_admin');
-    setIsAdminSession(false);
-    loadedUserIdRef.current = null;
-    if (supabase) {
-      await supabase.auth.signOut();
+  const resetLocalSessionState = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('elite_track_auth');
+      localStorage.removeItem('elite_track_role');
+      localStorage.removeItem('elite_track_email');
+      localStorage.removeItem('elite_track_name');
+      localStorage.removeItem('elite_track_is_admin');
+      localStorage.removeItem('elite_track_student_tab');
     }
+    setIsAdminSession(false);
+    setIsRoleSwitcherOpen(false);
+    setIsGlobalLoading(false);
+    loadedUserIdRef.current = null;
+    authInFlightUserIdRef.current = null;
     setAuthScreen('login');
     setStudents([]);
     setCommands([]);
     setOpportunities([]);
     setNotifications([]);
+  }, []);
+
+  const handleLogout = async () => {
+    if (isLoggingOutRef.current) return;
+    isLoggingOutRef.current = true;
+
+    // Update UI & clear local storage immediately so logout is instantaneous
+    resetLocalSessionState();
+
+    try {
+      if (supabase) {
+        // Race signOut against a short timeout so offline/network lag never freezes logout
+        await Promise.race([
+          supabase.auth.signOut({ scope: 'local' }),
+          new Promise((resolve) => setTimeout(resolve, 1500)),
+        ]);
+      }
+    } catch (err) {
+      console.warn('[App] Supabase signOut warning:', err);
+    } finally {
+      isLoggingOutRef.current = false;
+    }
   };
 
   // Load and refresh live data based on resolved user role
@@ -286,66 +313,80 @@ export default function App() {
       setIsGlobalLoading(true);
       setLoadingMessage('Loading student & placement data...');
     }
-    try {
-      if (userRole === 'student') {
-        let studentProfile: StudentRecord | null = null;
+
+    // Hydrate contests immediately from local cache / schedule without blocking UI
+    setPersistentContests(getInstantContestsSnapshot());
+
+    const fetchCoreData = async () => {
+      const profileOrBatchPromise = (async () => {
+        if (userRole === 'student') {
+          let studentProfile: StudentRecord | null = null;
+          if (userId) {
+            studentProfile = await fetchLiveStudentProfile(
+              userId,
+              localStorage.getItem('elite_track_email') || '',
+              localStorage.getItem('elite_track_name') || ''
+            );
+          }
+          if (!studentProfile || !studentProfile.rollNo) {
+            studentProfile = INITIAL_STUDENTS[0];
+          }
+          setCurrentStudent(studentProfile);
+          setStudents([studentProfile]);
+        } else if (userRole === 'faculty' || userRole === 'hod') {
+          let deptStudents = await fetchAllStudents(department);
+          if (!deptStudents || deptStudents.length === 0) {
+            deptStudents = INITIAL_STUDENTS;
+          }
+          setStudents(deptStudents);
+        } else if (userRole === 'principal' || userRole === 'super_admin') {
+          let allStudents = await fetchAllStudents();
+          if (!allStudents || allStudents.length === 0) {
+            allStudents = INITIAL_STUDENTS;
+          }
+          setStudents(allStudents);
+        }
+      })();
+
+      const commandsPromise = (async () => {
+        let liveCmds = await fetchLiveCommands(userRole === 'student' ? userId : undefined, department);
+        if (!liveCmds || liveCmds.length === 0) {
+          liveCmds = INITIAL_COMMANDS;
+        }
+        setCommands(liveCmds);
+      })();
+
+      const oppsPromise = (async () => {
+        let liveOpps = await fetchLiveOpportunities(userRole, userId);
+        if (!liveOpps || liveOpps.length === 0) {
+          liveOpps = INITIAL_OPPORTUNITIES;
+        }
+        setOpportunities(liveOpps);
+      })();
+
+      const notifsPromise = (async () => {
         if (userId) {
-          studentProfile = await fetchLiveStudentProfile(
-            userId,
-            localStorage.getItem('elite_track_email') || '',
-            localStorage.getItem('elite_track_name') || ''
-          );
+          const liveNotifs = await fetchLiveNotifications(userId);
+          setNotifications(liveNotifs && liveNotifs.length > 0 ? liveNotifs : INITIAL_NOTIFICATIONS);
+        } else {
+          setNotifications(INITIAL_NOTIFICATIONS);
         }
-        if (!studentProfile || !studentProfile.rollNo) {
-          studentProfile = INITIAL_STUDENTS[0];
-        }
-        setCurrentStudent(studentProfile);
-        setStudents([studentProfile]);
-      } else if (userRole === 'faculty') {
-        let studentBatch = await fetchAllStudents(department);
-        if (!studentBatch || studentBatch.length === 0) {
-          studentBatch = INITIAL_STUDENTS;
-        }
-        setStudents(studentBatch);
-      } else if (userRole === 'hod') {
-        let deptStudents = await fetchAllStudents(department);
-        if (!deptStudents || deptStudents.length === 0) {
-          deptStudents = INITIAL_STUDENTS;
-        }
-        setStudents(deptStudents);
-      } else if (userRole === 'principal' || userRole === 'super_admin') {
-        let allStudents = await fetchAllStudents();
-        if (!allStudents || allStudents.length === 0) {
-          allStudents = INITIAL_STUDENTS;
-        }
-        setStudents(allStudents);
-      }
+      })();
 
-      // Fetch live commands
-      let liveCmds = await fetchLiveCommands(userRole === 'student' ? userId : undefined, department);
-      if (!liveCmds || liveCmds.length === 0) {
-        liveCmds = INITIAL_COMMANDS;
-      }
-      setCommands(liveCmds);
+      await Promise.allSettled([
+        profileOrBatchPromise,
+        commandsPromise,
+        oppsPromise,
+        notifsPromise,
+      ]);
+    };
 
-      // Fetch live opportunities
-      let liveOpps = await fetchLiveOpportunities(userRole, userId);
-      if (!liveOpps || liveOpps.length === 0) {
-        liveOpps = INITIAL_OPPORTUNITIES;
-      }
-      setOpportunities(liveOpps);
-
-      // Sync persistent contests
-      const liveContests = await syncContests();
-      setPersistentContests(liveContests);
-
-      // Fetch real notifications
-      if (userId) {
-        const liveNotifs = await fetchLiveNotifications(userId);
-        setNotifications(liveNotifs && liveNotifs.length > 0 ? liveNotifs : INITIAL_NOTIFICATIONS);
-      } else {
-        setNotifications(INITIAL_NOTIFICATIONS);
-      }
+    try {
+      // Never allow blocking loading overlay to hang longer than 5 seconds
+      await Promise.race([
+        fetchCoreData(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
     } catch (err) {
       console.warn('[App] Error refreshing workspace data:', err);
     } finally {
@@ -353,6 +394,17 @@ export default function App() {
         setIsGlobalLoading(false);
       }
     }
+
+    // Refresh live contest APIs strictly in the background (never blocks app startup)
+    syncContests()
+      .then((liveContests) => {
+        if (liveContests && liveContests.length > 0) {
+          setPersistentContests(liveContests);
+        }
+      })
+      .catch((err) => {
+        console.warn('[App] Background contest sync skipped:', err);
+      });
   }, []);
 
   const [isRoleSwitcherOpen, setIsRoleSwitcherOpen] = useState(false);
@@ -435,44 +487,71 @@ export default function App() {
 
   // Handle authenticated user session
   const handleAuthUser = useCallback(async (user: any) => {
-    if (!user) return;
-    const isSameUser = loadedUserIdRef.current === user.id;
-    if (isSameUser) {
-      // User is already active in memory; do not reset forms, screens, or flash loading overlay on tab refocus!
+    if (!user || isLoggingOutRef.current) return;
+    if (loadedUserIdRef.current === user.id || authInFlightUserIdRef.current === user.id) {
+      // User is already loaded or loading; do not re-trigger on tab refocus!
       return;
     }
-    // Never wipe out an active preview session when Chrome refocuses the tab
+    // Never wipe out an active preview session when Chrome/Edge refocuses the tab
     if (loadedUserIdRef.current?.startsWith('preview-')) {
       return;
     }
-    loadedUserIdRef.current = user.id;
 
-    const identity = await resolveUserIdentity(user);
-    const isAdmin = identity.role === 'super_admin' || identity.email.toLowerCase() === 'smslgr2512@gmail.com';
+    authInFlightUserIdRef.current = user.id;
+    try {
+      const identity = await Promise.race([
+        resolveUserIdentity(user),
+        new Promise<Awaited<ReturnType<typeof resolveUserIdentity>>>((resolve) =>
+          setTimeout(() => {
+            const cleanEmail = (user.email || '').trim().toLowerCase();
+            resolve({
+              role: (localStorage.getItem('elite_track_role') as UserRole) || 'student',
+              name: user.user_metadata?.full_name || user.user_metadata?.name || cleanEmail.split('@')[0] || 'User',
+              fullName: user.user_metadata?.full_name || cleanEmail.split('@')[0] || 'User',
+              department: 'Computer Science & Engineering',
+              email: cleanEmail,
+              onboardingCompleted: true,
+            });
+          }, 4000)
+        ),
+      ]);
 
-    setRole(identity.role);
-    setUserName(identity.name);
-    setUserDept(identity.department || 'CSE');
-    setIsAdminSession(isAdmin);
+      if (isLoggingOutRef.current) return;
+      loadedUserIdRef.current = user.id;
 
-    localStorage.setItem('elite_track_role', identity.role);
-    localStorage.setItem('elite_track_email', identity.email);
-    localStorage.setItem('elite_track_name', identity.name);
-    if (isAdmin) {
-      localStorage.setItem('elite_track_is_admin', 'true');
-    } else {
-      localStorage.removeItem('elite_track_is_admin');
+      const isAdmin = identity.role === 'super_admin' || identity.email.toLowerCase() === 'smslgr2512@gmail.com';
+
+      setRole(identity.role);
+      setUserName(identity.name);
+      setUserDept(identity.department || 'CSE');
+      setIsAdminSession(isAdmin);
+
+      localStorage.setItem('elite_track_role', identity.role);
+      localStorage.setItem('elite_track_email', identity.email);
+      localStorage.setItem('elite_track_name', identity.name);
+      if (isAdmin) {
+        localStorage.setItem('elite_track_is_admin', 'true');
+      } else {
+        localStorage.removeItem('elite_track_is_admin');
+      }
+
+      if (identity.role === 'student' && !identity.onboardingCompleted) {
+        setAuthScreen('onboarding');
+        localStorage.setItem('elite_track_auth', 'onboarding');
+      } else {
+        setAuthScreen('authenticated');
+        localStorage.setItem('elite_track_auth', 'authenticated');
+      }
+
+      await loadWorkspaceData(identity.role, user.id, identity.department || 'CSE');
+    } catch (err) {
+      console.warn('[App] handleAuthUser error:', err);
+      setIsGlobalLoading(false);
+    } finally {
+      if (authInFlightUserIdRef.current === user.id) {
+        authInFlightUserIdRef.current = null;
+      }
     }
-
-    if (identity.role === 'student' && !identity.onboardingCompleted) {
-      setAuthScreen('onboarding');
-      localStorage.setItem('elite_track_auth', 'onboarding');
-    } else {
-      setAuthScreen('authenticated');
-      localStorage.setItem('elite_track_auth', 'authenticated');
-    }
-
-    await loadWorkspaceData(identity.role, user.id, identity.department || 'CSE');
   }, [loadWorkspaceData]);
 
   const handleAuthUserRef = useRef(handleAuthUser);
@@ -480,30 +559,66 @@ export default function App() {
     handleAuthUserRef.current = handleAuthUser;
   }, [handleAuthUser]);
 
-  // Listen for Supabase session & auth state changes (mounted once only, no focus thrashing)
+  const resetLocalSessionStateRef = useRef(resetLocalSessionState);
+  useEffect(() => {
+    resetLocalSessionStateRef.current = resetLocalSessionState;
+  }, [resetLocalSessionState]);
+
+  const loadWorkspaceDataRef = useRef(loadWorkspaceData);
+  useEffect(() => {
+    loadWorkspaceDataRef.current = loadWorkspaceData;
+  }, [loadWorkspaceData]);
+
+  // Listen for Supabase session & auth state changes (non-blocking, zero re-entrant loops)
   useEffect(() => {
     if (isSupabaseConfigured && supabase) {
       let isMounted = true;
 
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!isMounted) return;
-        if (session?.user && loadedUserIdRef.current !== session.user.id && !loadedUserIdRef.current?.startsWith('preview-')) {
-          handleAuthUserRef.current(session.user);
-        }
-      });
+      supabase.auth
+        .getSession()
+        .then(({ data: { session } }) => {
+          if (!isMounted || isLoggingOutRef.current) return;
+          if (session?.user) {
+            if (loadedUserIdRef.current !== session.user.id && !loadedUserIdRef.current?.startsWith('preview-')) {
+              handleAuthUserRef.current(session.user);
+            }
+          } else if (localStorage.getItem('elite_track_auth') === 'authenticated') {
+            const storedEmail = localStorage.getItem('elite_track_email');
+            const storedRole = (localStorage.getItem('elite_track_role') as UserRole) || 'student';
+            if (storedEmail) {
+              loadedUserIdRef.current = `preview-${storedRole}-CSE`;
+              loadWorkspaceDataRef.current(storedRole, undefined, 'CSE', true);
+            } else {
+              resetLocalSessionStateRef.current();
+            }
+          }
+        })
+        .catch(() => {
+          if (isMounted) setIsGlobalLoading(false);
+        });
 
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
         if (!isMounted) return;
-        // Do not reload or wipe out state when tab gains focus or on background token refresh
+        // Keep listener synchronous & defer async work so Supabase Auth lock never deadlocks
         if (event === 'SIGNED_IN' && session?.user) {
-          if (loadedUserIdRef.current !== session.user.id && !loadedUserIdRef.current?.startsWith('preview-')) {
-            await handleAuthUserRef.current(session.user);
+          if (
+            !isLoggingOutRef.current &&
+            loadedUserIdRef.current !== session.user.id &&
+            authInFlightUserIdRef.current !== session.user.id &&
+            !loadedUserIdRef.current?.startsWith('preview-')
+          ) {
+            setTimeout(() => {
+              if (isMounted && !isLoggingOutRef.current) {
+                handleAuthUserRef.current(session.user);
+              }
+            }, 0);
           }
         } else if (event === 'PASSWORD_RECOVERY') {
           setAuthScreen('reset-password');
         } else if (event === 'SIGNED_OUT') {
-          loadedUserIdRef.current = null;
-          handleLogout();
+          if (!isLoggingOutRef.current) {
+            resetLocalSessionStateRef.current();
+          }
         }
       });
 
@@ -511,6 +626,10 @@ export default function App() {
         isMounted = false;
         subscription.unsubscribe();
       };
+    } else if (localStorage.getItem('elite_track_auth') === 'authenticated') {
+      const storedRole = (localStorage.getItem('elite_track_role') as UserRole) || 'student';
+      loadedUserIdRef.current = `preview-${storedRole}-CSE`;
+      loadWorkspaceDataRef.current(storedRole, undefined, 'CSE', true);
     }
   }, []);
 
@@ -617,19 +736,25 @@ export default function App() {
 
   return (
     <div className="min-h-screen relative bg-[#F7F7FA] dark:bg-[#08080A] text-[#0F172A] dark:text-[#F8FAFC] transition-colors selection:bg-amber-500/30">
-      {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction (Amber Gold & Honey Topaz) */}
+      {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction (Zero-Blur Radial Gradients for 60fps Smoothness) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div
-          className="absolute -top-40 -left-40 w-[650px] h-[650px] rounded-full bg-gradient-to-br from-amber-500/20 via-yellow-600/10 to-transparent blur-[120px] dark:from-amber-500/25 dark:via-yellow-600/15 animate-pulse"
-          style={{ animationDuration: '8s' }}
+          className="absolute -top-40 -left-40 w-[680px] h-[680px] rounded-full opacity-70 dark:opacity-90"
+          style={{
+            background: 'radial-gradient(circle, rgba(245,158,11,0.16) 0%, rgba(202,138,4,0.06) 45%, transparent 72%)',
+          }}
         />
         <div
-          className="absolute top-1/4 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-bl from-amber-400/18 via-orange-500/10 to-transparent blur-[130px] dark:from-amber-400/20 dark:via-orange-500/15 animate-pulse"
-          style={{ animationDuration: '10s' }}
+          className="absolute top-1/4 -right-40 w-[620px] h-[620px] rounded-full opacity-65 dark:opacity-80"
+          style={{
+            background: 'radial-gradient(circle, rgba(251,191,36,0.14) 0%, rgba(249,115,22,0.05) 45%, transparent 72%)',
+          }}
         />
         <div
-          className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] rounded-full bg-gradient-to-tr from-amber-600/15 via-yellow-500/10 to-transparent blur-[140px] dark:from-amber-600/20 dark:via-yellow-500/15 animate-pulse"
-          style={{ animationDuration: '12s' }}
+          className="absolute -bottom-40 left-1/3 w-[720px] h-[720px] rounded-full opacity-60 dark:opacity-75"
+          style={{
+            background: 'radial-gradient(circle, rgba(217,119,6,0.13) 0%, rgba(234,179,8,0.05) 45%, transparent 72%)',
+          }}
         />
       </div>
 

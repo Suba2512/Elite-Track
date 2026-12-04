@@ -46,6 +46,32 @@ const SIZE_STYLES: Record<LogoSize, Record<LogoVariant, string>> = {
   },
 };
 
+// Shared singleton theme observer so multiple BrandLogo instances never spawn duplicate observers
+const themeListeners = new Set<(dark: boolean) => void>();
+let sharedObserver: MutationObserver | null = null;
+
+function subscribeSystemTheme(listener: (dark: boolean) => void): () => void {
+  if (typeof document === 'undefined') return () => {};
+  themeListeners.add(listener);
+  if (!sharedObserver) {
+    sharedObserver = new MutationObserver(() => {
+      const dark = document.documentElement.classList.contains('dark');
+      themeListeners.forEach((cb) => cb(dark));
+    });
+    sharedObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+  }
+  return () => {
+    themeListeners.delete(listener);
+    if (themeListeners.size === 0 && sharedObserver) {
+      sharedObserver.disconnect();
+      sharedObserver = null;
+    }
+  };
+}
+
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'horizontal',
   size = 'md',
@@ -62,28 +88,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     return true; // Default fallback
   });
 
-  // Observe existing <html> dark class toggle without duplicating state
+  // Subscribe to shared <html>.dark observer without duplicating state
   useEffect(() => {
-    const updateTheme = () => {
-      setIsSystemDark(document.documentElement.classList.contains('dark'));
-    };
-
-    updateTheme();
-
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-          updateTheme();
-        }
-      }
-    });
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-
-    return () => observer.disconnect();
+    setIsSystemDark(document.documentElement.classList.contains('dark'));
+    return subscribeSystemTheme(setIsSystemDark);
   }, []);
 
   const activeTheme =
@@ -99,12 +107,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const getAssetPath = (v: LogoVariant, t: 'dark' | 'light' | 'mono'): string => {
     if (t === 'mono') {
-      return '/brand/elite-track-symbol-mono.svg';
+      return '/brand/elite-track-symbol-mono.png';
     }
     if (v === 'symbol') {
       return t === 'dark'
-        ? '/brand/elite-track-symbol-dark.svg'
-        : '/brand/elite-track-symbol-light.svg';
+        ? '/brand/elite-track-symbol-dark.png'
+        : '/brand/elite-track-symbol-light.png';
     }
     if (v === 'stacked') {
       return t === 'dark'
