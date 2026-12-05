@@ -59,7 +59,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
   const row5 = ['__MISSING_CTRL__', 'Win', 'Alt', 'SPACEBAR', 'Alt', 'Fn', 'Ctrl'];
 
   return (
-    <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 pt-16 pb-4 sm:pb-6 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
+    <div className="dark-input-surface min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-4 pt-16 pb-4 sm:pb-6 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
       {/* Ambient Fluid Glows for Liquid Glass Refraction (Zero-Blur Radial Gradients) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div

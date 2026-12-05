@@ -124,7 +124,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
   ];
 
   return (
-    <div className="min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-3 sm:px-6 py-6 sm:py-10 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
+    <div className="dark-input-surface min-h-screen relative overflow-hidden flex flex-col justify-center items-center px-3 sm:px-6 py-6 sm:py-10 bg-[#07070A] text-slate-100 selection:bg-amber-500/30">
       {/* Ambient Lighting & Warm Fluid Glows */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div
