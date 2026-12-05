@@ -340,7 +340,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                         required
                         value={rollNo}
                         onChange={(e) => setRollNo(e.target.value)}
-                        placeholder="e.g. 22CS001 or 23CS045"
+                        placeholder="e.g. 25CS001 or 26CS045"
                         className="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs uppercase focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 placeholder:text-slate-600 transition-all"
                       />
                     </div>
@@ -363,7 +363,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                           ))}
                         </select>
                         <p className="text-[10px] text-slate-500 mt-1">
-                          Auto-detected from roll prefix (e.g. 23CS → 2023 - 2027)
+                          Auto-detected from roll prefix (e.g. 25CS → 2025 - 2029, 26CS → 2026 - 2030)
                         </p>
                       </div>
 

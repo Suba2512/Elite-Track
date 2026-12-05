@@ -16,20 +16,22 @@ CREATE TABLE IF NOT EXISTS public.cohorts (
     UNIQUE (batch_year, forum_name)
 );
 
--- Seed initial institutional cohorts (Current & Upcoming Batches)
+-- Seed initial institutional cohorts (Active 2025-2029 & Upcoming Junior Batches)
 INSERT INTO public.cohorts (name, batch_year, forum_name, department_scope, is_active) VALUES
-  ('Elite Placement Forum · Batch 2026', '2022 - 2026', 'Elite Placement Forum', 'All', TRUE),
-  ('Elite Placement Forum · Batch 2027', '2023 - 2027', 'Elite Placement Forum', 'All', TRUE),
-  ('Upcoming Forum · Batch 2028', '2024 - 2028', 'Elite Placement Forum', 'All', TRUE),
-  ('Junior Coding Forum · Batch 2028', '2024 - 2028', 'Junior Coding Forum', 'All', TRUE)
+  ('Elite Placement Forum · Batch 2029', '2025 - 2029', 'Elite Placement Forum', 'All', TRUE),
+  ('Elite Placement Forum · Batch 2030', '2026 - 2030', 'Elite Placement Forum', 'All', TRUE),
+  ('Junior Coding Forum · Batch 2030', '2026 - 2030', 'Junior Coding Forum', 'All', TRUE),
+  ('Elite Placement Forum · Batch 2031', '2027 - 2031', 'Elite Placement Forum', 'All', TRUE),
+  ('Junior Coding Forum · Batch 2031', '2027 - 2031', 'Junior Coding Forum', 'All', TRUE)
 ON CONFLICT (batch_year, forum_name) DO NOTHING;
 
 -- 2. Extend public.approved_users with optional batch_year & forum_name
 ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS batch_year TEXT;
 ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS forum_name TEXT;
 
--- 3. Extend public.profiles with forum_name & cohort_id (batch_year already exists)
-ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS batch_year TEXT DEFAULT '2022 - 2026';
+-- 3. Extend public.profiles with forum_name & cohort_id (default batch: 2025 - 2029)
+ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS batch_year TEXT DEFAULT '2025 - 2029';
+ALTER TABLE IF EXISTS public.profiles ALTER COLUMN batch_year SET DEFAULT '2025 - 2029';
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS forum_name TEXT DEFAULT 'Elite Placement Forum';
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS cohort_id UUID REFERENCES public.cohorts(id) ON DELETE SET NULL;
 
@@ -47,13 +49,14 @@ CREATE INDEX IF NOT EXISTS idx_commands_target_batch ON public.commands(target_b
 -- 5. Backfill batch_year cleanly from roll_no prefix for existing profiles
 UPDATE public.profiles
 SET batch_year = CASE
-  WHEN roll_no ~ '^22' THEN '2022 - 2026'
-  WHEN roll_no ~ '^23' THEN '2023 - 2027'
   WHEN roll_no ~ '^24' THEN '2024 - 2028'
   WHEN roll_no ~ '^25' THEN '2025 - 2029'
-  ELSE COALESCE(NULLIF(batch_year, ''), '2022 - 2026')
+  WHEN roll_no ~ '^26' THEN '2026 - 2030'
+  WHEN roll_no ~ '^27' THEN '2027 - 2031'
+  WHEN roll_no ~ '^28' THEN '2028 - 2032'
+  ELSE COALESCE(NULLIF(batch_year, ''), '2025 - 2029')
 END
-WHERE role = 'student' AND (batch_year IS NULL OR batch_year = '');
+WHERE role = 'student' AND (batch_year IS NULL OR batch_year = '' OR batch_year = '2022 - 2026');
 
 -- 6. RLS for cohorts table
 ALTER TABLE public.cohorts ENABLE ROW LEVEL SECURITY;

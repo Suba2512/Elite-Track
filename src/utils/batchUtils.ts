@@ -1,13 +1,13 @@
 import { MentorCommand, StudentRecord } from '../types';
 
 export const KNOWN_BATCH_YEARS = [
-  '2022 - 2026',
-  '2023 - 2027',
-  '2024 - 2028',
   '2025 - 2029',
+  '2026 - 2030',
+  '2027 - 2031',
+  '2028 - 2032',
 ] as const;
 
-export const DEFAULT_BATCH_YEAR = '2022 - 2026';
+export const DEFAULT_BATCH_YEAR = '2025 - 2029';
 
 export const FORUM_OPTIONS = [
   'Elite Placement Forum',
@@ -19,7 +19,7 @@ export const FORUM_OPTIONS = [
 export const DEFAULT_FORUM_NAME = 'Elite Placement Forum';
 
 /**
- * Infers the 4-year engineering batch window from a college roll number prefix (e.g., 22CS001 -> 2022 - 2026).
+ * Infers the 4-year engineering batch window from a college roll number prefix (e.g., 25CS001 -> 2025 - 2029).
  */
 export function inferBatchYearFromRollNo(rollNo?: string): string {
   if (!rollNo) return DEFAULT_BATCH_YEAR;

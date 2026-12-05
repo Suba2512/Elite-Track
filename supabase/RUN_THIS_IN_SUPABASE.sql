@@ -48,14 +48,16 @@ CREATE TABLE IF NOT EXISTS public.cohorts (
 );
 
 INSERT INTO public.cohorts (name, batch_year, forum_name, department_scope, is_active) VALUES
-  ('Elite Placement Forum · Batch 2026', '2022 - 2026', 'Elite Placement Forum', 'All', TRUE),
-  ('Elite Placement Forum · Batch 2027', '2023 - 2027', 'Elite Placement Forum', 'All', TRUE),
-  ('Upcoming Forum · Batch 2028', '2024 - 2028', 'Elite Placement Forum', 'All', TRUE),
-  ('Junior Coding Forum · Batch 2028', '2024 - 2028', 'Junior Coding Forum', 'All', TRUE)
+  ('Elite Placement Forum · Batch 2029', '2025 - 2029', 'Elite Placement Forum', 'All', TRUE),
+  ('Elite Placement Forum · Batch 2030', '2026 - 2030', 'Elite Placement Forum', 'All', TRUE),
+  ('Junior Coding Forum · Batch 2030', '2026 - 2030', 'Junior Coding Forum', 'All', TRUE),
+  ('Elite Placement Forum · Batch 2031', '2027 - 2031', 'Elite Placement Forum', 'All', TRUE),
+  ('Junior Coding Forum · Batch 2031', '2027 - 2031', 'Junior Coding Forum', 'All', TRUE)
 ON CONFLICT (batch_year, forum_name) DO NOTHING;
 
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS degree TEXT DEFAULT 'B.E.';
-ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS batch_year TEXT DEFAULT '2022 - 2026';
+ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS batch_year TEXT DEFAULT '2025 - 2029';
+ALTER TABLE IF EXISTS public.profiles ALTER COLUMN batch_year SET DEFAULT '2025 - 2029';
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS forum_name TEXT DEFAULT 'Elite Placement Forum';
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS cohort_id UUID REFERENCES public.cohorts(id) ON DELETE SET NULL;
 ALTER TABLE IF EXISTS public.profiles ADD COLUMN IF NOT EXISTS academic_cgpa NUMERIC DEFAULT 0;
@@ -252,7 +254,7 @@ DECLARE
   v_role public.profiles.role%TYPE := 'student';
   v_name TEXT;
   v_dept TEXT := 'Computer Science & Engineering';
-  v_batch TEXT := '2022 - 2026';
+  v_batch TEXT := '2025 - 2029';
   v_forum TEXT := 'Elite Placement Forum';
 BEGIN
   -- Extract real full name dynamically from Google OAuth account metadata
@@ -270,20 +272,21 @@ BEGIN
   IF FOUND THEN
     v_role := v_approved.role;
     v_dept := COALESCE(v_approved.department, 'Administration');
-    v_batch := COALESCE(v_approved.batch_year, '2022 - 2026');
+    v_batch := COALESCE(v_approved.batch_year, '2025 - 2029');
     v_forum := COALESCE(v_approved.forum_name, 'Elite Placement Forum');
   ELSE
-    -- Standard student registration (detect batch from email prefix if numeric, e.g. 23cse001@...)
+    -- Standard student registration (detect batch from email prefix if numeric, e.g. 25cse001@...)
     v_role := 'student';
     v_dept := COALESCE(NEW.raw_user_meta_data->>'department', 'Computer Science & Engineering');
     v_batch := COALESCE(
       NEW.raw_user_meta_data->>'batch_year',
       CASE
-        WHEN split_part(NEW.email, '@', 1) ~ '^22' THEN '2022 - 2026'
-        WHEN split_part(NEW.email, '@', 1) ~ '^23' THEN '2023 - 2027'
         WHEN split_part(NEW.email, '@', 1) ~ '^24' THEN '2024 - 2028'
         WHEN split_part(NEW.email, '@', 1) ~ '^25' THEN '2025 - 2029'
-        ELSE '2022 - 2026'
+        WHEN split_part(NEW.email, '@', 1) ~ '^26' THEN '2026 - 2030'
+        WHEN split_part(NEW.email, '@', 1) ~ '^27' THEN '2027 - 2031'
+        WHEN split_part(NEW.email, '@', 1) ~ '^28' THEN '2028 - 2032'
+        ELSE '2025 - 2029'
       END
     );
     v_forum := COALESCE(NEW.raw_user_meta_data->>'forum_name', 'Elite Placement Forum');
