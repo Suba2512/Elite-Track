@@ -274,7 +274,7 @@ export const NoCtrlVLoginScene: React.FC<NoCtrlVLoginSceneProps> = ({
                 Institutional Portal Login
               </h2>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Authentic coding & placement intelligence portal for NEC Cadets & Faculty.
+                Authentic coding & placement intelligence portal for NEC Students & Faculty.
               </p>
             </div>
 

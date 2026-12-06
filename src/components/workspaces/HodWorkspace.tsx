@@ -48,9 +48,19 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
 
+  const normalizeDept = (dept?: string): string => {
+    if (!dept) return 'Other';
+    const lower = dept.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (lower.includes('cse') || lower.includes('computerscience')) return 'CSE';
+    if (lower.includes('it') || lower.includes('informationtechnology')) return 'IT';
+    if (lower.includes('ai') || lower.includes('ds') || lower.includes('datascience')) return 'AI&DS';
+    return dept.toUpperCase();
+  };
+
   // Department-scoped students (then further isolated by Batch & Forum)
+  const targetDeptNorm = normalizeDept(department);
   const branchStudents = students.filter(
-    (s) => s.department.toLowerCase() === department.toLowerCase()
+    (s) => normalizeDept(s.department) === targetDeptNorm || s.department.toLowerCase() === department.toLowerCase()
   );
   const deptStudents = branchStudents.filter((s) =>
     matchesBatchAndForum(s, selectedBatch, selectedForum)
@@ -307,7 +317,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
               <strong className="text-xs text-slate-900 dark:text-white">Placement Cell Lead Mentor</strong>
-              <p className="text-xs text-slate-500">Prof. Ganesh · ganesh@uniqshift.com</p>
+              <p className="text-xs text-slate-500">Placement Cell Lead · Placement & Training Cell</p>
               <span className="text-[10px] font-semibold text-emerald-600 block mt-1">Full Batch Oversight</span>
             </div>
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
@@ -473,7 +483,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
                 onClick={() => setSelectedStudent(null)}
                 className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
               >
-                Close Dossier
+                Close Profile
               </button>
             </div>
           </div>

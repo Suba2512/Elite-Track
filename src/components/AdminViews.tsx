@@ -241,7 +241,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
   };
 
   // ============================================================================
-  // 1. ADMIN / MENTOR (GANESH SIR) DASHBOARD
+  // 1. ADMIN / PLACEMENT FACULTY DASHBOARD
   // ============================================================================
   if (activeTab === 'dashboard') {
     return (
@@ -296,7 +296,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
               className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[44px]"
             >
               <Plus className="w-4 h-4" />
-              <span>Issue Command</span>
+              <span>Issue Directive</span>
             </button>
             <button
               type="button"
@@ -314,7 +314,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
           {[
             {
               tab: 'issue-command' as const,
-              title: 'Issue Command',
+              title: 'Issue Directive',
               subtitle: 'Assign DSA or LLD tasks to all 17 students or an individual',
               metric: `${commands.length} Active Tasks`,
               accent: 'text-[#1F4959] dark:text-[#CFE0E3]',
@@ -644,7 +644,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
               className="w-full py-3 rounded-2xl bg-[#1F4959] text-white text-sm font-semibold hover:bg-[#163744] transition-colors inline-flex items-center justify-center gap-2 min-h-[48px]"
             >
               <Send className="w-4 h-4" />
-              <span>Issue Command & Notify via In-App + WhatsApp</span>
+              <span>Issue Directive & Notify via In-App + WhatsApp</span>
             </button>
           </form>
 
@@ -899,24 +899,6 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                     last_error_message: null,
                     is_operational: true,
                   },
-                  {
-                    id: 'src-codegalatta',
-                    name: 'CodeGalatta Contests',
-                    platform: 'CodeGalatta',
-                    source_type: 'contest',
-                    fetching_method: 'Public Collegiate Challenge Listings & Mentor Manual Fallback',
-                    integration_status: 'Active',
-                    last_fetch_attempt: new Date().toISOString(),
-                    last_successful_fetch: new Date().toISOString(),
-                    records_fetched: 1,
-                    verified_records: 1,
-                    expired_records: 0,
-                    duplicate_records: 0,
-                    invalid_links: 0,
-                    manual_verification_required: 0,
-                    last_error_message: null,
-                    is_operational: true,
-                  },
                 ]
               ).map((src: any) => (
                 <div
@@ -1022,7 +1004,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                       <RefreshCw className={`w-3 h-3 ${isDiscovering ? 'animate-spin' : ''}`} />
                       <span>Trigger Live Fetch</span>
                     </button>
-                    {['LeetCode', 'CodeChef', 'CodeGalatta'].includes(src.platform) && (
+                    {['LeetCode', 'CodeChef'].includes(src.platform) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1434,7 +1416,6 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                         <option value="LeetCode">LeetCode</option>
                         <option value="Codeforces">Codeforces</option>
                         <option value="CodeChef">CodeChef</option>
-                        <option value="CodeGalatta">CodeGalatta</option>
                         <option value="Manual">Other / Manual</option>
                       </select>
                     ) : (
@@ -1645,7 +1626,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             </div>
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-[#5C7C89] absolute left-3.5 top-3" />
+              <Search className="w-4 h-4 text-[#5C7C89] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 aria-label="Search students by name or roll number"
@@ -1793,12 +1774,12 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 type="button"
                 onClick={() => {
                   exportIndividualStudentDossier(stu, commands);
-                  onTriggerToast('success', 'Student Dossier Exported', `Downloaded complete dossier for ${stu.name} (${stu.rollNo})`);
+                  onTriggerToast('success', 'Student Profile Exported', `Downloaded complete profile for ${stu.name} (${stu.rollNo})`);
                 }}
                 className="px-4 py-2.5 rounded-2xl bg-white/90 dark:bg-white/10 border border-[#1F4959]/25 text-[#1F4959] dark:text-[#F6F1E9] text-xs font-bold hover:bg-white transition-colors inline-flex items-center gap-1.5 min-h-[42px]"
               >
                 <Download className="w-4 h-4 text-[#C9825B]" />
-                <span>Export Dossier (.xlsx)</span>
+                <span>Export Profile (.xlsx)</span>
               </button>
               <button
                 type="button"
@@ -1809,7 +1790,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 }}
                 className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] min-h-[42px]"
               >
-                Issue 1-on-1 Command
+                Issue 1-on-1 Directive
               </button>
             </div>
           </div>
@@ -1832,7 +1813,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             <p className="text-2xl font-bold font-mono-num text-[#1F4959] dark:text-[#CFE0E3]">
               {stu.commandsCompleted} / {stu.commandsTotal}
             </p>
-            <p className="text-xs text-[#5C7C89]">Mentor Commands Completed</p>
+            <p className="text-xs text-[#5C7C89]">Mentor Directives Completed</p>
           </div>
           <div className="glass-card rounded-2xl p-4">
             <p className="text-2xl font-bold font-mono-num text-[#D9A441]">
@@ -1846,7 +1827,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
   }
 
   // ============================================================================
-  // 6. COMMAND TRACKING SCREEN
+  // 6. DIRECTIVE TRACKING SCREEN
   // ============================================================================
   if (activeTab === 'command-tracking') {
     return (
@@ -1854,10 +1835,10 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
         <section className="glass-card rounded-[26px] p-6 flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-              Command Completion Tracking
+              Directive Completion Tracking
             </h1>
             <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-              Monitor replies and solution links across our 17-student batch for every issued command.
+              Monitor replies and solution links across our 17-student batch for every issued directive.
             </p>
           </div>
           <button
@@ -1865,7 +1846,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
             onClick={() => onNavigateTab('issue-command')}
             className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px]"
           >
-            + Issue Command
+            + Issue Directive
           </button>
         </section>
 
@@ -2274,7 +2255,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 className="w-full py-2 rounded-xl bg-white/70 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white border border-[#1F4959]/15 text-xs font-semibold transition-colors min-h-[38px] inline-flex items-center justify-center gap-1.5"
               >
                 <Eye className="w-3.5 h-3.5" />
-                <span>Inspect Dossier</span>
+                <span>Inspect Profile</span>
               </button>
             </div>
 
@@ -2321,7 +2302,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 className="w-full py-2.5 rounded-2xl bg-[#1F4959] text-white hover:bg-[#163744] text-xs font-semibold transition-colors min-h-[42px] inline-flex items-center justify-center gap-1.5 shadow-sm"
               >
                 <Eye className="w-3.5 h-3.5" />
-                <span>Inspect Dossier</span>
+                <span>Inspect Profile</span>
               </button>
             </div>
 
@@ -2362,7 +2343,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                 className="w-full py-2 rounded-xl bg-white/70 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white border border-[#1F4959]/15 text-xs font-semibold transition-colors min-h-[38px] inline-flex items-center justify-center gap-1.5"
               >
                 <Eye className="w-3.5 h-3.5" />
-                <span>Inspect Dossier</span>
+                <span>Inspect Profile</span>
               </button>
             </div>
           </div>

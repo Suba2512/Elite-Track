@@ -187,7 +187,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
               <div>
                 <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-3">
                   <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Cadet Dossier · Onboarding Playbook</span>
+                  <span>Student Profile · Onboarding Guide</span>
                 </div>
 
                 <h2 className="text-xl font-bold font-serif-display text-white tracking-tight">
@@ -273,7 +273,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                   Chapter {step} of {totalSteps} · {progressPct}% Complete
                 </span>
                 <span className="text-[10px] font-mono text-slate-400">
-                  NEC Cadet Dossier
+                  NEC Student Profile
                 </span>
               </div>
 
@@ -579,7 +579,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                     className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 text-xs font-black flex items-center gap-2 shadow-[0_0_18px_rgba(16,185,129,0.4)] transition-all cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4 text-slate-950" />
-                    <span>Seal Cadet Dossier & Complete</span>
+                    <span>Complete Profile Setup</span>
                   </button>
                 )}
               </div>

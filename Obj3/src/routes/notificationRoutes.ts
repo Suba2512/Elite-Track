@@ -102,7 +102,7 @@ notificationRouter.post('/announce', requireMentor, async (req: AuthenticatedReq
       // WhatsApp broadcast if enabled and consented
       if (viaWhatsapp && st.whatsapp_consent) {
         const waKey = `wa-ann-${Date.now()}-${st.id}`;
-        const waText = `*ELITE TRACK ANNOUNCEMENT*\n\n*${title}*\n\n${message}\n\n_Dr. R. Ganesh, Lead Mentor_`;
+        const waText = `*ELITE TRACK ANNOUNCEMENT*\n\n*${title}*\n\n${message}\n\n_Placement Cell_`;
         await WhatsAppService.sendToStudent(st, waText, null, 'announcement', waKey);
       }
     }

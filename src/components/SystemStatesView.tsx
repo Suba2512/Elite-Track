@@ -33,7 +33,7 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
       badge: 'Error 404 · Route Not Found',
       title: 'Looks like this page wandered off campus',
       message:
-        'We couldn’t find the screen or contest link you were looking for. Your progress rings and commands are safe back on the dashboard.',
+        'We couldn’t find the screen or contest link you were looking for. Your progress metrics and directives are safe back on the dashboard.',
       primaryAction: 'Return to Dashboard',
     },
     '403': {
@@ -57,7 +57,7 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
       badge: 'Offline Mode · PWA Cache Active',
       title: 'Looks like you’re offline right now',
       message:
-        'No worries — Elite Track cached your latest coding rings, commands, and saved hackathons on your device. Reconnect when you’re back on campus Wi-Fi.',
+        'No worries — Elite Track cached your latest coding metrics, directives, and saved hackathons on your device. Reconnect when you’re back on campus Wi-Fi.',
       primaryAction: 'Continue with Cached Data',
     },
     maintenance: {
@@ -81,7 +81,7 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
       badge: 'Permission Notice · Notification Channel',
       title: 'WhatsApp & Browser Push Permissions Paused',
       message:
-        'You opted out of WhatsApp or browser push alerts. You will still receive all command updates inside your in-app activity feed.',
+        'You opted out of WhatsApp or browser push alerts. You will still receive all directive updates inside your in-app activity feed.',
       primaryAction: 'Update Preferences & Return',
     },
   };

@@ -29,5 +29,5 @@ export const ENV = {
 
   // Mentor config
   MENTOR_DEFAULT_ID: process.env.MENTOR_DEFAULT_ID || 'mentor-ganesh',
-  MENTOR_NAME: process.env.MENTOR_NAME || 'Ganesh Sir',
+  MENTOR_NAME: process.env.MENTOR_NAME || 'Placement Cell',
 };

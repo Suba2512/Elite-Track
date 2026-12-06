@@ -148,7 +148,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                Mentor & HOD Commands
+                Mentor & HOD Directives
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
                 Directives and problem sets assigned by department faculty and mentors. Submit your progress and notes.
@@ -195,7 +195,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
             <WarmIllustration variant="empty" className="w-32 h-32" />
             <h2 className="text-xl font-bold font-serif-display mt-3">
-              No {commandTab} commands right now
+              No {commandTab} directives right now
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
               No directives in this view. Check back when placement mentors issue tasks, or practice on your connected coding profiles.
@@ -462,13 +462,15 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   // ============================================================================
   // 6. OPPORTUNITIES (Phase 4: Two Clearly Separated Categories)
   // Section A: Company Hackathons & Hiring Challenges (Devpost & MyCareernet focus)
-  // Section B: Competitive Programming Opportunities (LeetCode, Codeforces, CodeChef, CodeGalatta)
+  // Section B: Competitive Programming Opportunities (LeetCode, Codeforces, CodeChef)
   // ============================================================================
   if (activeTab === 'opportunities') {
     // Separate into Category A and Category B
     const allHackathons = opportunities.filter((o) => o.category === 'Hackathon' || (o.category as string) === 'Hiring Challenge');
     const allContests = opportunities.filter(
-      (o) => o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef', 'CodeGalatta'].includes(o.source)
+      (o) =>
+        o.source?.toLowerCase() !== 'codegalatta' &&
+        (o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef'].includes(o.source))
     );
 
     // Apply filters based on active section
@@ -511,7 +513,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
       'All',
       ...Array.from(new Set(upcomingHackathons.map((h) => h.company))),
     ];
-    const contestPlatforms = ['All', 'LeetCode', 'Codeforces', 'CodeChef', 'CodeGalatta'];
+    const contestPlatforms = ['All', 'LeetCode', 'Codeforces', 'CodeChef'];
     const contestStatuses = ['All', 'Upcoming', 'Registration Open', 'Ongoing', 'Completed', 'Expired'];
 
     return (
@@ -658,7 +660,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             {/* Search, Saved, and Expired Toggles */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1 sm:w-52">
-                <Search className="w-3.5 h-3.5 text-[#5C7C89] absolute left-3 top-3" />
+                <Search className="w-3.5 h-3.5 text-[#5C7C89] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   aria-label="Search opportunities"
@@ -1009,7 +1011,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             target="_blank"
                             rel="noreferrer noopener"
                             onClick={() =>
-                              onTriggerToast('success', `Opening ${opp.company} Portal`, 'Remember to update your mentor command once registered.')
+                              onTriggerToast('success', `Opening ${opp.company} Portal`, 'Remember to update your mentor directive once registered.')
                             }
                             className="flex-1 py-2 px-4 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center justify-center gap-1.5 min-h-[38px]"
                           >
@@ -1052,7 +1054,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                  Competitive Programming Contests (LeetCode, Codeforces, CodeChef, CodeGalatta)
+                  Competitive Programming Contests (LeetCode, Codeforces, CodeChef)
                 </span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] font-semibold">
                   {visibleContests.length} Contests
@@ -1466,12 +1468,18 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
       };
     });
 
-    // Merge database opportunities with live platform contests
+    // Merge database opportunities with live platform contests (excluding CodeGalatta)
     const contestMap = new Map<string, Opportunity>();
     opportunities
-      .filter((o) => o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef', 'CodeGalatta'].includes(o.source))
+      .filter(
+        (o) =>
+          o.source?.toLowerCase() !== 'codegalatta' &&
+          (o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef'].includes(o.source))
+      )
       .forEach((o) => contestMap.set(o.id, o));
-    liveConvertedContests.forEach((c) => contestMap.set(c.id, c));
+    liveConvertedContests
+      .filter((c) => c.source?.toLowerCase() !== 'codegalatta')
+      .forEach((c) => contestMap.set(c.id, c));
 
     const competitiveContests = Array.from(contestMap.values());
 
@@ -1486,7 +1494,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
       return true;
     });
 
-    const contestPlatforms = ['All', 'LeetCode', 'Codeforces', 'CodeChef', 'CodeGalatta'];
+    const contestPlatforms = ['All', 'LeetCode', 'Codeforces', 'CodeChef'];
     const contestStatuses = ['All', 'Upcoming', 'Registration Open', 'Ongoing', 'Completed', 'Expired'];
 
     const monthNames = [
@@ -1565,8 +1573,6 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           return 'bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/60 dark:text-blue-200';
         case 'codechef':
           return 'bg-[#C9825B]/20 text-[#8F4F32] border-[#C9825B]/40 dark:bg-[#C9825B]/30 dark:text-[#E8D8C3]';
-        case 'codegalatta':
-          return 'bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-950/60 dark:text-purple-200';
         default:
           return 'bg-[#1F4959]/15 text-[#1F4959] border-[#1F4959]/30 dark:text-[#CFE0E3]';
       }
@@ -1641,7 +1647,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                Exclusively tracking LeetCode, Codeforces, CodeChef, and CodeGalatta. Timings synchronized in Indian Standard Time (IST).
+                Exclusively tracking LeetCode, Codeforces, and CodeChef. Timings synchronized in Indian Standard Time (IST).
               </p>
             </div>
 
@@ -1657,7 +1663,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     onTriggerToast(
                       'success',
                       'Contest Calendar Synced',
-                      'Discovered latest contest rounds from Codeforces, LeetCode, CodeChef, and CodeGalatta.'
+                      'Discovered latest contest rounds from Codeforces, LeetCode, and CodeChef.'
                     );
                   } catch {
                     onTriggerToast('info', 'Contest Calendar Synced', 'Contest schedule verified.');
@@ -2735,9 +2741,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
             <div className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold">Warm Cream / Deep Petrol Theme</p>
+                <p className="text-sm font-semibold">Light / Deep Black Theme</p>
                 <p className="text-xs text-[#5C7C89]">
-                  {darkMode ? 'Dark mode (#011425) active' : 'Warm cream (#F6F1E9) active'}
+                  {darkMode ? 'Deep black (#030304) active' : 'Warm cream (#F6F1E9) active'}
                 </p>
               </div>
               <button

@@ -350,7 +350,7 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
             <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -361,6 +361,7 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
               {searchQuery && (
                 <button
                   type="button"
+                  aria-label="Clear search"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
@@ -549,7 +550,7 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                           type="button"
                           onClick={() => onSelectStudent(entry.student)}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-[#0A192F] hover:text-white text-xs font-semibold transition-all inline-flex items-center gap-1"
-                          title="Inspect Student Dossier"
+                          title="Inspect Student Profile"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Profile</span>

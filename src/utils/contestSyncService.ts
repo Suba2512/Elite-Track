@@ -300,22 +300,22 @@ export async function syncContests(): Promise<PersistentContest[]> {
 
   if (isSupabaseConfigured && supabase) {
     try {
-      // Upsert into Supabase
+      // Upsert into Supabase using official schema columns (official_url, duration_seconds, platform+external_id key)
       if (liveContests.length > 0) {
         const payload = liveContests.map((c) => ({
-          id: c.id,
           external_id: c.externalId,
           platform: c.platform,
           title: c.title,
-          url: c.url,
+          official_url: c.url || c.officialUrl || '#',
           start_time: c.startTime,
           end_time: c.endTime,
-          duration_minutes: c.durationMinutes,
+          duration_seconds: c.durationSeconds || (c.durationMinutes || 90) * 60,
           status: c.status,
+          rating_type: c.ratingType || 'Rated',
           last_synced_at: c.lastSyncedAt,
         }));
 
-        await supabase.from('contests').upsert(payload, { onConflict: 'id' });
+        await supabase.from('contests').upsert(payload, { onConflict: 'platform,external_id' });
       }
 
       // Fetch all contests including completed historical ones
@@ -325,18 +325,23 @@ export async function syncContests(): Promise<PersistentContest[]> {
         .order('start_time', { ascending: false });
 
       if (!error && data && data.length > 0) {
-        return data.map((d: any) => ({
-          id: d.id,
-          externalId: d.external_id,
-          platform: d.platform,
-          title: d.title,
-          url: d.url,
-          startTime: d.start_time,
-          endTime: d.end_time,
-          durationMinutes: d.duration_minutes,
-          status: determineContestStatus(d.start_time, d.end_time),
-          lastSyncedAt: d.last_synced_at,
-        }));
+        return data
+          .filter((d: any) => String(d.platform || '').toLowerCase() !== 'codegalatta')
+          .map((d: any) => ({
+            id: d.id,
+            externalId: d.external_id,
+            platform: d.platform,
+            title: d.title,
+            url: d.official_url || d.url,
+            officialUrl: d.official_url || d.url,
+            startTime: d.start_time,
+            endTime: d.end_time,
+            durationSeconds: d.duration_seconds,
+            durationMinutes: d.duration_seconds ? Math.round(d.duration_seconds / 60) : d.duration_minutes,
+            status: determineContestStatus(d.start_time, d.end_time),
+            ratingType: d.rating_type || 'Rated',
+            lastSyncedAt: d.last_synced_at,
+          }));
       }
     } catch (e) {
       console.warn('[ContestSync] Supabase sync error, falling back to local storage:', e);

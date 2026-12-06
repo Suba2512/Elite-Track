@@ -229,7 +229,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           <div className="pt-5">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-[#5C7C89] dark:text-[#89A7B3]">
-                Coding Profile Story Rings (Tap any ring for snapshot)
+                Connected Coding Platforms (Tap any platform for snapshot)
               </span>
               <span className="text-xs font-mono-num text-[#1F4959] dark:text-[#CFE0E3] font-semibold">
                 {totalSolved} Total Solved
@@ -372,13 +372,13 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </div>
           </div>
 
-          {/* Active Commands from Ganesh Sir */}
+          {/* Active Directives from Placement Faculty */}
           <div className="lg:col-span-8 glass-card rounded-[26px] p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
-                    Active Commands from Ganesh Sir & HODs
+                    Active Directives from Placement Faculty & HODs
                   </h2>
                   <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
                     Update your status or leave a solution note before the cutoff
@@ -480,7 +480,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Verified Hackathons & Tier-1 Contests
               </h2>
               <p className="text-xs text-[#5C7C89] dark:text-[#89A7B3]">
-                Hand-verified by Ganesh Sir from Google, Nvidia, Flipkart, TCS, Zoho, Qualcomm & PayPal
+                Hand-verified by Placement Cell from Google, Nvidia, Flipkart, TCS, Zoho, Qualcomm & PayPal
               </p>
             </div>
             <button
@@ -547,7 +547,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveStoryPlatform(null)}
-                aria-label="Close platform story"
+                aria-label="Close platform snapshot"
                 className="absolute top-6 right-5 p-2 rounded-xl hover:bg-black/5 min-h-[40px] min-w-[40px] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
@@ -560,7 +560,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               </div>
 
               <h3 id="story-ring-modal-title" className="text-xl font-bold font-serif-display mt-3">
-                {activeStoryPlatform.platform} Highlight
+                {activeStoryPlatform.platform} Platform Snapshot
               </h3>
               <p className="text-xs text-[#5C7C89] mt-0.5">
                 @{activeStoryPlatform.handle} · {activeStoryPlatform.verificationType}
@@ -703,7 +703,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           {/* Instagram Highlights Strip for Coding Platforms */}
           <div className="mt-7 pt-6 border-t border-[#1F4959]/10 dark:border-white/10">
             <p className="text-xs font-semibold text-[#5C7C89] mb-3">
-              Platform Highlights · Tap to view verified credentials
+              Platform Snapshots · Tap to view verified credentials
             </p>
             <div className="flex items-center gap-5 overflow-x-auto pb-1">
               {student.platforms.map((plat) => (
@@ -803,20 +803,26 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPreviewEmptyProfiles(!previewEmptyProfiles)}
-                className="px-3 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-medium hover:bg-black/5 min-h-[40px]"
-              >
-                {previewEmptyProfiles ? 'Show Linked Profiles' : 'Preview Empty State'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onTriggerSystemState('sync-failed')}
-                className="px-3 py-2 rounded-xl border border-[#C9825B]/40 text-[#C9825B] text-xs font-semibold hover:bg-[#C9825B]/10 min-h-[40px]"
-              >
-                Simulate Sync Failed
-              </button>
+              {import.meta.env.DEV &&
+                typeof window !== 'undefined' &&
+                new URLSearchParams(window.location.search).get('debug') === '1' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewEmptyProfiles(!previewEmptyProfiles)}
+                      className="px-3 py-2 rounded-xl border border-[#1F4959]/20 text-xs font-medium hover:bg-black/5 min-h-[40px]"
+                    >
+                      {previewEmptyProfiles ? 'Show Linked Profiles' : 'Preview Empty State'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onTriggerSystemState('sync-failed')}
+                      className="px-3 py-2 rounded-xl border border-[#C9825B]/40 text-[#C9825B] text-xs font-semibold hover:bg-[#C9825B]/10 min-h-[40px]"
+                    >
+                      Simulate Sync Failed
+                    </button>
+                  </>
+                )}
               <button
                 type="button"
                 onClick={() => setShowAddPlatformSheet(true)}
@@ -836,15 +842,17 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               No coding platforms linked yet
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
-              Connect your LeetCode, Codeforces, CodeChef, or GitHub URLs so Ganesh Sir can track your weekly progress automatically.
+              Connect your LeetCode, Codeforces, CodeChef, or GitHub URLs so Placement Faculty can track your weekly progress automatically.
             </p>
-            <button
-              type="button"
-              onClick={() => setPreviewEmptyProfiles(false)}
-              className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[44px]"
-            >
-              Restore My Linked Platforms
-            </button>
+            {previewEmptyProfiles && (
+              <button
+                type="button"
+                onClick={() => setPreviewEmptyProfiles(false)}
+                className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[44px]"
+              >
+                Restore My Linked Platforms
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -1118,7 +1126,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Daily Problem & Commit Breakdown
               </h2>
               <p className="text-xs text-[#5C7C89]">
-                Petrol Teal = Coding Problems · Terracotta = GitHub Commits
+                Primary Bar = Coding Problems · Accent Bar = GitHub Commits
               </p>
             </div>
             <span className="text-sm font-mono-num font-bold text-[#1F4959] dark:text-[#CFE0E3]">

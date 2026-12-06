@@ -211,8 +211,15 @@ export default function App() {
 
   // Dedicated history-safe auth navigation (Pushes history so browser Back navigates between screens rather than exiting)
   const navigateToAuth = useCallback((next: AuthScreen) => {
-    if (typeof window !== 'undefined' && next !== authScreen) {
-      window.history.pushState({ authScreen: next, tab: studentTab }, '', window.location.href);
+    if (typeof window !== 'undefined') {
+      if (next !== authScreen) {
+        window.history.pushState({ authScreen: next, tab: studentTab }, '', window.location.href);
+      }
+      if (next === 'authenticated') {
+        localStorage.setItem('elite_track_auth', 'authenticated');
+      } else if (next === 'onboarding') {
+        localStorage.setItem('elite_track_auth', 'onboarding');
+      }
     }
     setAuthScreen(next);
   }, [authScreen, studentTab]);
@@ -317,47 +324,49 @@ export default function App() {
     // Hydrate contests immediately from local cache / schedule without blocking UI
     setPersistentContests(getInstantContestsSnapshot());
 
+    const isPreviewSession = !userId || userId.startsWith('preview-');
+
     const fetchCoreData = async () => {
       const profileOrBatchPromise = (async () => {
         if (userRole === 'student') {
           let studentProfile: StudentRecord | null = null;
-          if (userId) {
+          if (userId && !isPreviewSession) {
             studentProfile = await fetchLiveStudentProfile(
               userId,
               localStorage.getItem('elite_track_email') || '',
               localStorage.getItem('elite_track_name') || ''
             );
+            setCurrentStudent(studentProfile);
+            setStudents([studentProfile]);
+          } else {
+            // In Admin preview mode or offline mode: prefer real DB student if available, else sample preview student
+            if (isSupabaseConfigured) {
+              const realStudents = await fetchAllStudents(department);
+              studentProfile = realStudents[0] || INITIAL_STUDENTS[0];
+            } else {
+              studentProfile = INITIAL_STUDENTS[0];
+            }
+            setCurrentStudent(studentProfile);
+            setStudents([studentProfile]);
           }
-          if (!studentProfile || !studentProfile.rollNo) {
-            studentProfile = INITIAL_STUDENTS[0];
-          }
-          setCurrentStudent(studentProfile);
-          setStudents([studentProfile]);
         } else if (userRole === 'faculty' || userRole === 'hod') {
-          let deptStudents = await fetchAllStudents(department);
-          if (!deptStudents || deptStudents.length === 0) {
-            deptStudents = INITIAL_STUDENTS;
-          }
-          setStudents(deptStudents);
+          const deptStudents = await fetchAllStudents(department);
+          // When Supabase is configured, always show real registered students (no fake prefilled data)
+          setStudents(isSupabaseConfigured ? deptStudents : (deptStudents.length > 0 ? deptStudents : INITIAL_STUDENTS));
         } else if (userRole === 'principal' || userRole === 'super_admin') {
-          let allStudents = await fetchAllStudents();
-          if (!allStudents || allStudents.length === 0) {
-            allStudents = INITIAL_STUDENTS;
-          }
-          setStudents(allStudents);
+          const allStudents = await fetchAllStudents();
+          setStudents(isSupabaseConfigured ? allStudents : (allStudents.length > 0 ? allStudents : INITIAL_STUDENTS));
         }
       })();
 
       const commandsPromise = (async () => {
-        let liveCmds = await fetchLiveCommands(userRole === 'student' ? userId : undefined, department);
-        if (!liveCmds || liveCmds.length === 0) {
-          liveCmds = INITIAL_COMMANDS;
-        }
-        setCommands(liveCmds);
+        const liveCmds = await fetchLiveCommands(userRole === 'student' && !isPreviewSession ? userId : undefined, department);
+        // When Supabase is configured, show real directives (empty until faculty issues one)
+        setCommands(isSupabaseConfigured ? liveCmds : (liveCmds.length > 0 ? liveCmds : INITIAL_COMMANDS));
       })();
 
       const oppsPromise = (async () => {
-        let liveOpps = await fetchLiveOpportunities(userRole, userId);
+        let liveOpps = await fetchLiveOpportunities(userRole, !isPreviewSession ? userId : undefined);
         if (!liveOpps || liveOpps.length === 0) {
           liveOpps = INITIAL_OPPORTUNITIES;
         }
@@ -365,11 +374,13 @@ export default function App() {
       })();
 
       const notifsPromise = (async () => {
-        if (userId) {
+        if (userId && !isPreviewSession) {
           const liveNotifs = await fetchLiveNotifications(userId);
-          setNotifications(liveNotifs && liveNotifs.length > 0 ? liveNotifs : INITIAL_NOTIFICATIONS);
-        } else {
+          setNotifications(liveNotifs);
+        } else if (!isSupabaseConfigured) {
           setNotifications(INITIAL_NOTIFICATIONS);
+        } else {
+          setNotifications([]);
         }
       })();
 
@@ -735,7 +746,7 @@ export default function App() {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
-    <div className="min-h-screen relative bg-[#F7F7FA] dark:bg-[#08080A] text-[#0F172A] dark:text-[#F8FAFC] transition-colors selection:bg-amber-500/30">
+    <div className="min-h-screen relative bg-[#F7F7FA] dark:bg-[#030304] text-[#0F172A] dark:text-[#F8FAFC] transition-colors selection:bg-amber-500/30">
       {/* Ambient Fluid Mesh Canvas for Liquid Glass Refraction (Zero-Blur Radial Gradients for 60fps Smoothness) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         <div
@@ -812,8 +823,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Institutional Header: Skeuomorphic Jet-Black & Amber Gold */}
-          <header className="sticky top-0 z-30 bg-[#0A0A0E]/90 dark:bg-[#0A0A0E]/95 backdrop-blur-2xl text-white border-b border-amber-500/30 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.35),inset_0_1px_1px_0_rgba(245,158,11,0.3)]">
+          {/* Institutional Header: Skeuomorphic Deep Black & Amber Gold */}
+          <header className="sticky top-0 z-30 bg-[#050507]/95 dark:bg-[#030304]/95 backdrop-blur-2xl text-white border-b border-amber-500/30 px-4 sm:px-8 h-16 flex items-center justify-between gap-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.55),inset_0_1px_1px_0_rgba(245,158,11,0.3)]">
             {/* Left: Institution & Platform Identity */}
             <div className="flex items-center gap-3 select-none cursor-default">
               <BrandLogo variant="symbol" size="sm" theme="dark" className="h-9 w-auto" alt="Elite Track" />
@@ -1238,7 +1249,7 @@ export default function App() {
           {role === 'student' && (
             <nav
               aria-label="Mobile Navigation"
-              className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0A192F] text-white border-t border-slate-800 h-16 px-2 grid grid-cols-5 items-center"
+              className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#050507] text-white border-t border-amber-500/20 h-16 px-2 grid grid-cols-5 items-center"
             >
               {[
                 { id: 'home' as const, label: 'Home', icon: Home },

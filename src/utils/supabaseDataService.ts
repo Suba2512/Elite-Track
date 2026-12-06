@@ -259,6 +259,25 @@ export async function fetchLiveStudentProfile(
   }
 }
 
+function expandDepartmentAliases(dept?: string): string[] | null {
+  if (!dept || dept === 'All Departments' || dept === 'All') return null;
+  const lower = dept.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (lower === 'cse' || lower.includes('computerscience')) {
+    return ['CSE', 'Computer Science & Engineering', 'Computer Science and Engineering'];
+  }
+  if (lower === 'it' || lower.includes('informationtechnology')) {
+    return ['IT', 'Information Technology'];
+  }
+  if (lower === 'aids' || lower.includes('artificialintelligence') || lower.includes('datascience')) {
+    return ['AI&DS', 'AI & DS', 'AIDS', 'Artificial Intelligence & Data Science'];
+  }
+  return [dept];
+}
+
+function isUuid(val?: string | null): boolean {
+  return Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim()));
+}
+
 /**
  * Saves or updates student profile to Supabase
  */
@@ -272,54 +291,87 @@ export async function persistStudentProfile(
   if (!supabase) return true;
 
   try {
-    // 1. Update public.profiles
-    const resolvedBatch = normalizeBatchYear(student.batchYear, student.rollNo);
-    const resolvedForum = student.forumName?.trim() || DEFAULT_FORUM_NAME;
-    const { error: profErr } = await supabase
-      .from('profiles')
-      .update({
-        full_name: student.name,
-        roll_no: student.rollNo.trim() || null,
-        department: student.department,
-        batch_year: resolvedBatch,
-        forum_name: resolvedForum,
-        career_objective: student.careerObjective,
-        technical_achievements: student.technicalAchievements,
-        academic_cgpa: student.academicCgpa,
-        phone_number: student.whatsappNumber.trim() || null,
-        whatsapp_opt_in: student.whatsappConsent,
-        onboarding_completed: true,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    if (profErr) {
-      console.warn('Could not update profile table:', profErr.message);
+    let targetUserId = userId;
+    if (!isUuid(targetUserId)) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user?.id) return false;
+      targetUserId = user.id;
+      localStorage.setItem(`elite_track_student_${targetUserId}`, JSON.stringify({ ...student, id: targetUserId }));
     }
 
-    // 2. Upsert coding profiles
+    // 1. Upsert public.profiles safely so row exists even on first-time self-registration
+    const resolvedBatch = normalizeBatchYear(student.batchYear, student.rollNo);
+    const resolvedForum = student.forumName?.trim() || DEFAULT_FORUM_NAME;
+    const cleanEmail = (student.email || localStorage.getItem('elite_track_email') || '').trim().toLowerCase();
+    const { error: profErr } = await supabase
+      .from('profiles')
+      .upsert(
+        {
+          id: targetUserId,
+          email: cleanEmail || `${targetUserId}@student.nec.edu.in`,
+          role: 'student',
+          full_name: student.name,
+          roll_no: student.rollNo.trim() || null,
+          department: student.department,
+          batch_year: resolvedBatch,
+          forum_name: resolvedForum,
+          career_objective: student.careerObjective,
+          technical_achievements: student.technicalAchievements,
+          academic_cgpa: student.academicCgpa,
+          phone_number: student.whatsappNumber.trim() || null,
+          whatsapp_opt_in: student.whatsappConsent,
+          onboarding_completed: true,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+
+    if (profErr) {
+      console.warn('Could not upsert profile table:', profErr.message);
+    }
+
+    // 2. Sync coding profiles cleanly without violating partial unique indexes
+    const { data: existingCodingRows } = await supabase
+      .from('coding_profiles')
+      .select('id, platform, custom_platform_name')
+      .eq('student_id', targetUserId);
+
+    const existingList = existingCodingRows || [];
+
     for (const plat of student.platforms) {
+      if (!plat.handle?.trim() && !plat.url?.trim()) continue;
       const platformKey = plat.platform.toLowerCase();
       const standardKeys = ['leetcode', 'codeforces', 'codechef', 'github'];
       const isStandard = standardKeys.includes(platformKey);
+      const dbPlatform = isStandard ? platformKey : 'other';
 
-      await supabase.from('coding_profiles').upsert(
-        {
-          student_id: userId,
-          platform: isStandard ? platformKey : 'other',
-          custom_platform_name: isStandard ? null : plat.platform,
-          handle_or_url: plat.handle || plat.url,
-          total_solved: plat.solvedCount || 0,
-          easy_solved: plat.easySolved || 0,
-          medium_solved: plat.mediumSolved || 0,
-          hard_solved: plat.hardSolved || 0,
-          rating: plat.rating || null,
-          verification_status:
-            plat.verificationType === 'Auto-verified' ? 'auto_verified' : 'self_reported',
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'student_id,platform' }
+      const existingMatch = existingList.find((row: any) =>
+        isStandard
+          ? row.platform === dbPlatform
+          : row.platform === 'other' &&
+            (row.custom_platform_name || '').toLowerCase() === plat.platform.toLowerCase()
       );
+
+      const payload = {
+        student_id: targetUserId,
+        platform: dbPlatform,
+        custom_platform_name: isStandard ? null : plat.platform,
+        handle_or_url: plat.handle || plat.url,
+        total_solved: plat.solvedCount || 0,
+        easy_solved: plat.easySolved || 0,
+        medium_solved: plat.mediumSolved || 0,
+        hard_solved: plat.hardSolved || 0,
+        rating: plat.rating || null,
+        verification_status:
+          plat.verificationType === 'Auto-verified' ? 'auto_verified' : 'self_reported',
+        updated_at: new Date().toISOString(),
+      };
+
+      if (existingMatch?.id) {
+        await supabase.from('coding_profiles').update(payload).eq('id', existingMatch.id);
+      } else {
+        await supabase.from('coding_profiles').insert(payload);
+      }
     }
 
     return true;
@@ -346,8 +398,9 @@ export async function fetchAllStudents(
       .select('*, coding_profiles(*)')
       .eq('role', 'student');
 
-    if (department && department !== 'All Departments' && department !== 'All') {
-      query = query.eq('department', department);
+    const deptAliases = expandDepartmentAliases(department);
+    if (deptAliases) {
+      query = query.in('department', deptAliases);
     }
     if (batchYear && batchYear !== 'All') {
       query = query.eq('batch_year', normalizeBatchYear(batchYear));
@@ -362,19 +415,39 @@ export async function fetchAllStudents(
     if (!rows || rows.length === 0) return [];
 
     return rows.map((r: any) => {
-      const platforms: CodingPlatformProfile[] = (r.coding_profiles || []).map((cp: any) => ({
-        id: cp.id,
-        platform: cp.custom_platform_name || capitalize(cp.platform),
-        handle: cp.handle_or_url || '',
-        url: cp.handle_or_url?.startsWith('http') ? cp.handle_or_url : `https://${cp.platform}.com`,
-        solvedCount: Number(cp.total_solved || 0),
-        secondaryLabel: cp.rating ? 'Rating' : 'Status',
-        secondaryValue: cp.rating ? String(cp.rating) : 'Active',
-        verificationType: cp.verification_status === 'auto_verified' ? 'Auto-verified' : 'Self-reported',
-        lastSynced: 'Recent',
-        syncStatus: 'synced',
-        rating: Number(cp.rating || 0),
-      }));
+      const platforms: CodingPlatformProfile[] = (r.coding_profiles || []).map((cp: any) => {
+        const platName = (cp.platform || '').toLowerCase();
+        const rawHandle = cp.handle_or_url || '';
+        const builtUrl = rawHandle.startsWith('http')
+          ? rawHandle
+          : platName === 'leetcode'
+          ? `https://leetcode.com/u/${rawHandle}`
+          : platName === 'codeforces'
+          ? `https://codeforces.com/profile/${rawHandle}`
+          : platName === 'codechef'
+          ? `https://www.codechef.com/users/${rawHandle}`
+          : platName === 'github'
+          ? `https://github.com/${rawHandle}`
+          : `https://${platName || 'coding'}.com`;
+
+        return {
+          id: cp.id,
+          platform: cp.custom_platform_name || capitalize(cp.platform),
+          handle: rawHandle,
+          url: builtUrl,
+          solvedCount: Number(cp.total_solved || 0),
+          easySolved: Number(cp.easy_solved || 0),
+          mediumSolved: Number(cp.medium_solved || 0),
+          hardSolved: Number(cp.hard_solved || 0),
+          secondaryLabel: cp.rating ? 'Rating' : 'Status',
+          secondaryValue: cp.rating ? String(cp.rating) : 'Active',
+          verificationType: cp.verification_status === 'auto_verified' ? 'Auto-verified' : 'Self-reported',
+          lastSynced: 'Recent',
+          syncStatus: 'synced',
+          rating: Number(cp.rating || 0),
+          rank: cp.global_rank ? `#${cp.global_rank}` : undefined,
+        };
+      });
 
       const totalSolved = platforms.reduce((sum, p) => sum + (p.solvedCount || 0), 0);
 
@@ -477,8 +550,10 @@ export async function fetchLiveCommands(studentId?: string, department?: string)
       .from('commands')
       .select('*, command_assignments(*), profiles!commands_assigned_by_fkey(full_name, role)');
 
-    if (department && department !== 'All Departments') {
-      query = query.or(`target_type.eq.all,target_department.eq.${department}`);
+    const deptAliases = expandDepartmentAliases(department);
+    if (deptAliases) {
+      const quoted = deptAliases.map((d) => `"${d}"`).join(',');
+      query = query.or(`target_type.eq.all,target_department.in.(${quoted})`);
     }
 
     const { data: cmdRows, error } = await query.order('created_at', { ascending: false });
@@ -554,11 +629,21 @@ export async function createMentorDirective(cmd: {
   if (!supabase) return false;
 
   try {
+    let assignedByUuid = isUuid(cmd.assignedBy) ? cmd.assignedBy : '';
+    if (!assignedByUuid) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user?.id) {
+        console.warn('[supabaseDataService] Cannot insert directive without authenticated Supabase user UUID.');
+        return false;
+      }
+      assignedByUuid = user.id;
+    }
+
     const { error } = await supabase.from('commands').insert({
       title: cmd.title,
       description: cmd.description,
       due_date: cmd.dueDate,
-      assigned_by: cmd.assignedBy,
+      assigned_by: assignedByUuid,
       target_type: cmd.targetType,
       target_department: cmd.targetDepartment || null,
       target_student_id: cmd.targetStudentId || null,
@@ -777,7 +862,7 @@ export async function fetchLiveNotifications(userId: string): Promise<ActivityNo
       timestamp: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       timeBucket: 'today',
       type: r.type || 'directive',
-      unread: !r.read,
+      unread: !(r.is_read ?? r.read ?? false),
       actionTab: r.action_tab,
     }));
   } catch (err) {

@@ -728,7 +728,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Issue Direct Command</span>
+                  <span>Assign Individual Directive</span>
                 </button>
 
                 {selectedStudent.whatsappNumber && (
@@ -749,7 +749,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                 onClick={() => setSelectedStudent(null)}
                 className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
               >
-                Close Dossier
+                Close Profile
               </button>
             </div>
           </div>

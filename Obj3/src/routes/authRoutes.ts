@@ -16,9 +16,9 @@ authRouter.get('/me', (req: AuthenticatedRequest, res: Response) => {
         role: 'admin',
         profile: mentor || {
           id: 'mentor-ganesh',
-          name: 'Dr. R. Ganesh',
-          email: 'ganesh.placement@college.edu',
-          role: 'Lead Placement Mentor & Professor',
+          name: 'Placement Cell Lead',
+          email: 'placement@nec.edu.in',
+          role: 'Placement Cell Mentor',
         },
       });
       return;
