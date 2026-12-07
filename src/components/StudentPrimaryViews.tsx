@@ -38,6 +38,7 @@ import {
   getStudentBatchYear,
   getStudentForumName,
 } from '../utils/batchUtils';
+import { CodingActivityHeatmap } from './common/CodingActivityHeatmap';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 
 interface StudentPrimaryViewsProps {
@@ -151,6 +152,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         hardSolved?: number;
         rating?: number;
         rank?: string;
+        submissionCalendar?: Record<string, number>;
         error?: string;
       } = serverResult;
 
@@ -181,6 +183,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               hardSolved: resolved.hardSolved ?? p.hardSolved,
               rating: resolved.rating ?? p.rating,
               rank: resolved.rank ?? p.rank,
+              submissionCalendar: resolved.submissionCalendar ?? p.submissionCalendar,
               secondaryValue:
                 plat.platform === 'GitHub'
                   ? `${verifiedCount} Repos`
@@ -792,6 +795,18 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           </div>
         </section>
 
+        {/* LeetCode-style Activity Heatmap on Profile */}
+        <CodingActivityHeatmap
+          student={student}
+          compact
+          onDailyDataSynced={(entries) =>
+            onUpdateStudent({
+              ...student,
+              dailySubmissions: entries,
+            })
+          }
+        />
+
         {/* Instagram Post-Style 3-Column Achievements Grid */}
         <section className="glass-card rounded-[28px] p-6">
           <div className="flex items-center justify-between mb-4">
@@ -1304,56 +1319,20 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         </section>
       </div>
 
-      {/* Consistency / Streak View + Contests vs Hackathons vs Practice Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Consistency & Streak Summary */}
-        <section className="lg:col-span-7 glass-card rounded-[26px] p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-lg font-bold font-serif-display">
-                Consistency & Activity Summary
-              </h2>
-              <p className="text-xs text-[#5C7C89]">
-                Verified daily activity tiles populate as daily problem syncs are recorded
-              </p>
-            </div>
-            <span className="text-sm font-mono-num font-bold text-[#C9825B]">
-              {student.streakDays} Days Active
-            </span>
-          </div>
-
-          {student.streakDays === 0 && student.weeklyCurrentSolved === 0 ? (
-            <div className="py-8 text-center rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10">
-              <p className="text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
-                No daily streak history recorded yet
-              </p>
-              <p className="text-[11px] text-[#5C7C89] mt-1">
-                Solve a problem on a linked coding platform and sync your handles to start your verified streak.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-7 gap-2">
-              {student.weeklyActivity.map((item) => {
-                const hasActivity = item.problems + item.commits > 0;
-                return (
-                  <div
-                    key={item.day}
-                    className={`p-2.5 rounded-xl flex flex-col items-center justify-center border ${hasActivity
-                      ? 'bg-[#C9825B] text-white border-[#C9825B]'
-                      : 'bg-white/40 dark:bg-white/5 text-[#5C7C89] border-[#1F4959]/10'
-                      }`}
-                  >
-                    <span className="text-[10px] opacity-80">{item.day}</span>
-                    <span className="text-xs font-mono-num font-bold">{item.problems + item.commits}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+      {/* LeetCode-Style 12-Month & Month-Wise Activity Heatmap + Effort Split */}
+      <div className="space-y-6">
+        <CodingActivityHeatmap
+          student={student}
+          onDailyDataSynced={(entries) =>
+            onUpdateStudent({
+              ...student,
+              dailySubmissions: entries,
+            })
+          }
+        />
 
         {/* Contests vs Hackathons vs Practice Split */}
-        <section className="lg:col-span-5 glass-card rounded-[26px] p-6 space-y-4">
+        <section className="glass-card rounded-[26px] p-6 space-y-4">
           <div>
             <h2 className="text-lg font-bold font-serif-display">
               Preparation Split

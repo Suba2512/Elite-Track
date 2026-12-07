@@ -30,6 +30,7 @@ import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types
 import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
+import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
 import { BrandLogo } from '../common/BrandLogo';
 import { createMentorDirective } from '../../utils/supabaseDataService';
 import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
@@ -940,7 +941,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
       {/* STUDENT DETAIL DOSSIER MODAL */}
       {selectedStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in-50">
-          <div className="max-w-xl w-full bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5">
+          <div className="max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
@@ -1003,6 +1004,8 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                   </div>
                 </div>
               </div>
+
+              <CodingActivityHeatmap student={selectedStudent} compact />
 
               <div>
                 <span className="font-semibold text-slate-500 block mb-1.5">Connected Coding Platforms:</span>
