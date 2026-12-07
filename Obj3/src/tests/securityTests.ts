@@ -7,7 +7,12 @@ import { ENV } from '../config/env.js';
 import { runMigrations } from '../db/migrate.js';
 import { runSeeds } from '../db/seed.js';
 import { queryOne } from '../db/database.js';
-import { TokenVerifier } from '../middleware/authMiddleware.js';
+import {
+  AuthServiceUnavailableError,
+  TokenVerifier,
+  validateSupabaseJwtStructureAndClaims,
+  verifySupabaseJwt,
+} from '../middleware/authMiddleware.js';
 import { WhatsAppService } from '../services/notifications/WhatsAppService.js';
 import { StudentRecordDB } from '../models/types.js';
 
@@ -313,6 +318,268 @@ async function runSecurityTests() {
         }
       }
       assert.strictEqual(saw429, true, 'Sensitive auth endpoint should rate-limit rapid bursts');
+    });
+
+    const signHs256Jwt = (payload: Record<string, any>, secret: string, alg = 'HS256') => {
+      const h = Buffer.from(JSON.stringify({ alg, typ: 'JWT' })).toString('base64url');
+      const p = Buffer.from(JSON.stringify(payload)).toString('base64url');
+      const sig = crypto.createHmac('sha256', secret).update(`${h}.${p}`).digest('base64url');
+      return `${h}.${p}.${sig}`;
+    };
+
+    await test('JWT Claim Validator: rejects expired, future nbf, wrong iss, wrong aud, and bad HS256 signature', async () => {
+      const secret = 'test-supabase-jwt-secret-key-2026';
+      const now = Math.floor(Date.now() / 1000);
+      const validPayload = {
+        sub: 'user-123',
+        aud: 'authenticated',
+        iss: 'https://demo.supabase.co/auth/v1',
+        exp: now + 3600,
+        nbf: now - 10,
+      };
+
+      const ok = validateSupabaseJwtStructureAndClaims(signHs256Jwt(validPayload, secret), {
+        supabaseUrl: 'https://demo.supabase.co',
+        jwtSecret: secret,
+        nowSeconds: now,
+      });
+      assert.strictEqual(ok.valid, true);
+
+      const badSig = validateSupabaseJwtStructureAndClaims(signHs256Jwt(validPayload, 'wrong-secret'), {
+        supabaseUrl: 'https://demo.supabase.co',
+        jwtSecret: secret,
+        nowSeconds: now,
+      });
+      assert.strictEqual(badSig.valid, false);
+
+      const expired = validateSupabaseJwtStructureAndClaims(
+        signHs256Jwt({ ...validPayload, exp: now - 5 }, secret),
+        { supabaseUrl: 'https://demo.supabase.co', jwtSecret: secret, nowSeconds: now }
+      );
+      assert.strictEqual(expired.valid, false);
+
+      const wrongIss = validateSupabaseJwtStructureAndClaims(
+        signHs256Jwt({ ...validPayload, iss: 'https://evil.example.com/auth/v1' }, secret),
+        { supabaseUrl: 'https://demo.supabase.co', jwtSecret: secret, nowSeconds: now }
+      );
+      assert.strictEqual(wrongIss.valid, false);
+
+      const wrongAud = validateSupabaseJwtStructureAndClaims(
+        signHs256Jwt({ ...validPayload, aud: 'anon' }, secret),
+        { supabaseUrl: 'https://demo.supabase.co', jwtSecret: secret, nowSeconds: now }
+      );
+      assert.strictEqual(wrongAud.valid, false);
+    });
+
+    await test('verifySupabaseJwt: fails closed (503/401) when service key or profile lookup fails, preserves super_admin', async () => {
+      const secret = 'test-supabase-jwt-secret-key-2026';
+      const now = Math.floor(Date.now() / 1000);
+      const jwt = signHs256Jwt(
+        {
+          sub: 'admin-uuid-1',
+          email: 'smslgr2512@gmail.com',
+          aud: 'authenticated',
+          iss: 'https://demo.supabase.co/auth/v1',
+          exp: now + 3600,
+        },
+        secret
+      );
+
+      // Missing service role key -> AuthServiceUnavailableError (503)
+      await assert.rejects(
+        () =>
+          verifySupabaseJwt(jwt, {
+            envOverride: {
+              SUPABASE_URL: 'https://demo.supabase.co',
+              SUPABASE_SERVICE_ROLE_KEY: '',
+              SUPABASE_JWT_SECRET: secret,
+            },
+          }),
+        AuthServiceUnavailableError
+      );
+
+      // Unconfirmed email -> null (401)
+      const unconfirmed = await verifySupabaseJwt(jwt, {
+        envOverride: {
+          SUPABASE_URL: 'https://demo.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+          SUPABASE_JWT_SECRET: secret,
+        },
+        fetchImpl: (async (url: string) => {
+          if (url.includes('/auth/v1/user')) {
+            return new Response(JSON.stringify({ id: 'admin-uuid-1', email: 'smslgr2512@gmail.com' }), { status: 200 });
+          }
+          return new Response('[]', { status: 200 });
+        }) as typeof fetch,
+      });
+      assert.strictEqual(unconfirmed, null);
+
+      // Profile DB 500 -> AuthServiceUnavailableError (no silent student fallback!)
+      await assert.rejects(
+        () =>
+          verifySupabaseJwt(jwt, {
+            envOverride: {
+              SUPABASE_URL: 'https://demo.supabase.co',
+              SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+              SUPABASE_JWT_SECRET: secret,
+            },
+            fetchImpl: (async (url: string) => {
+              if (url.includes('/auth/v1/user')) {
+                return new Response(
+                  JSON.stringify({
+                    id: 'admin-uuid-1',
+                    email: 'smslgr2512@gmail.com',
+                    email_confirmed_at: new Date().toISOString(),
+                  }),
+                  { status: 200 }
+                );
+              }
+              return new Response('DB down', { status: 500 });
+            }) as typeof fetch,
+          }),
+        AuthServiceUnavailableError
+      );
+
+      // Missing profile row -> null (no silent student fallback!)
+      const missingProfile = await verifySupabaseJwt(jwt, {
+        envOverride: {
+          SUPABASE_URL: 'https://demo.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+          SUPABASE_JWT_SECRET: secret,
+        },
+        fetchImpl: (async (url: string) => {
+          if (url.includes('/auth/v1/user')) {
+            return new Response(
+              JSON.stringify({
+                id: 'admin-uuid-1',
+                email: 'smslgr2512@gmail.com',
+                email_confirmed_at: new Date().toISOString(),
+              }),
+              { status: 200 }
+            );
+          }
+          return new Response('[]', { status: 200 });
+        }) as typeof fetch,
+      });
+      assert.strictEqual(missingProfile, null);
+
+      // Valid Super Admin DB row -> succeeds with exact super_admin role
+      const verifiedAdmin = await verifySupabaseJwt(jwt, {
+        envOverride: {
+          SUPABASE_URL: 'https://demo.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+          SUPABASE_JWT_SECRET: secret,
+        },
+        fetchImpl: (async (url: string) => {
+          if (url.includes('/auth/v1/user')) {
+            return new Response(
+              JSON.stringify({
+                id: 'admin-uuid-1',
+                email: 'smslgr2512@gmail.com',
+                email_confirmed_at: new Date().toISOString(),
+              }),
+              { status: 200 }
+            );
+          }
+          return new Response(
+            JSON.stringify([{ id: 'admin-uuid-1', role: 'super_admin', department: 'Administration' }]),
+            { status: 200 }
+          );
+        }) as typeof fetch,
+      });
+      assert.strictEqual(verifiedAdmin?.role, 'super_admin');
+      assert.strictEqual(verifiedAdmin?.email, 'smslgr2512@gmail.com');
+    });
+
+    await test('Server Coding Sync: ignores client metrics, returns 502 on upstream failure, persists verified stats', async () => {
+      let persistedPayload: any = null;
+      const syncApp = createApp({
+        tokenVerifier: mockVerifier,
+        codingFetcher: async (platform, handle) => {
+          if (handle === 'down_handle') {
+            return { success: false, platform, handle, solvedCount: 0, error: 'Upstream unavailable' };
+          }
+          return {
+            success: true,
+            platform,
+            handle,
+            solvedCount: 142,
+            easySolved: 80,
+            mediumSolved: 50,
+            hardSolved: 12,
+          };
+        },
+        codingPersister: async (studentId, dbPlatform, stats) => {
+          persistedPayload = { studentId, dbPlatform, stats };
+        },
+      });
+
+      // Student cannot sync another student's ID
+      const otherRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: {
+          Authorization: 'Bearer valid-student-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          platform: 'LeetCode',
+          handleOrUrl: 'https://leetcode.com/u/valid_handle',
+          studentId: 'other-student',
+        }),
+      });
+      assert.strictEqual(otherRes.status, 403);
+
+      // Client-fabricated counts in request body are completely ignored; only fetcher values persist
+      const okRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: {
+          Authorization: 'Bearer valid-student-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          platform: 'LeetCode',
+          handleOrUrl: 'https://leetcode.com/u/real_coder',
+          solvedCount: 99999,
+          verificationType: 'Auto-verified',
+        }),
+      });
+      assert.strictEqual(okRes.status, 200);
+      const okData = okRes.json();
+      assert.strictEqual(okData.solvedCount, 142);
+      assert.strictEqual(okData.verified, true);
+      assert.strictEqual(persistedPayload?.stats?.solvedCount, 142);
+      assert.strictEqual(persistedPayload?.studentId, 'stu-01');
+
+      // Honest 502 failure without fabricating stats
+      const failRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: {
+          Authorization: 'Bearer valid-student-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          platform: 'LeetCode',
+          handleOrUrl: 'down_handle',
+        }),
+      });
+      assert.strictEqual(failRes.status, 502);
+      assert.strictEqual(failRes.json().verified, false);
+    });
+
+    await test('Auth Middleware fails closed with 503 when verifier throws AuthServiceUnavailableError', async () => {
+      const brokenAuthApp = createApp({
+        tokenVerifier: async () => {
+          throw new AuthServiceUnavailableError('Supabase lookup offline');
+        },
+      });
+      const res = await dispatchApp(brokenAuthApp, {
+        path: '/api/auth/me',
+        headers: { Authorization: 'Bearer some-jwt' },
+      });
+      assert.strictEqual(res.status, 503);
     });
   } finally {
     ENV.WHATSAPP_APP_SECRET = prevSecret;

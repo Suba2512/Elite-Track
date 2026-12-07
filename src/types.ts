@@ -85,9 +85,9 @@ export interface CodingPlatformProfile {
   solvedCount: number;
   secondaryLabel: string;
   secondaryValue: string;
-  verificationType: 'Auto-verified' | 'Self-reported';
+  verificationType: 'Auto-verified' | 'Self-reported' | 'Pending verification';
   lastSynced: string;
-  syncStatus: 'synced' | 'failed-private' | 'failed-not-found' | 'failed-api';
+  syncStatus: 'synced' | 'pending' | 'failed-private' | 'failed-not-found' | 'failed-api';
   easySolved?: number;
   mediumSolved?: number;
   hardSolved?: number;

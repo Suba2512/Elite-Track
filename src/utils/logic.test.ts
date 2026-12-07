@@ -227,9 +227,9 @@ test('calculateStudentOverallScore follows transparent weighted formula', () => 
     problemsHard: 10,
     streakDays: 14,
     platforms: [
-      { platform: 'LeetCode', easySolved: 100, mediumSolved: 50, hardSolved: 10, solvedCount: 160 },
-      { platform: 'Codeforces', solvedCount: 60 },
-      { platform: 'CodeChef', solvedCount: 40 },
+      { platform: 'LeetCode', verificationType: 'Auto-verified', easySolved: 100, mediumSolved: 50, hardSolved: 10, solvedCount: 160 },
+      { platform: 'Codeforces', verificationType: 'Auto-verified', solvedCount: 60 },
+      { platform: 'CodeChef', verificationType: 'Auto-verified', solvedCount: 40 },
     ],
   };
   // (100*1) + (50*3) + (10*5) + (60*4) + (40*1) + (14*5)
@@ -246,9 +246,9 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
     streakDays: 20,
     weeklyCurrentSolved: 15,
     platforms: [
-      { platform: 'LeetCode', easySolved: 100, mediumSolved: 100, hardSolved: 50, solvedCount: 250 },
-      { platform: 'Codeforces', solvedCount: 100, rating: 1500 },
-      { platform: 'CodeChef', solvedCount: 80, rating: 1800 },
+      { platform: 'LeetCode', verificationType: 'Auto-verified', easySolved: 100, mediumSolved: 100, hardSolved: 50, solvedCount: 250 },
+      { platform: 'Codeforces', verificationType: 'Auto-verified', solvedCount: 100, rating: 1500 },
+      { platform: 'CodeChef', verificationType: 'Auto-verified', solvedCount: 80, rating: 1800 },
     ],
   };
   const s2 = {
@@ -259,9 +259,9 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
     streakDays: 10,
     weeklyCurrentSolved: 5,
     platforms: [
-      { platform: 'LeetCode', easySolved: 50, mediumSolved: 30, hardSolved: 5, solvedCount: 85 },
-      { platform: 'Codeforces', solvedCount: 20, rating: 1200 },
-      { platform: 'CodeChef', solvedCount: 10, rating: 1400 },
+      { platform: 'LeetCode', verificationType: 'Auto-verified', easySolved: 50, mediumSolved: 30, hardSolved: 5, solvedCount: 85 },
+      { platform: 'Codeforces', verificationType: 'Auto-verified', solvedCount: 20, rating: 1200 },
+      { platform: 'CodeChef', verificationType: 'Auto-verified', solvedCount: 10, rating: 1400 },
     ],
   };
   const s3Ece = {
@@ -272,7 +272,7 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
     streakDays: 30,
     weeklyCurrentSolved: 25,
     platforms: [
-      { platform: 'LeetCode', easySolved: 150, mediumSolved: 150, hardSolved: 80, solvedCount: 380 },
+      { platform: 'LeetCode', verificationType: 'Auto-verified', easySolved: 150, mediumSolved: 150, hardSolved: 80, solvedCount: 380 },
     ],
   };
 

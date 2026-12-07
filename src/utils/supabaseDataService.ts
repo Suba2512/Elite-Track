@@ -133,9 +133,13 @@ export async function fetchLiveStudentProfile(
       secondaryLabel: row.rating ? 'Rating' : 'Status',
       secondaryValue: row.rating ? String(row.rating) : 'Active',
       verificationType:
-        row.verification_status === 'auto_verified' ? 'Auto-verified' : 'Self-reported',
+        row.verification_status === 'auto_verified'
+          ? 'Auto-verified'
+          : row.verification_status === 'pending_verification'
+          ? 'Pending verification'
+          : 'Self-reported',
       lastSynced: 'Recently synced',
-      syncStatus: 'synced',
+      syncStatus: row.verification_status === 'pending_verification' ? 'pending' : 'synced',
       easySolved: Number(row.easy_solved || 0),
       mediumSolved: Number(row.medium_solved || 0),
       hardSolved: Number(row.hard_solved || 0),
@@ -220,7 +224,9 @@ export async function fetchLiveStudentProfile(
       verifiedByMentor: c.verified_by_mentor ?? false,
     }));
 
-    const totalSolved = platforms.reduce((acc, p) => acc + (p.solvedCount || 0), 0);
+    const verifiedPlatforms = platforms.filter((p) => p.verificationType === 'Auto-verified');
+    const totalSolved = verifiedPlatforms.reduce((acc, p) => acc + (p.solvedCount || 0), 0);
+    const verifiedLc = verifiedPlatforms.find((p) => p.platform === 'LeetCode');
 
     const baseRecord = createBlankStudentRecord(
       userId,
@@ -249,6 +255,9 @@ export async function fetchLiveStudentProfile(
       whatsappVerified: profile?.whatsapp_verified ?? false,
       platforms,
       totalSolved,
+      problemsEasy: verifiedLc?.easySolved ?? 0,
+      problemsMedium: verifiedLc?.mediumSolved ?? 0,
+      problemsHard: verifiedLc?.hardSolved ?? 0,
     };
 
     localStorage.setItem(`elite_track_student_${userId}`, JSON.stringify(loadedRecord));
@@ -339,10 +348,10 @@ export async function persistStudentProfile(
       return false;
     }
 
-    // 2. Sync coding profiles cleanly without violating partial unique indexes
+    // 2. Persist coding profile handles/links ONLY — server-side /api/coding/sync owns verified metrics
     const { data: existingCodingRows } = await supabase
       .from('coding_profiles')
-      .select('id, platform, custom_platform_name')
+      .select('id, platform, custom_platform_name, handle_or_url')
       .eq('student_id', targetUserId);
 
     const existingList = existingCodingRows || [];
@@ -353,6 +362,7 @@ export async function persistStudentProfile(
       const standardKeys = ['leetcode', 'codeforces', 'codechef', 'github'];
       const isStandard = standardKeys.includes(platformKey);
       const dbPlatform = isStandard ? platformKey : 'other';
+      const nextHandleOrUrl = (plat.handle || plat.url || '').trim();
 
       const existingMatch = existingList.find((row: any) =>
         isStandard
@@ -361,25 +371,34 @@ export async function persistStudentProfile(
             (row.custom_platform_name || '').toLowerCase() === plat.platform.toLowerCase()
       );
 
-      const payload = {
-        student_id: targetUserId,
-        platform: dbPlatform,
-        custom_platform_name: isStandard ? null : plat.platform,
-        handle_or_url: plat.handle || plat.url,
-        total_solved: plat.solvedCount || 0,
-        easy_solved: plat.easySolved || 0,
-        medium_solved: plat.mediumSolved || 0,
-        hard_solved: plat.hardSolved || 0,
-        rating: plat.rating || null,
-        verification_status:
-          plat.verificationType === 'Auto-verified' ? 'auto_verified' : 'self_reported',
-        updated_at: new Date().toISOString(),
-      };
-
       if (existingMatch?.id) {
-        await supabase.from('coding_profiles').update(payload).eq('id', existingMatch.id);
+        const updatePayload: Record<string, any> = {
+          custom_platform_name: isStandard ? null : plat.platform,
+          handle_or_url: nextHandleOrUrl,
+          updated_at: new Date().toISOString(),
+        };
+        const { error: cpUpdateErr } = await supabase
+          .from('coding_profiles')
+          .update(updatePayload)
+          .eq('id', existingMatch.id);
+        if (cpUpdateErr) {
+          console.warn('[supabaseDataService] Coding profile handle update blocked:', cpUpdateErr.message);
+        }
       } else {
-        await supabase.from('coding_profiles').insert(payload);
+        const insertPayload = {
+          student_id: targetUserId,
+          platform: dbPlatform,
+          custom_platform_name: isStandard ? null : plat.platform,
+          handle_or_url: nextHandleOrUrl,
+          verification_status: isStandard ? 'pending_verification' : 'self_reported',
+          updated_at: new Date().toISOString(),
+        };
+        const { error: cpInsertErr } = await supabase
+          .from('coding_profiles')
+          .insert(insertPayload);
+        if (cpInsertErr) {
+          console.warn('[supabaseDataService] Coding profile insert blocked:', cpInsertErr.message);
+        }
       }
     }
 
@@ -450,15 +469,22 @@ export async function fetchAllStudents(
           hardSolved: Number(cp.hard_solved || 0),
           secondaryLabel: cp.rating ? 'Rating' : 'Status',
           secondaryValue: cp.rating ? String(cp.rating) : 'Active',
-          verificationType: cp.verification_status === 'auto_verified' ? 'Auto-verified' : 'Self-reported',
+          verificationType:
+            cp.verification_status === 'auto_verified'
+              ? 'Auto-verified'
+              : cp.verification_status === 'pending_verification'
+              ? 'Pending verification'
+              : 'Self-reported',
           lastSynced: 'Recent',
-          syncStatus: 'synced',
+          syncStatus: cp.verification_status === 'pending_verification' ? 'pending' : 'synced',
           rating: Number(cp.rating || 0),
           rank: cp.global_rank ? `#${cp.global_rank}` : undefined,
         };
       });
 
-      const totalSolved = platforms.reduce((sum, p) => sum + (p.solvedCount || 0), 0);
+      const verifiedPlatforms = platforms.filter((p) => p.verificationType === 'Auto-verified');
+      const totalSolved = verifiedPlatforms.reduce((sum, p) => sum + (p.solvedCount || 0), 0);
+      const verifiedLc = verifiedPlatforms.find((p) => p.platform === 'LeetCode');
 
       return {
         id: r.id,
@@ -488,6 +514,9 @@ export async function fetchAllStudents(
         platforms,
         weeklyActivity: [],
         cumulativeHistory: [],
+        problemsEasy: verifiedLc?.easySolved ?? 0,
+        problemsMedium: verifiedLc?.mediumSolved ?? 0,
+        problemsHard: verifiedLc?.hardSolved ?? 0,
       };
     });
   } catch (err) {

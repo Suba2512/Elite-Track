@@ -529,18 +529,10 @@ export default function App() {
     try {
       const identity = await Promise.race([
         resolveUserIdentity(user),
-        new Promise<Awaited<ReturnType<typeof resolveUserIdentity>>>((resolve) =>
+        new Promise<never>((_resolve, reject) =>
           setTimeout(() => {
-            const cleanEmail = (user.email || '').trim().toLowerCase();
-            resolve({
-              role: 'student',
-              name: user.user_metadata?.full_name || user.user_metadata?.name || cleanEmail.split('@')[0] || 'User',
-              fullName: user.user_metadata?.full_name || cleanEmail.split('@')[0] || 'User',
-              department: 'Computer Science & Engineering',
-              email: cleanEmail,
-              onboardingCompleted: true,
-            });
-          }, 5000)
+            reject(new Error('PROFILE_LOOKUP_TIMEOUT'));
+          }, 8000)
         ),
       ]);
 
@@ -580,6 +572,7 @@ export default function App() {
       await loadWorkspaceData(identity.role, user.id, identity.department || 'CSE');
     } catch (err) {
       console.warn('[App] handleAuthUser error:', err);
+      loadedUserIdRef.current = null;
       setIsGlobalLoading(false);
     } finally {
       if (authInFlightUserIdRef.current === user.id) {

@@ -205,26 +205,26 @@ export async function resolveUserIdentity(user: User): Promise<{
 
   // 1. Query trusted database profile first (always authoritative when Supabase is configured)
   if (supabase) {
-    try {
-      const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('role, full_name, department, onboarding_completed')
-        .eq('id', user.id)
-        .maybeSingle();
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('role, full_name, department, onboarding_completed')
+      .eq('id', user.id)
+      .maybeSingle();
 
-      if (!error && profile && profile.role) {
-        const resolvedName = profile.full_name || formattedGoogleName;
-        return {
-          role: profile.role as UserRole,
-          name: resolvedName,
-          fullName: resolvedName,
-          department: profile.department || 'Computer Science & Engineering',
-          email: cleanEmail,
-          onboardingCompleted: profile.onboarding_completed ?? false,
-        };
-      }
-    } catch (err) {
-      console.warn('[resolveUserIdentity] Error querying profiles:', err);
+    if (error) {
+      throw new Error(`Profile verification query failed: ${error.message}`);
+    }
+
+    if (profile && profile.role) {
+      const resolvedName = profile.full_name || formattedGoogleName;
+      return {
+        role: profile.role as UserRole,
+        name: resolvedName,
+        fullName: resolvedName,
+        department: profile.department || 'Computer Science & Engineering',
+        email: cleanEmail,
+        onboardingCompleted: profile.onboarding_completed ?? false,
+      };
     }
 
     // When Supabase is configured, never elevate privileges from client-side allowlists.

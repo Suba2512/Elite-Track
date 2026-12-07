@@ -19,7 +19,8 @@ import {
   DEFAULT_FORUM_NAME,
   inferBatchYearFromRollNo,
 } from '../utils/batchUtils';
-import { extractHandle, syncPlatform } from '../utils/codingPlatformService';
+import { extractHandle } from '../utils/codingPlatformService';
+import { api } from '../utils/apiClient';
 import {
   signInWithGoogle,
   signInWithPasswordAuth,
@@ -322,7 +323,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     }
   };
 
-  // Live Verify Platform Links
+  // Live Server-Side Verify Platform Links (never trusts client-fabricated stats)
   const handleVerifyPlatform = async (platformName: string, url: string) => {
     if (!url.trim()) {
       onTriggerToast('error', 'Empty Link', `Enter your ${platformName} URL or handle.`);
@@ -331,43 +332,49 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
     setCheckingPlatform(platformName);
     try {
       const handle = extractHandle(platformName, url);
-      const res = await syncPlatform(platformName, url);
-      if (res.success && res.solvedCount > 0) {
+      const res = await api.syncCodingPlatform(platformName, url);
+      if (res.success && res.verified) {
+        const verifiedCount = res.solvedCount ?? 0;
         setPlatformSyncData((prev) => ({
           ...prev,
           [platformName]: {
             verified: true,
             handle: res.handle || handle,
-            solvedCount: res.solvedCount,
+            solvedCount: verifiedCount,
             easySolved: res.easySolved,
             mediumSolved: res.mediumSolved,
             hardSolved: res.hardSolved,
             rating: res.rating,
             rank: res.rank,
-            message: `Verified: ${res.solvedCount} ${platformName === 'GitHub' ? 'repositories' : 'problems solved'}`,
+            message: `Server-verified: ${verifiedCount} ${platformName === 'GitHub' ? 'repositories' : 'problems solved'}`,
           },
         }));
-        onTriggerToast('success', `${platformName} Verified`, `Extracted @${res.handle || handle}`);
+        onTriggerToast('success', `${platformName} Verified`, `Server verified @${res.handle || handle}`);
       } else {
         setPlatformSyncData((prev) => ({
           ...prev,
           [platformName]: {
-            verified: true,
-            handle: handle || 'coder',
-            solvedCount: prev[platformName]?.solvedCount || 0,
-            message: `Handle recognized as @${handle}. Stats can be entered manually if restricted.`,
+            verified: false,
+            handle: handle || '',
+            solvedCount: 0,
+            message: res.error || `Handle @${handle} saved as Pending verification until backend sync succeeds.`,
           },
         }));
+        onTriggerToast(
+          'info',
+          `${platformName} Pending Verification`,
+          res.error || 'Could not verify stats right now. Existing or zero unverified counts preserved.'
+        );
       }
     } catch {
       const handle = extractHandle(platformName, url);
       setPlatformSyncData((prev) => ({
         ...prev,
         [platformName]: {
-          verified: true,
+          verified: false,
           handle,
-          solvedCount: prev[platformName]?.solvedCount || 0,
-          message: `Linked @${handle}.`,
+          solvedCount: 0,
+          message: `Linked @${handle} (Pending verification).`,
         },
       }));
     } finally {
@@ -388,27 +395,27 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         platform: 'LeetCode',
         handle: lcData?.handle || extractHandle('LeetCode', lcUrl),
         url: lcUrl,
-        solvedCount: lcData?.solvedCount ?? 0,
+        solvedCount: lcData?.verified ? (lcData.solvedCount ?? 0) : 0,
         secondaryLabel: 'Rank',
         secondaryValue: lcData?.rank != null ? String(lcData.rank) : 'Unrated',
-        verificationType: lcData?.verified ? 'Auto-verified' : 'Self-reported',
-        lastSynced: 'Just now',
-        syncStatus: 'synced',
-        easySolved: lcData?.easySolved ?? 0,
-        mediumSolved: lcData?.mediumSolved ?? 0,
-        hardSolved: lcData?.hardSolved ?? 0,
+        verificationType: lcData?.verified ? 'Auto-verified' : 'Pending verification',
+        lastSynced: lcData?.verified ? 'Just now' : 'Pending',
+        syncStatus: lcData?.verified ? 'synced' : 'pending',
+        easySolved: lcData?.verified ? (lcData.easySolved ?? 0) : 0,
+        mediumSolved: lcData?.verified ? (lcData.mediumSolved ?? 0) : 0,
+        hardSolved: lcData?.verified ? (lcData.hardSolved ?? 0) : 0,
       },
       {
         id: 'plat-cf',
         platform: 'Codeforces',
         handle: cfData?.handle || extractHandle('Codeforces', cfUrl),
         url: cfUrl,
-        solvedCount: cfData?.solvedCount ?? 0,
+        solvedCount: cfData?.verified ? (cfData.solvedCount ?? 0) : 0,
         secondaryLabel: 'Rating',
         secondaryValue: cfData?.rating ? `${cfData.rating}` : 'Unrated',
-        verificationType: cfData?.verified ? 'Auto-verified' : 'Self-reported',
-        lastSynced: 'Just now',
-        syncStatus: 'synced',
+        verificationType: cfData?.verified ? 'Auto-verified' : 'Pending verification',
+        lastSynced: cfData?.verified ? 'Just now' : 'Pending',
+        syncStatus: cfData?.verified ? 'synced' : 'pending',
         rating: cfData?.rating,
         rank: cfData?.rank,
       },
@@ -417,12 +424,12 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         platform: 'CodeChef',
         handle: ccData?.handle || extractHandle('CodeChef', ccUrl),
         url: ccUrl,
-        solvedCount: ccData?.solvedCount ?? 0,
+        solvedCount: ccData?.verified ? (ccData.solvedCount ?? 0) : 0,
         secondaryLabel: 'Rating & Stars',
         secondaryValue: ccData?.rating ? `${ccData.rank || '1★'} (${ccData.rating})` : 'Unrated',
-        verificationType: ccData?.verified ? 'Auto-verified' : 'Self-reported',
-        lastSynced: 'Just now',
-        syncStatus: 'synced',
+        verificationType: ccData?.verified ? 'Auto-verified' : 'Pending verification',
+        lastSynced: ccData?.verified ? 'Just now' : 'Pending',
+        syncStatus: ccData?.verified ? 'synced' : 'pending',
         rating: ccData?.rating,
         rank: ccData?.rank,
       },
@@ -431,16 +438,18 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
         platform: 'GitHub',
         handle: ghData?.handle || extractHandle('GitHub', ghUrl),
         url: ghUrl,
-        solvedCount: ghData?.solvedCount ?? 0,
+        solvedCount: ghData?.verified ? (ghData.solvedCount ?? 0) : 0,
         secondaryLabel: 'Repositories',
-        secondaryValue: `${ghData?.solvedCount ?? 0} Repos`,
-        verificationType: ghData?.verified ? 'Auto-verified' : 'Self-reported',
-        lastSynced: 'Just now',
-        syncStatus: 'synced',
+        secondaryValue: `${ghData?.verified ? (ghData.solvedCount ?? 0) : 0} Repos`,
+        verificationType: ghData?.verified ? 'Auto-verified' : 'Pending verification',
+        lastSynced: ghData?.verified ? 'Just now' : 'Pending',
+        syncStatus: ghData?.verified ? 'synced' : 'pending',
       },
     ];
 
-    const total = calculateTotalSolvedAcrossPlatforms(coreProfiles);
+    const total = calculateTotalSolvedAcrossPlatforms(
+      coreProfiles.filter((p) => p.verificationType === 'Auto-verified')
+    );
 
     onUpdateStudent({
       ...student,

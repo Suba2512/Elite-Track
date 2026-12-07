@@ -1,4 +1,4 @@
-import { StudentRecord } from '../types';
+import { CodingPlatformProfile, StudentRecord } from '../types';
 import { matchesBatchAndForum } from './batchUtils';
 
 export type LeaderboardDimension = 'overall' | 'leetcode' | 'codeforces' | 'codechef' | 'streaks';
@@ -57,15 +57,28 @@ export function isEligibleDepartment(dept: string): boolean {
  * Transparent Weighted Scoring Formula from ARCHITECTURE.md (v3.4):
  * Higher weightage for Codeforces (4x), reduced for CodeChef (1x):
  * Score = (LC_Easy * 1) + (LC_Medium * 3) + (LC_Hard * 5) + (CF_Solves * 4) + (CC_Solves * 1) + (Streak * 5)
+/**
+ * Only server-verified platforms may contribute to official rankings and overall scores.
+ * Self-reported or pending-verification counts must never inflate leaderboard positions.
+ */
+export function isVerifiedCodingPlatform(plat?: CodingPlatformProfile | null): boolean {
+  return Boolean(plat && plat.verificationType === 'Auto-verified');
+}
+
+/**
+ * Computes transparent Weighted Score based strictly on server-verified metrics:
+ * (LeetCode Easy * 1) + (LeetCode Medium * 3) + (LeetCode Hard * 5) +
+ * (Codeforces * 4) + (CodeChef * 1) + (Streak Days * 5)
  */
 export function calculateStudentOverallScore(student: StudentRecord): number {
-  const lcPlat = student.platforms.find((p) => p.platform === 'LeetCode');
-  const cfPlat = student.platforms.find((p) => p.platform === 'Codeforces');
-  const ccPlat = student.platforms.find((p) => p.platform === 'CodeChef');
+  const verifiedPlatforms = (student.platforms || []).filter(isVerifiedCodingPlatform);
+  const lcPlat = verifiedPlatforms.find((p) => p.platform === 'LeetCode');
+  const cfPlat = verifiedPlatforms.find((p) => p.platform === 'Codeforces');
+  const ccPlat = verifiedPlatforms.find((p) => p.platform === 'CodeChef');
 
-  const lcEasy = lcPlat?.easySolved ?? student.problemsEasy ?? 0;
-  const lcMedium = lcPlat?.mediumSolved ?? student.problemsMedium ?? 0;
-  const lcHard = lcPlat?.hardSolved ?? student.problemsHard ?? 0;
+  const lcEasy = lcPlat?.easySolved ?? 0;
+  const lcMedium = lcPlat?.mediumSolved ?? 0;
+  const lcHard = lcPlat?.hardSolved ?? 0;
 
   const cfSolves = cfPlat?.solvedCount ?? 0;
   const ccSolves = ccPlat?.solvedCount ?? 0;
@@ -140,15 +153,16 @@ export function computeLeaderboard(
     return true;
   });
 
-  // 2. Map enriched entries
+  // 2. Map enriched entries strictly from server-verified coding platforms
   const entries: Omit<LeaderboardEntry, 'rank' | 'badge'>[] = filtered.map((student) => {
-    const lcPlat = student.platforms.find((p) => p.platform === 'LeetCode');
-    const cfPlat = student.platforms.find((p) => p.platform === 'Codeforces');
-    const ccPlat = student.platforms.find((p) => p.platform === 'CodeChef');
+    const verifiedPlatforms = (student.platforms || []).filter(isVerifiedCodingPlatform);
+    const lcPlat = verifiedPlatforms.find((p) => p.platform === 'LeetCode');
+    const cfPlat = verifiedPlatforms.find((p) => p.platform === 'Codeforces');
+    const ccPlat = verifiedPlatforms.find((p) => p.platform === 'CodeChef');
 
-    const lcEasy = lcPlat?.easySolved ?? student.problemsEasy ?? 0;
-    const lcMedium = lcPlat?.mediumSolved ?? student.problemsMedium ?? 0;
-    const lcHard = lcPlat?.hardSolved ?? student.problemsHard ?? 0;
+    const lcEasy = lcPlat?.easySolved ?? 0;
+    const lcMedium = lcPlat?.mediumSolved ?? 0;
+    const lcHard = lcPlat?.hardSolved ?? 0;
     const lcTotal = lcPlat?.solvedCount ?? lcEasy + lcMedium + lcHard;
 
     const cfSolves = cfPlat?.solvedCount ?? 0;
@@ -165,7 +179,7 @@ export function computeLeaderboard(
 
     const streakDays = student.streakDays ?? 0;
     const weeklySolved = student.weeklyCurrentSolved ?? 0;
-    const totalSolved = student.totalSolved ?? (lcTotal + cfSolves + ccSolves);
+    const totalSolved = lcTotal + cfSolves + ccSolves;
 
     let overallScore = calculateStudentOverallScore(student);
 

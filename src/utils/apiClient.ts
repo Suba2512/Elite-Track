@@ -322,4 +322,52 @@ export const api = {
       return [];
     }
   },
+
+  /**
+   * Request trusted server-side coding profile verification & Supabase persistence.
+   * Never supplies metrics from browser state.
+   */
+  async syncCodingPlatform(
+    platform: string,
+    handleOrUrl: string
+  ): Promise<{
+    success: boolean;
+    verified: boolean;
+    verificationType?: 'Auto-verified' | 'Pending verification';
+    handle?: string;
+    solvedCount?: number;
+    easySolved?: number;
+    mediumSolved?: number;
+    hardSolved?: number;
+    rating?: number;
+    rank?: string;
+    error?: string;
+    backendUnreachable?: boolean;
+  }> {
+    try {
+      const res = await fetch(`${API_BASE}/coding/sync`, {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ platform, handleOrUrl }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          verified: false,
+          verificationType: 'Pending verification',
+          error: data.error || `Verification failed (HTTP ${res.status})`,
+        };
+      }
+      return data;
+    } catch (err: any) {
+      return {
+        success: false,
+        verified: false,
+        verificationType: 'Pending verification',
+        backendUnreachable: true,
+        error: err?.message || 'Verification server unavailable',
+      };
+    }
+  },
 };

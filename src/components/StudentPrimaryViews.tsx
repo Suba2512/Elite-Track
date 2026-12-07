@@ -30,7 +30,9 @@ import {
   calculateProgressPercentage,
   calculateTotalSolvedAcrossPlatforms,
 } from '../utils/logic';
-import { syncPlatform } from '../utils/codingPlatformService';
+import { api } from '../utils/apiClient';
+import { extractHandle, syncPlatform } from '../utils/codingPlatformService';
+import { isSupabaseConfigured } from '../utils/supabaseClient';
 import {
   formatBatchShortLabel,
   getStudentBatchYear,
@@ -138,32 +140,52 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
     setSyncingPlatformId(plat.id);
     try {
-      const result = await syncPlatform(plat.platform, plat.url || plat.handle);
-      if (!result.success) {
+      const serverResult = await api.syncCodingPlatform(plat.platform, plat.url || plat.handle);
+      let resolved: {
+        success: boolean;
+        verified: boolean;
+        handle?: string;
+        solvedCount?: number;
+        easySolved?: number;
+        mediumSolved?: number;
+        hardSolved?: number;
+        rating?: number;
+        rank?: string;
+        error?: string;
+      } = serverResult;
+
+      // Only fall back to direct client fetch in non-Supabase offline preview mode when backend is unreachable
+      if (serverResult.backendUnreachable && !isSupabaseConfigured) {
+        const localRes = await syncPlatform(plat.platform, plat.url || plat.handle);
+        resolved = { ...localRes, verified: localRes.success };
+      }
+
+      if (!resolved.success || !resolved.verified) {
         onTriggerToast(
           'error',
           `${plat.platform} Sync Unavailable`,
-          result.error || 'Could not verify latest statistics. Existing verified stats were preserved.'
+          resolved.error || 'Could not verify latest statistics. Existing verified stats were preserved.'
         );
         return;
       }
 
+      const verifiedCount = resolved.solvedCount ?? 0;
       const updatedPlatforms = student.platforms.map((p) =>
         p.id === plat.id
           ? {
               ...p,
-              handle: result.handle || p.handle,
-              solvedCount: result.solvedCount,
-              easySolved: result.easySolved ?? p.easySolved,
-              mediumSolved: result.mediumSolved ?? p.mediumSolved,
-              hardSolved: result.hardSolved ?? p.hardSolved,
-              rating: result.rating ?? p.rating,
-              rank: result.rank ?? p.rank,
+              handle: resolved.handle || p.handle,
+              solvedCount: verifiedCount,
+              easySolved: resolved.easySolved ?? p.easySolved,
+              mediumSolved: resolved.mediumSolved ?? p.mediumSolved,
+              hardSolved: resolved.hardSolved ?? p.hardSolved,
+              rating: resolved.rating ?? p.rating,
+              rank: resolved.rank ?? p.rank,
               secondaryValue:
                 plat.platform === 'GitHub'
-                  ? `${result.solvedCount} Repos`
-                  : result.rating
-                    ? `${result.rank ? `${result.rank} · ` : ''}${result.rating}`
+                  ? `${verifiedCount} Repos`
+                  : resolved.rating
+                    ? `${resolved.rank ? `${resolved.rank} · ` : ''}${resolved.rating}`
                     : p.secondaryValue,
               verificationType: 'Auto-verified' as const,
               lastSynced: 'Just now',
@@ -175,12 +197,14 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
       onUpdateStudent({
         ...student,
         platforms: updatedPlatforms,
-        totalSolved: calculateTotalSolvedAcrossPlatforms(updatedPlatforms),
+        totalSolved: calculateTotalSolvedAcrossPlatforms(
+          updatedPlatforms.filter((p) => p.verificationType === 'Auto-verified')
+        ),
       });
       onTriggerToast(
         'success',
         `${plat.platform} Synced`,
-        `Verified latest count (${result.solvedCount} ${plat.platform === 'GitHub' ? 'repositories' : 'solved'}).`
+        `Server-verified latest count (${verifiedCount} ${plat.platform === 'GitHub' ? 'repositories' : 'solved'}).`
       );
     } finally {
       setSyncingPlatformId(null);
@@ -976,14 +1000,29 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          const isStd = ['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(plat.platform);
+                          const nextHandle = extractHandle(plat.platform, editingUrlValue) || plat.handle;
                           const updated = student.platforms.map((p) =>
                             p.id === plat.id
-                              ? { ...p, url: editingUrlValue, lastSynced: 'Updated just now' }
+                              ? {
+                                  ...p,
+                                  url: editingUrlValue,
+                                  handle: nextHandle,
+                                  verificationType: (isStd ? 'Pending verification' : 'Self-reported') as CodingPlatformProfile['verificationType'],
+                                  syncStatus: (isStd ? 'pending' : 'synced') as CodingPlatformProfile['syncStatus'],
+                                  lastSynced: isStd ? 'Pending sync' : 'Updated just now',
+                                }
                               : p
                           );
                           onUpdateStudent({ ...student, platforms: updated });
                           setEditingPlatformId(null);
-                          onTriggerToast('success', 'Profile Link Updated', `Updated ${plat.platform} URL.`);
+                          onTriggerToast(
+                            'success',
+                            'Profile Link Updated',
+                            isStd
+                              ? `Updated ${plat.platform} URL. Click Refresh to run server verification.`
+                              : `Updated ${plat.platform} URL.`
+                          );
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold"
                       >
