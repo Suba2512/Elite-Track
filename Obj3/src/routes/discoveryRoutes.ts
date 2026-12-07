@@ -1,6 +1,11 @@
 import { Router, Response } from 'express';
 import { queryAll } from '../db/database.js';
-import { AuthenticatedRequest, requireMentor } from '../middleware/authMiddleware.js';
+import {
+  AuthenticatedRequest,
+  requireAuth,
+  requireFacultyOrLeadership,
+  requireMentor,
+} from '../middleware/authMiddleware.js';
 import { DiscoveryRunRecord, OpportunitySourceRecord } from '../models/types.js';
 import { DiscoveryEngine } from '../services/discovery/DiscoveryEngine.js';
 
@@ -26,7 +31,7 @@ discoveryRouter.post('/run', requireMentor, async (req: AuthenticatedRequest, re
 /**
  * Observability overview for Mentor Dashboard.
  */
-discoveryRouter.get('/status', requireMentor, (_req: AuthenticatedRequest, res: Response) => {
+discoveryRouter.get('/status', requireFacultyOrLeadership, (_req: AuthenticatedRequest, res: Response) => {
   try {
     const stats = DiscoveryEngine.getObservabilityStats();
     res.json(stats);
@@ -38,7 +43,7 @@ discoveryRouter.get('/status', requireMentor, (_req: AuthenticatedRequest, res: 
 /**
  * Historical discovery executions.
  */
-discoveryRouter.get('/runs', requireMentor, (_req: AuthenticatedRequest, res: Response) => {
+discoveryRouter.get('/runs', requireFacultyOrLeadership, (_req: AuthenticatedRequest, res: Response) => {
   try {
     const runs = queryAll<DiscoveryRunRecord>(
       'SELECT * FROM discovery_runs ORDER BY started_at DESC LIMIT 30'
@@ -52,7 +57,7 @@ discoveryRouter.get('/runs', requireMentor, (_req: AuthenticatedRequest, res: Re
 /**
  * Source capabilities and status.
  */
-discoveryRouter.get('/sources', async (_req: AuthenticatedRequest, res: Response) => {
+discoveryRouter.get('/sources', requireAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const sources = queryAll<OpportunitySourceRecord>('SELECT * FROM opportunity_sources ORDER BY name ASC');
     res.json({ sources });

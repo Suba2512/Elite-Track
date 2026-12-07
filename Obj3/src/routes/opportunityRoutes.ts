@@ -1,6 +1,10 @@
 import { Router, Response } from 'express';
 import { execute, queryAll, queryOne } from '../db/database.js';
-import { AuthenticatedRequest, requireMentor } from '../middleware/authMiddleware.js';
+import {
+  AuthenticatedRequest,
+  requireAuth,
+  requireMentor,
+} from '../middleware/authMiddleware.js';
 import {
   OpportunityApprovalRecord,
   OpportunityRecord,
@@ -14,14 +18,14 @@ export const opportunityRouter = Router();
 /**
  * List opportunities with filters.
  */
-opportunityRouter.get('/', (req: AuthenticatedRequest, res: Response) => {
+opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { stage, category, search } = req.query;
     let sql = 'SELECT * FROM opportunities WHERE 1=1';
     const params: (string | number)[] = [];
 
     // Students only ever see Approved opportunities
-    if (req.userRole !== 'admin') {
+    if (req.userRole === 'student') {
       sql += " AND approval_status = 'Approved'";
     } else if (stage && stage !== 'All') {
       sql += ' AND approval_status = ?';
@@ -72,7 +76,7 @@ opportunityRouter.get('/', (req: AuthenticatedRequest, res: Response) => {
 /**
  * Get opportunity details by ID with verification evidence & approvals audit history.
  */
-opportunityRouter.get('/:id', (req: AuthenticatedRequest, res: Response) => {
+opportunityRouter.get('/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
   try {
     const opp = queryOne<any>('SELECT * FROM opportunities WHERE id = ?', [req.params.id]);
     if (!opp) {
@@ -80,7 +84,7 @@ opportunityRouter.get('/:id', (req: AuthenticatedRequest, res: Response) => {
       return;
     }
 
-    if (req.userRole !== 'admin' && opp.approval_status !== 'Approved') {
+    if (req.userRole === 'student' && opp.approval_status !== 'Approved') {
       res.status(403).json({ error: 'Opportunity pending mentor approval' });
       return;
     }

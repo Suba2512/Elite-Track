@@ -4,8 +4,27 @@
  */
 
 import { Opportunity, PipelineStage, ActivityNotification, UserRole } from '../types';
+import { supabase } from './supabaseClient';
 
-const API_BASE = '/api';
+const API_BASE =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL)
+    ? String(import.meta.env.VITE_API_BASE_URL).replace(/\/+$/, '')
+    : '/api';
+
+async function getAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { ...extra };
+  if (supabase) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+    } catch {
+      // Leave unauthenticated; backend enforces 401
+    }
+  }
+  return headers;
+}
 
 export interface SourceHealthData {
   id: string;
@@ -61,15 +80,12 @@ export const api = {
    * Fetches opportunities from backend.
    * Mentor sees all stages; students only see Approved.
    */
-  async getOpportunities(role: UserRole | string, studentId: string = 'stu-01'): Promise<Opportunity[]> {
+  async getOpportunities(role: UserRole | string): Promise<Opportunity[]> {
     try {
-      const isAdmin = role === 'admin' || role === 'faculty' || role === 'super_admin';
+      const isAdmin = role === 'admin' || role === 'faculty' || role === 'hod' || role === 'principal' || role === 'super_admin';
       const endpoint = isAdmin ? `${API_BASE}/opportunities` : `${API_BASE}/student/opportunities`;
       const res = await fetch(endpoint, {
-        headers: {
-          'x-role': isAdmin ? 'admin' : 'student',
-          'x-student-id': studentId,
-        },
+        headers: await getAuthHeaders(),
       });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -97,10 +113,7 @@ export const api = {
 
       const res = await fetch(`${API_BASE}/opportunities/${oppId}/${actionEndpoint}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-role': 'admin',
-        },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ reason }),
       });
 
@@ -120,10 +133,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/opportunities`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-role': 'admin',
-        },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(opp),
       });
 
@@ -143,10 +153,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/discovery/run`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-role': 'admin',
-        },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ sourceId }),
       });
 
@@ -165,7 +172,7 @@ export const api = {
   async getDiscoveryStatus(): Promise<DiscoveryObservabilityStats | null> {
     try {
       const res = await fetch(`${API_BASE}/discovery/status`, {
-        headers: { 'x-role': 'admin' },
+        headers: await getAuthHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json();
@@ -195,7 +202,7 @@ export const api = {
   }> {
     try {
       const res = await fetch(`${API_BASE}/opportunities/${oppId}`, {
-        headers: { 'x-role': 'admin' },
+        headers: await getAuthHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -215,10 +222,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/notifications/preview`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-role': 'admin',
-        },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ opportunityId }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -232,11 +236,11 @@ export const api = {
   /**
    * Student: Toggle save/bookmark.
    */
-  async toggleSave(oppId: string, studentId: string = 'stu-01'): Promise<boolean> {
+  async toggleSave(oppId: string): Promise<boolean> {
     try {
       const res = await fetch(`${API_BASE}/student/opportunities/${oppId}/save`, {
         method: 'POST',
-        headers: { 'x-student-id': studentId },
+        headers: await getAuthHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -249,11 +253,11 @@ export const api = {
   /**
    * Student: Toggle Remind Me.
    */
-  async toggleRemind(oppId: string, studentId: string = 'stu-01'): Promise<boolean> {
+  async toggleRemind(oppId: string): Promise<boolean> {
     try {
       const res = await fetch(`${API_BASE}/student/opportunities/${oppId}/remind`, {
         method: 'POST',
-        headers: { 'x-student-id': studentId },
+        headers: await getAuthHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -269,16 +273,12 @@ export const api = {
   async updateParticipationStatus(
     oppId: string,
     status: string,
-    notes?: string,
-    studentId: string = 'stu-01'
+    notes?: string
   ): Promise<boolean> {
     try {
       const res = await fetch(`${API_BASE}/student/opportunities/${oppId}/status`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-student-id': studentId,
-        },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ status, notes }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -291,13 +291,13 @@ export const api = {
   /**
    * Student: Fetch dedicated competitive programming contests.
    */
-  async getContests(view?: 'upcoming' | 'ongoing' | 'history' | 'all', platform?: string, studentId: string = 'stu-01'): Promise<Opportunity[]> {
+  async getContests(view?: 'upcoming' | 'ongoing' | 'history' | 'all', platform?: string): Promise<Opportunity[]> {
     try {
       const params = new URLSearchParams();
       if (view) params.set('view', view);
       if (platform && platform !== 'All') params.set('platform', platform);
       const res = await fetch(`${API_BASE}/student/contests?${params.toString()}`, {
-        headers: { 'x-student-id': studentId, 'x-role': 'student' },
+        headers: await getAuthHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -310,10 +310,10 @@ export const api = {
   /**
    * Student: Fetch in-app notifications.
    */
-  async getStudentNotifications(studentId: string = 'stu-01'): Promise<ActivityNotification[]> {
+  async getStudentNotifications(): Promise<ActivityNotification[]> {
     try {
       const res = await fetch(`${API_BASE}/student/notifications`, {
-        headers: { 'x-student-id': studentId },
+        headers: await getAuthHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();

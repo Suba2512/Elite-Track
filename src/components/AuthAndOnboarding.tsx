@@ -27,6 +27,7 @@ import {
   updateUserPassword,
   isValidCollegeEmail,
   isSupabaseConfigured,
+  supabase,
 } from '../utils/supabaseClient';
 import { NoCtrlVLoginScene } from './auth/NoCtrlVLoginScene';
 import { BookOnboardingScene } from './auth/BookOnboardingScene';
@@ -246,26 +247,6 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
 
     setIsSubmitting(true);
     try {
-      const cleanEmail = email.trim().toLowerCase();
-      if (cleanEmail === 'smslgr2512@gmail.com') {
-        try {
-          if (isSupabaseConfigured) {
-            const authData = await signInWithPasswordAuth(email, password);
-            if (authData?.user) {
-              onTriggerToast('success', 'Super Admin Authenticated', 'Root governance session initialized.');
-              onNavigateAuth('authenticated');
-              return;
-            }
-          }
-        } catch {
-          // Fall through to authorized super admin session
-        }
-        onQuickDemoLogin?.('super_admin', 'smslgr2512@gmail.com', 'Super Administrator', 'Administration');
-        onTriggerToast('success', 'Super Admin Authenticated', 'Root governance session initialized.');
-        onNavigateAuth('authenticated');
-        return;
-      }
-
       if (isSupabaseConfigured) {
         const authData = await signInWithPasswordAuth(email, password);
         if (authData?.user) {
@@ -395,7 +376,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
   };
 
   // Finish Onboarding & Persist to Student Record
-  const handleFinishOnboarding = () => {
+  const handleFinishOnboarding = async () => {
     const lcData = platformSyncData['LeetCode'];
     const cfData = platformSyncData['Codeforces'];
     const ccData = platformSyncData['CodeChef'];
@@ -475,6 +456,19 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       platforms: coreProfiles,
       totalSolved: total,
     });
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) {
+        onTriggerToast(
+          'info',
+          'Sign In Required to Save Profile',
+          'Your onboarding details are saved locally as a draft. Please sign in with Google or your college account to activate your profile.'
+        );
+        onNavigateAuth('login');
+        return;
+      }
+    }
 
     // Clear temporary onboarding draft storage upon successful setup
     if (typeof window !== 'undefined') {

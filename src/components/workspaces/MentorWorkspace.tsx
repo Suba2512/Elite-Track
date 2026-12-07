@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Users,
   CheckCircle2,
@@ -24,7 +24,13 @@ import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types
 import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
-import { createMentorDirective } from '../../utils/supabaseDataService';
+import {
+  createMentorDirective,
+  fetchPendingAchievements,
+  PendingAchievementRecord,
+  updateOpportunityApprovalInDb,
+  verifyAchievementInDb,
+} from '../../utils/supabaseDataService';
 import { BrandLogo } from '../common/BrandLogo';
 import {
   formatBatchShortLabel,
@@ -76,6 +82,47 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   // WhatsApp Broadcast state
   const [showWhatsAppBroadcastModal, setShowWhatsAppBroadcastModal] = useState(false);
   const [broadcastMessage, setBroadcastMessage] = useState('');
+
+  // Live student achievement verification queue
+  const [achievementQueue, setAchievementQueue] = useState<PendingAchievementRecord[]>([]);
+  const [loadingVerifications, setLoadingVerifications] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoadingVerifications(true);
+    fetchPendingAchievements()
+      .then((rows) => {
+        if (mounted) setAchievementQueue(rows);
+      })
+      .finally(() => {
+        if (mounted) setLoadingVerifications(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleReviewAchievement = async (item: PendingAchievementRecord, decision: 'verified' | 'rejected') => {
+    const ok = await verifyAchievementInDb(item.id, decision, `${decision} by ${mentorName}`);
+    if (ok) {
+      setAchievementQueue((prev) =>
+        prev.map((a) => (a.id === item.id ? { ...a, status: decision } : a))
+      );
+      onTriggerToast('success', `Achievement ${decision === 'verified' ? 'Verified' : 'Rejected'}`, `${item.studentName} · ${item.title}`);
+    } else {
+      onTriggerToast('error', 'Verification Update Failed', 'Could not persist achievement review in Supabase.');
+    }
+  };
+
+  const handleOpportunityDecision = async (opp: Opportunity, decision: 'approved' | 'rejected') => {
+    const ok = await updateOpportunityApprovalInDb(opp.id, decision, `${decision} by ${mentorName}`);
+    if (ok) {
+      onTriggerToast('success', `Opportunity ${decision === 'approved' ? 'Approved' : 'Rejected'}`, opp.title);
+      onRefreshData();
+    } else {
+      onTriggerToast('error', 'Persistence Failed', 'This opportunity record is not yet stored in Supabase or could not be updated.');
+    }
+  };
 
   // Scope students by active Batch & Forum first so different batches stay separated
   const scopedStudents = students.filter((s) =>
@@ -140,6 +187,8 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
       if (ok) {
         onTriggerToast('success', 'Directive Broadcasted', `Mandated "${opp.title}" as required milestone.`);
         onRefreshData();
+      } else {
+        onTriggerToast('error', 'Assignment Failed', 'Could not persist directive to database.');
       }
     } catch (err: any) {
       onTriggerToast('error', 'Error', err.message || 'Could not mandate opportunity.');
@@ -528,11 +577,74 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
               Review and authenticate student-submitted hackathon wins, research publications, certifications, and contest rankings before they are recorded in institutional placement records.
             </p>
 
-            <EmptyState
-              icon={Award}
-              title="Verification Queue Clear"
-              description="No student achievements are currently pending faculty review. When students submit technical milestone proofs, they will appear here."
-            />
+            {loadingVerifications ? (
+              <p className="text-xs text-slate-400">Loading achievement verification queue...</p>
+            ) : achievementQueue.length === 0 ? (
+              <EmptyState
+                icon={Award}
+                title="Verification Queue Clear"
+                description="No student achievements are currently pending faculty review. When students submit technical milestone proofs, they will appear here."
+              />
+            ) : (
+              <div className="space-y-3">
+                {achievementQueue.map((ach) => (
+                  <div
+                    key={ach.id}
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            ach.status === 'verified'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : ach.status === 'rejected'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {ach.status.replace('_', ' ')}
+                        </span>
+                        <strong className="text-xs text-slate-900 dark:text-white">{ach.title}</strong>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {ach.studentName} · {ach.category} · {ach.eventName} ({ach.monthYear})
+                      </p>
+                      {ach.proofUrl && (
+                        <a
+                          href={ach.proofUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] text-indigo-600 dark:text-indigo-400 underline inline-flex items-center gap-1"
+                        >
+                          <span>Inspect Proof</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleReviewAchievement(ach, 'verified')}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Approve</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReviewAchievement(ach, 'rejected')}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Reject</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -574,6 +686,26 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
+                      {opp.pipelineStage !== 'Approved' && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpportunityDecision(opp, 'approved')}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Approve</span>
+                        </button>
+                      )}
+                      {opp.pipelineStage !== 'Rejected' && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpportunityDecision(opp, 'rejected')}
+                          className="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold text-xs inline-flex items-center gap-1"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Reject</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleMandateOppAsDirective(opp)}

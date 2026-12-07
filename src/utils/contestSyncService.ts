@@ -384,22 +384,64 @@ export async function scheduleContestReminder(
   interval: '10m' | '30m' | '1h' | '1d'
 ): Promise<boolean> {
   const reminderId = `rem-${studentId}-${contestId}-${interval}`;
+  const offsetMap: Record<'10m' | '30m' | '1h' | '1d', number> = {
+    '10m': 10,
+    '30m': 30,
+    '1h': 60,
+    '1d': 1440,
+  };
+  const offsetMinutes = offsetMap[interval];
+  const isUuidVal = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
   if (isSupabaseConfigured && supabase) {
     try {
+      let resolvedContestUuid = isUuidVal(contestId) ? contestId : '';
+      if (!resolvedContestUuid) {
+        const { data: cRow } = await supabase
+          .from('contests')
+          .select('id, start_time')
+          .eq('external_id', contestId)
+          .maybeSingle();
+        if (!cRow?.id) return false;
+        resolvedContestUuid = cRow.id;
+        const scheduledAt = new Date(new Date(cRow.start_time).getTime() - offsetMinutes * 60000).toISOString();
+        const { error } = await supabase.from('contest_reminders').upsert(
+          {
+            student_id: studentId,
+            contest_id: resolvedContestUuid,
+            reminder_offset_minutes: offsetMinutes,
+            channel: 'in_app',
+            scheduled_at: scheduledAt,
+            status: 'pending',
+          },
+          { onConflict: 'student_id,contest_id,reminder_offset_minutes,channel' }
+        );
+        return !error;
+      }
+
+      const { data: contestRow } = await supabase
+        .from('contests')
+        .select('start_time')
+        .eq('id', resolvedContestUuid)
+        .maybeSingle();
+      if (!contestRow?.start_time) return false;
+
+      const scheduledAt = new Date(new Date(contestRow.start_time).getTime() - offsetMinutes * 60000).toISOString();
       const { error } = await supabase.from('contest_reminders').upsert(
         {
-          id: reminderId,
-          contest_id: contestId,
           student_id: studentId,
-          reminder_interval: interval,
-          dispatched: false,
+          contest_id: resolvedContestUuid,
+          reminder_offset_minutes: offsetMinutes,
+          channel: 'in_app',
+          scheduled_at: scheduledAt,
+          status: 'pending',
         },
-        { onConflict: 'id' }
+        { onConflict: 'student_id,contest_id,reminder_offset_minutes,channel' }
       );
-      if (!error) return true;
+      return !error;
     } catch (e) {
       console.warn('[ContestSync] Failed to persist reminder in Supabase:', e);
+      return false;
     }
   }
 

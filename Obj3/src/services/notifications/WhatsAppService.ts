@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { ENV } from '../../config/env.js';
 import { execute, queryOne } from '../../db/database.js';
 import {
@@ -175,7 +176,30 @@ export class WhatsAppService {
       [logId, opportunityId, student.id, notificationType, messageContent, idempotencyKey, nowIso]
     );
 
-    // 3. Dispatch to Meta WhatsApp Business Cloud API
+    // 3. Enforce automation safety flag (never dispatch live WhatsApp messages until explicitly approved)
+    if (!ENV.WHATSAPP_AUTOMATION_ENABLED) {
+      const disabledReason =
+        'Automated WhatsApp Cloud API sending is disabled (WHATSAPP_AUTOMATION_ENABLED is false).';
+      console.warn(`[WhatsApp] ${disabledReason}`);
+
+      execute(
+        `UPDATE notification_logs SET
+           delivery_status = 'failed',
+           failure_reason = ?,
+           sent_at = ?
+         WHERE id = ?`,
+        [disabledReason, nowIso, logId]
+      );
+
+      return {
+        studentId: student.id,
+        phone: normPhone,
+        success: false,
+        error: disabledReason,
+      };
+    }
+
+    // 4. Dispatch to Meta WhatsApp Business Cloud API
     const accessToken = ENV.WHATSAPP_ACCESS_TOKEN;
     const phoneId = ENV.WHATSAPP_PHONE_NUMBER_ID;
 
@@ -333,5 +357,38 @@ export class WhatsAppService {
       console.error('[WhatsApp Webhook] Error parsing webhook payload:', err);
     }
     return { processedCount };
+  }
+
+  /**
+   * Verifies Meta WhatsApp X-Hub-Signature-256 HMAC-SHA256 webhook signature against raw body bytes.
+   */
+  static verifyWebhookSignature(
+    rawBody: Buffer | string | undefined,
+    signatureHeader: string | undefined,
+    appSecret: string = ENV.WHATSAPP_APP_SECRET
+  ): boolean {
+    if (!appSecret || !rawBody || !signatureHeader) {
+      return false;
+    }
+    const prefix = 'sha256=';
+    if (!signatureHeader.startsWith(prefix)) {
+      return false;
+    }
+    const providedHex = signatureHeader.slice(prefix.length).trim();
+    if (!/^[0-9a-f]{64}$/i.test(providedHex)) {
+      return false;
+    }
+
+    const expectedHex = crypto
+      .createHmac('sha256', appSecret)
+      .update(typeof rawBody === 'string' ? Buffer.from(rawBody, 'utf8') : rawBody)
+      .digest('hex');
+
+    const providedBuf = Buffer.from(providedHex, 'hex');
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (providedBuf.length !== expectedBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(providedBuf, expectedBuf);
   }
 }

@@ -203,7 +203,7 @@ export async function resolveUserIdentity(user: User): Promise<{
   const formattedGoogleName =
     rawGoogleName.charAt(0).toUpperCase() + rawGoogleName.slice(1);
 
-  // 1. Check database profile first
+  // 1. Query trusted database profile first (always authoritative when Supabase is configured)
   if (supabase) {
     try {
       const { data: profile, error } = await supabase
@@ -226,9 +226,20 @@ export async function resolveUserIdentity(user: User): Promise<{
     } catch (err) {
       console.warn('[resolveUserIdentity] Error querying profiles:', err);
     }
+
+    // When Supabase is configured, never elevate privileges from client-side allowlists.
+    // New/unprovisioned accounts default strictly to 'student' with onboarding required.
+    return {
+      role: 'student',
+      name: formattedGoogleName,
+      fullName: formattedGoogleName,
+      department: 'Computer Science & Engineering',
+      email: cleanEmail,
+      onboardingCompleted: false,
+    };
   }
 
-  // 2. Check institutional allowlist for role & department
+  // 2. Offline/non-Supabase fallback (strictly when Supabase is not configured)
   const allowlisted = INSTITUTIONAL_ALLOWLIST.find(
     (u) => u.email.toLowerCase() === cleanEmail
   );
@@ -236,7 +247,7 @@ export async function resolveUserIdentity(user: User): Promise<{
   if (allowlisted) {
     return {
       role: allowlisted.role,
-      name: formattedGoogleName, // Always use their real Google account name!
+      name: formattedGoogleName,
       fullName: formattedGoogleName,
       department: allowlisted.department,
       email: cleanEmail,
@@ -244,7 +255,7 @@ export async function resolveUserIdentity(user: User): Promise<{
     };
   }
 
-  // 3. Default for all other verified college student Google/Email accounts
+  // 3. Default student role in offline mode
   return {
     role: 'student',
     name: formattedGoogleName,
@@ -264,26 +275,15 @@ export function isValidCollegeEmail(email: string): boolean {
 }
 
 /**
- * Compatibility helper for verifyUserEmail
+ * Compatibility helper for email validation (never trusts caller-supplied privileged roles)
  */
 export async function verifyUserEmail(
-  email: string,
-  preferredRole: UserRole | 'student' | 'admin' = 'student'
+  email: string
 ): Promise<{ approved: boolean; role: 'student' | 'faculty'; name?: string; message?: string }> {
   const cleanEmail = email.trim().toLowerCase();
-  const allowlisted = INSTITUTIONAL_ALLOWLIST.find(
-    (u) => u.email.toLowerCase() === cleanEmail
-  );
-  if (allowlisted) {
-    return {
-      approved: true,
-      role: allowlisted.role === 'student' ? 'student' : 'faculty',
-      name: cleanEmail.split('@')[0],
-    };
-  }
   return {
     approved: isValidCollegeEmail(cleanEmail),
-    role: preferredRole === 'student' ? 'student' : 'faculty',
+    role: 'student',
     name: cleanEmail.split('@')[0],
   };
 }

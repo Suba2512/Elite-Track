@@ -30,6 +30,7 @@ import {
   calculateProgressPercentage,
   calculateTotalSolvedAcrossPlatforms,
 } from '../utils/logic';
+import { syncPlatform } from '../utils/codingPlatformService';
 import {
   formatBatchShortLabel,
   getStudentBatchYear,
@@ -124,26 +125,66 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     );
   }
 
-  const handleRefreshPlatform = (plat: CodingPlatformProfile) => {
+  const handleRefreshPlatform = async (plat: CodingPlatformProfile) => {
+    const standardPlatforms = ['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'];
+    if (!standardPlatforms.includes(plat.platform)) {
+      onTriggerToast(
+        'info',
+        `${plat.platform} Sync`,
+        'Custom platforms use self-reported counts. Use Edit Link to update your profile.'
+      );
+      return;
+    }
+
     setSyncingPlatformId(plat.id);
-    setTimeout(() => {
+    try {
+      const result = await syncPlatform(plat.platform, plat.url || plat.handle);
+      if (!result.success) {
+        onTriggerToast(
+          'error',
+          `${plat.platform} Sync Unavailable`,
+          result.error || 'Could not verify latest statistics. Existing verified stats were preserved.'
+        );
+        return;
+      }
+
       const updatedPlatforms = student.platforms.map((p) =>
         p.id === plat.id
-          ? { ...p, solvedCount: p.solvedCount + 1, lastSynced: 'Just now' }
+          ? {
+              ...p,
+              handle: result.handle || p.handle,
+              solvedCount: result.solvedCount,
+              easySolved: result.easySolved ?? p.easySolved,
+              mediumSolved: result.mediumSolved ?? p.mediumSolved,
+              hardSolved: result.hardSolved ?? p.hardSolved,
+              rating: result.rating ?? p.rating,
+              rank: result.rank ?? p.rank,
+              secondaryValue:
+                plat.platform === 'GitHub'
+                  ? `${result.solvedCount} Repos`
+                  : result.rating
+                    ? `${result.rank ? `${result.rank} · ` : ''}${result.rating}`
+                    : p.secondaryValue,
+              verificationType: 'Auto-verified' as const,
+              lastSynced: 'Just now',
+              syncStatus: 'synced' as const,
+            }
           : p
       );
+
       onUpdateStudent({
         ...student,
         platforms: updatedPlatforms,
         totalSolved: calculateTotalSolvedAcrossPlatforms(updatedPlatforms),
       });
-      setSyncingPlatformId(null);
       onTriggerToast(
         'success',
         `${plat.platform} Synced`,
-        `Fetched latest count (${plat.solvedCount + 1} solved).`
+        `Verified latest count (${result.solvedCount} ${plat.platform === 'GitHub' ? 'repositories' : 'solved'}).`
       );
-    }, 300);
+    } finally {
+      setSyncingPlatformId(null);
+    }
   };
 
   const handleAddOtherPlatformSubmit = (e: React.FormEvent) => {
@@ -1167,82 +1208,74 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Cumulative Problems Solved Over Time
               </h2>
               <p className="text-xs text-[#5C7C89]">
-                Steady growth from 210 in June to {totalSolved} in November
+                {student.cumulativeHistory && student.cumulativeHistory.length > 0
+                  ? `Verified cumulative progress across ${student.cumulativeHistory.length} recorded snapshots`
+                  : 'Historical trend snapshots appear as platform syncs accumulate over time'}
               </p>
             </div>
             <span className="text-sm font-mono-num font-bold text-[#C9825B]">
-              +304 in 6m
+              {totalSolved} Total
             </span>
           </div>
 
-          <div className="w-full">
-            <svg viewBox="0 0 420 150" className="w-full h-40 overflow-visible">
-              {/* Horizontal reference hairlines */}
-              <line x1="20" y1="25" x2="400" y2="25" stroke="#5C7C89" strokeOpacity="0.2" strokeDasharray="4 4" />
-              <line x1="20" y1="75" x2="400" y2="75" stroke="#5C7C89" strokeOpacity="0.2" strokeDasharray="4 4" />
-              <line x1="20" y1="125" x2="400" y2="125" stroke="#5C7C89" strokeOpacity="0.2" />
-
-              {/* Area fill */}
-              <path
-                d="M 30 115 L 100 98 L 170 76 L 240 54 L 310 38 L 385 20 L 385 125 L 30 125 Z"
-                fill="#CFE0E3"
-                fillOpacity="0.45"
-              />
-              {/* Line stroke */}
-              <path
-                d="M 30 115 L 100 98 L 170 76 L 240 54 L 310 38 L 385 20"
-                fill="none"
-                stroke="#1F4959"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {/* Data nodes */}
-              {[
-                { x: 30, y: 115, label: 'Jun', val: 210 },
-                { x: 100, y: 98, label: 'Jul', val: 268 },
-                { x: 170, y: 76, label: 'Aug', val: 335 },
-                { x: 240, y: 54, label: 'Sep', val: 402 },
-                { x: 310, y: 38, label: 'Oct', val: 465 },
-                { x: 385, y: 20, label: 'Nov', val: totalSolved },
-              ].map((pt) => (
-                <g key={pt.label}>
-                  <circle cx={pt.x} cy={pt.y} r="5" fill="#C9825B" stroke="#F6F1E9" strokeWidth="2" />
-                  <text
-                    x={pt.x}
-                    y={pt.y - 10}
-                    textAnchor="middle"
-                    className="fill-[#1F4959] dark:fill-[#CFE0E3] text-[10px] font-mono-num font-bold"
-                  >
-                    {pt.val}
-                  </text>
-                  <text
-                    x={pt.x}
-                    y="144"
-                    textAnchor="middle"
-                    className="fill-[#5C7C89] text-[11px] font-mono-num"
-                  >
-                    {pt.label}
-                  </text>
-                </g>
-              ))}
-            </svg>
-          </div>
+          {!student.cumulativeHistory || student.cumulativeHistory.length === 0 ? (
+            <div className="py-10 text-center rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10">
+              <p className="text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
+                No historical monthly trend snapshots recorded yet
+              </p>
+              <p className="text-[11px] text-[#5C7C89] mt-1">
+                Current verified solved count across linked platforms: {totalSolved}
+              </p>
+            </div>
+          ) : (
+            <div className="w-full">
+              {(() => {
+                const pts = student.cumulativeHistory.slice(-6);
+                const maxVal = Math.max(...pts.map((p) => p.total), 1);
+                const coords = pts.map((pt, idx) => {
+                  const x = pts.length === 1 ? 210 : 35 + idx * (340 / (pts.length - 1));
+                  const y = 120 - Math.round((pt.total / maxVal) * 95);
+                  return { x, y, label: pt.month, val: pt.total };
+                });
+                const linePath = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
+                const areaPath = `${linePath} L ${coords[coords.length - 1].x} 125 L ${coords[0].x} 125 Z`;
+                return (
+                  <svg viewBox="0 0 420 150" className="w-full h-40 overflow-visible">
+                    <line x1="20" y1="25" x2="400" y2="25" stroke="#5C7C89" strokeOpacity="0.2" strokeDasharray="4 4" />
+                    <line x1="20" y1="75" x2="400" y2="75" stroke="#5C7C89" strokeOpacity="0.2" strokeDasharray="4 4" />
+                    <line x1="20" y1="125" x2="400" y2="125" stroke="#5C7C89" strokeOpacity="0.2" />
+                    <path d={areaPath} fill="#CFE0E3" fillOpacity="0.45" />
+                    <path d={linePath} fill="none" stroke="#1F4959" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                    {coords.map((pt) => (
+                      <g key={pt.label}>
+                        <circle cx={pt.x} cy={pt.y} r="5" fill="#C9825B" stroke="#F6F1E9" strokeWidth="2" />
+                        <text x={pt.x} y={pt.y - 10} textAnchor="middle" className="fill-[#1F4959] dark:fill-[#CFE0E3] text-[10px] font-mono-num font-bold">
+                          {pt.val}
+                        </text>
+                        <text x={pt.x} y="144" textAnchor="middle" className="fill-[#5C7C89] text-[11px] font-mono-num">
+                          {pt.label}
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                );
+              })()}
+            </div>
+          )}
         </section>
       </div>
 
       {/* Consistency / Streak View + Contests vs Hackathons vs Practice Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Consistency & Streak Heatmap Strip */}
+        {/* Consistency & Streak Summary */}
         <section className="lg:col-span-7 glass-card rounded-[26px] p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-bold font-serif-display">
-                14-Day Warm Consistency Streak
+                Consistency & Activity Summary
               </h2>
               <p className="text-xs text-[#5C7C89]">
-                Every highlighted tile marks a day with at least 1 verified problem or commit
+                Verified daily activity tiles populate as daily problem syncs are recorded
               </p>
             </div>
             <span className="text-sm font-mono-num font-bold text-[#C9825B]">
@@ -1250,58 +1283,85 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-7 sm:grid-cols-14 gap-2">
-            {Array.from({ length: 14 }).map((_, idx) => {
-              const dayNum = idx + 5;
-              const isHigh = idx % 3 === 0 || idx > 10;
-              return (
-                <div
-                  key={dayNum}
-                  className={`p-2.5 rounded-xl flex flex-col items-center justify-center border ${isHigh
-                    ? 'bg-[#C9825B] text-white border-[#C9825B]'
-                    : 'bg-[#D9A441]/35 text-[#1F4959] dark:text-[#F6F1E9] border-[#D9A441]/50'
-                    }`}
-                >
-                  <span className="text-[10px] opacity-80">Nov</span>
-                  <span className="text-xs font-mono-num font-bold">{dayNum}</span>
-                </div>
-              );
-            })}
-          </div>
+          {student.streakDays === 0 && student.weeklyCurrentSolved === 0 ? (
+            <div className="py-8 text-center rounded-2xl bg-white/40 dark:bg-white/5 border border-[#1F4959]/10">
+              <p className="text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3]">
+                No daily streak history recorded yet
+              </p>
+              <p className="text-[11px] text-[#5C7C89] mt-1">
+                Solve a problem on a linked coding platform and sync your handles to start your verified streak.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-7 gap-2">
+              {student.weeklyActivity.map((item) => {
+                const hasActivity = item.problems + item.commits > 0;
+                return (
+                  <div
+                    key={item.day}
+                    className={`p-2.5 rounded-xl flex flex-col items-center justify-center border ${hasActivity
+                      ? 'bg-[#C9825B] text-white border-[#C9825B]'
+                      : 'bg-white/40 dark:bg-white/5 text-[#5C7C89] border-[#1F4959]/10'
+                      }`}
+                  >
+                    <span className="text-[10px] opacity-80">{item.day}</span>
+                    <span className="text-xs font-mono-num font-bold">{item.problems + item.commits}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Contests vs Hackathons vs Practice Split */}
         <section className="lg:col-span-5 glass-card rounded-[26px] p-6 space-y-4">
           <div>
             <h2 className="text-lg font-bold font-serif-display">
-              Effort Split: Practice vs Contests vs Hackathons
+              Preparation Split
             </h2>
             <p className="text-xs text-[#5C7C89]">
-              Balanced preparation across daily DSA, timed rounds, and product builds
+              Recorded distribution across solved problems, contests, and hackathons
             </p>
           </div>
 
-          {/* Stacked Bar */}
-          <div className="w-full h-4 rounded-full overflow-hidden flex bg-[#E8D8C3]">
-            <div className="bg-[#1F4959] h-full" style={{ width: '64%' }} title="Daily Practice 64%" />
-            <div className="bg-[#C9825B] h-full" style={{ width: '24%' }} title="Rated Contests 24%" />
-            <div className="bg-[#D9A441] h-full" style={{ width: '12%' }} title="Hackathons 12%" />
-          </div>
+          {(() => {
+            const pCount = totalSolved;
+            const cCount = student.contestsCount || 0;
+            const hCount = student.hackathonsCount || 0;
+            const denom = Math.max(pCount + cCount + hCount, 1);
+            const hasAny = pCount + cCount + hCount > 0;
+            const pPct = hasAny ? Math.round((pCount / denom) * 100) : 0;
+            const cPct = hasAny ? Math.round((cCount / denom) * 100) : 0;
+            const hPct = hasAny ? Math.max(0, 100 - pPct - cPct) : 0;
+            return (
+              <>
+                <div className="w-full h-4 rounded-full overflow-hidden flex bg-[#E8D8C3]/60 dark:bg-white/10">
+                  {hasAny && (
+                    <>
+                      <div className="bg-[#1F4959] h-full" style={{ width: `${pPct}%` }} title={`Problems ${pPct}%`} />
+                      <div className="bg-[#C9825B] h-full" style={{ width: `${cPct}%` }} title={`Contests ${cPct}%`} />
+                      <div className="bg-[#D9A441] h-full" style={{ width: `${hPct}%` }} title={`Hackathons ${hPct}%`} />
+                    </>
+                  )}
+                </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-            <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
-              <p className="font-mono-num font-bold text-base text-[#1F4959] dark:text-[#CFE0E3]">64%</p>
-              <p className="text-[#5C7C89]">Daily Practice</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
-              <p className="font-mono-num font-bold text-base text-[#C9825B]">24%</p>
-              <p className="text-[#5C7C89]">Timed Contests</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
-              <p className="font-mono-num font-bold text-base text-[#D9A441]">12%</p>
-              <p className="text-[#5C7C89]">Hackathons</p>
-            </div>
-          </div>
+                <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
+                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
+                    <p className="font-mono-num font-bold text-base text-[#1F4959] dark:text-[#CFE0E3]">{pCount}</p>
+                    <p className="text-[#5C7C89]">Solved ({pPct}%)</p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
+                    <p className="font-mono-num font-bold text-base text-[#C9825B]">{cCount}</p>
+                    <p className="text-[#5C7C89]">Contests ({cPct}%)</p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
+                    <p className="font-mono-num font-bold text-base text-[#D9A441]">{hCount}</p>
+                    <p className="text-[#5C7C89]">Hackathons ({hPct}%)</p>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
         </section>
       </div>
     </div>

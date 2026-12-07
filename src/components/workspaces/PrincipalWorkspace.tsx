@@ -885,7 +885,10 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => onTriggerToast('success', 'Report Exported', 'Downloaded Placement_Coding_Audit_2026.xlsx')}
+                onClick={() => {
+                  exportConsolidatedBatchWorkbook(batchScopedStudents, commands);
+                  onTriggerToast('success', 'Excel Export Generated', `Downloaded Placement Coding Audit for ${batchScopedStudents.length} students.`);
+                }}
                 className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 Download Excel (.xlsx)
@@ -902,10 +905,32 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => onTriggerToast('success', 'Report Exported', 'Downloaded Department_Benchmarking_Summary.pdf')}
+                onClick={() => {
+                  const csvRows = [
+                    ['Department', 'Students', 'Total Solved', 'Avg Solved', 'Tier 1 Ready (>=300)', 'In Progress (100-299)', 'Needs Intervention (<100)'],
+                    ...deptStats.map((d) => [
+                      d.department,
+                      d.studentCount,
+                      d.totalSolved,
+                      d.avgSolved,
+                      d.placementReadyCount,
+                      d.inProgressCount,
+                      d.needsInterventionCount,
+                    ]),
+                  ];
+                  const csvContent = csvRows.map((row) => row.join(',')).join('\n');
+                  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `NEC_Department_Benchmarking_${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  onTriggerToast('success', 'Benchmarking CSV Downloaded', 'Exported verified department comparison.');
+                }}
                 className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                Download PDF Summary
+                Download Benchmarking (.csv)
               </button>
             </div>
           </div>

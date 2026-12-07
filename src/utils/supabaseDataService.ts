@@ -299,35 +299,44 @@ export async function persistStudentProfile(
       localStorage.setItem(`elite_track_student_${targetUserId}`, JSON.stringify({ ...student, id: targetUserId }));
     }
 
-    // 1. Upsert public.profiles safely so row exists even on first-time self-registration
+    // 1. Update existing profile safely without altering role/email, or insert student row if absent
     const resolvedBatch = normalizeBatchYear(student.batchYear, student.rollNo);
     const resolvedForum = student.forumName?.trim() || DEFAULT_FORUM_NAME;
-    const cleanEmail = (student.email || localStorage.getItem('elite_track_email') || '').trim().toLowerCase();
-    const { error: profErr } = await supabase
+    const cleanEmail = (student.email || '').trim().toLowerCase();
+
+    const { data: existingProfile } = await supabase
       .from('profiles')
-      .upsert(
-        {
+      .select('id')
+      .eq('id', targetUserId)
+      .maybeSingle();
+
+    const writableProfileFields = {
+      full_name: student.name,
+      roll_no: student.rollNo.trim() || null,
+      department: student.department,
+      batch_year: resolvedBatch,
+      forum_name: resolvedForum,
+      career_objective: student.careerObjective,
+      technical_achievements: student.technicalAchievements,
+      academic_cgpa: student.academicCgpa,
+      phone_number: student.whatsappNumber.trim() || null,
+      whatsapp_opt_in: student.whatsappConsent,
+      onboarding_completed: true,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error: profErr } = existingProfile?.id
+      ? await supabase.from('profiles').update(writableProfileFields).eq('id', targetUserId)
+      : await supabase.from('profiles').insert({
           id: targetUserId,
           email: cleanEmail || `${targetUserId}@student.nec.edu.in`,
           role: 'student',
-          full_name: student.name,
-          roll_no: student.rollNo.trim() || null,
-          department: student.department,
-          batch_year: resolvedBatch,
-          forum_name: resolvedForum,
-          career_objective: student.careerObjective,
-          technical_achievements: student.technicalAchievements,
-          academic_cgpa: student.academicCgpa,
-          phone_number: student.whatsappNumber.trim() || null,
-          whatsapp_opt_in: student.whatsappConsent,
-          onboarding_completed: true,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' }
-      );
+          ...writableProfileFields,
+        });
 
     if (profErr) {
-      console.warn('Could not upsert profile table:', profErr.message);
+      console.warn('Could not persist profile table:', profErr.message);
+      return false;
     }
 
     // 2. Sync coding profiles cleanly without violating partial unique indexes
@@ -639,21 +648,65 @@ export async function createMentorDirective(cmd: {
       assignedByUuid = user.id;
     }
 
-    const { error } = await supabase.from('commands').insert({
-      title: cmd.title,
-      description: cmd.description,
-      due_date: cmd.dueDate,
-      assigned_by: assignedByUuid,
-      target_type: cmd.targetType,
-      target_department: cmd.targetDepartment || null,
-      target_student_id: cmd.targetStudentId || null,
-      target_batch_year: cmd.targetBatchYear || 'All',
-      target_forum_name: cmd.targetForumName || 'All',
-      attachments: cmd.attachments || [],
-      created_at: new Date().toISOString(),
-    });
+    const parsedDue = new Date(cmd.dueDate);
+    const isoDueDate =
+      cmd.dueDate && !isNaN(parsedDue.getTime())
+        ? parsedDue.toISOString()
+        : new Date(Date.now() + 7 * 86400000).toISOString();
+
+    const { data: insertedCmd, error } = await supabase
+      .from('commands')
+      .insert({
+        title: cmd.title,
+        description: cmd.description,
+        due_date: isoDueDate,
+        assigned_by: assignedByUuid,
+        target_type: cmd.targetType,
+        target_department: cmd.targetDepartment || null,
+        target_student_id: cmd.targetStudentId || null,
+        target_batch_year: cmd.targetBatchYear || 'All',
+        target_forum_name: cmd.targetForumName || 'All',
+        attachments: cmd.attachments || [],
+        created_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single();
 
     if (error) throw error;
+
+    // Seed command_assignments rows so students can submit status & reply cleanly
+    if (insertedCmd?.id) {
+      let targetStudentIds: string[] = [];
+      if (cmd.targetType === 'individual' && isUuid(cmd.targetStudentId)) {
+        targetStudentIds = [cmd.targetStudentId!];
+      } else {
+        let stuQuery = supabase.from('profiles').select('id').eq('role', 'student');
+        const deptAliases = expandDepartmentAliases(cmd.targetDepartment);
+        if (cmd.targetType === 'department' && deptAliases) {
+          stuQuery = stuQuery.in('department', deptAliases);
+        }
+        if (cmd.targetBatchYear && cmd.targetBatchYear !== 'All') {
+          stuQuery = stuQuery.eq('batch_year', normalizeBatchYear(cmd.targetBatchYear));
+        }
+        if (cmd.targetForumName && cmd.targetForumName !== 'All') {
+          stuQuery = stuQuery.eq('forum_name', cmd.targetForumName);
+        }
+        const { data: targetStudents } = await stuQuery;
+        targetStudentIds = (targetStudents || []).map((s: any) => s.id).filter(Boolean);
+      }
+
+      if (targetStudentIds.length > 0) {
+        await supabase.from('command_assignments').upsert(
+          targetStudentIds.map((sid) => ({
+            command_id: insertedCmd.id,
+            student_id: sid,
+            status: 'not_started',
+          })),
+          { onConflict: 'command_id,student_id' }
+        );
+      }
+    }
+
     return true;
   } catch (err) {
     console.error('[supabaseDataService] Error creating command:', err);
@@ -662,7 +715,7 @@ export async function createMentorDirective(cmd: {
 }
 
 /**
- * Submits student reply to a mentor command
+ * Submits student reply to a mentor directive
  */
 export async function submitCommandReply(
   commandId: string,
@@ -670,11 +723,11 @@ export async function submitCommandReply(
   status: CommandStatus,
   comment: string
 ): Promise<boolean> {
-  if (!supabase) return true;
+  if (!supabase) return false;
 
   try {
     const dbStatus = status === 'Done' ? 'done' : status === 'In progress' ? 'in_progress' : 'not_started';
-    await supabase.from('command_assignments').upsert(
+    const { error } = await supabase.from('command_assignments').upsert(
       {
         command_id: commandId,
         student_id: studentId,
@@ -684,6 +737,10 @@ export async function submitCommandReply(
       },
       { onConflict: 'command_id,student_id' }
     );
+    if (error) {
+      console.warn('Could not save directive reply to Supabase:', error.message);
+      return false;
+    }
     return true;
   } catch (e) {
     console.warn('Could not save command reply to Supabase:', e);
@@ -718,19 +775,21 @@ export async function fetchLiveOpportunities(role: UserRole, studentId?: string)
       return {
         id: r.id,
         title: r.title,
-        company: r.company || r.organizer || 'Industry Partner',
-        category: r.category || 'Hackathon',
+        company: r.company || r.company_or_organizer || r.organizer || 'Industry Partner',
+        category: capitalize(r.category || 'Hackathon') as any,
         deadline: new Date(r.registration_deadline).toLocaleDateString('en-IN', {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
         }),
         daysLeft,
-        source: r.platform || 'Devpost',
+        source: r.platform || r.source || 'Devpost',
         pipelineStage: capitalize(r.status || 'Approved') as any,
         eligibility: r.eligibility || 'All engineering batches',
         prizeOrPerk: r.prize_or_perk || 'Certificate & Placement Opportunities',
-        dates: r.event_start ? new Date(r.event_start).toLocaleDateString() : 'TBD',
+        dates: (r.start_date || r.event_start)
+          ? new Date(r.start_date || r.event_start).toLocaleDateString()
+          : 'TBD',
         registrationUrl: r.registration_url || '#',
         description: r.description || '',
         saved: false,
@@ -742,6 +801,120 @@ export async function fetchLiveOpportunities(role: UserRole, studentId?: string)
   } catch (err) {
     console.warn('[supabaseDataService] Error fetching opportunities:', err);
     return [];
+  }
+}
+
+/**
+ * Persists faculty opportunity approval or rejection + verification audit record in Supabase
+ */
+export async function updateOpportunityApprovalInDb(
+  oppId: string,
+  decision: 'approved' | 'rejected',
+  notes?: string
+): Promise<boolean> {
+  if (!supabase || !isUuid(oppId)) return false;
+
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return false;
+
+    const { error: updErr } = await supabase
+      .from('opportunities')
+      .update({
+        status: decision,
+        verified_by: user.id,
+        approved_at: decision === 'approved' ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', oppId);
+
+    if (updErr) throw updErr;
+
+    await supabase.from('opportunity_verifications').insert({
+      opportunity_id: oppId,
+      verified_by: user.id,
+      action: decision,
+      notes: notes || (decision === 'approved' ? 'Approved by placement faculty' : 'Rejected by placement faculty'),
+      verified_at: new Date().toISOString(),
+    });
+
+    return true;
+  } catch (err) {
+    console.warn('[supabaseDataService] Error updating opportunity status:', err);
+    return false;
+  }
+}
+
+export interface PendingAchievementRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  title: string;
+  category: string;
+  eventName: string;
+  monthYear: string;
+  proofUrl?: string;
+  description?: string;
+  status: 'pending_verification' | 'verified' | 'rejected';
+}
+
+/**
+ * Fetches student achievements pending faculty verification
+ */
+export async function fetchPendingAchievements(): Promise<PendingAchievementRecord[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('student_achievements')
+      .select('*, profiles!student_achievements_student_id_fkey(full_name)')
+      .order('created_at', { ascending: false });
+
+    if (error || !data) return [];
+    return data.map((a: any) => ({
+      id: a.id,
+      studentId: a.student_id,
+      studentName: a.profiles?.full_name || 'Student',
+      title: a.title,
+      category: a.category,
+      eventName: a.event_name,
+      monthYear: a.month_year,
+      proofUrl: a.proof_url,
+      description: a.description,
+      status: a.status,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Approves or rejects a student achievement record in Supabase
+ */
+export async function verifyAchievementInDb(
+  achievementId: string,
+  status: 'verified' | 'rejected',
+  notes?: string
+): Promise<boolean> {
+  if (!supabase || !isUuid(achievementId)) return false;
+
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return false;
+
+    const { error } = await supabase
+      .from('student_achievements')
+      .update({
+        status,
+        verified_by: user.id,
+        verification_notes: notes || '',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', achievementId);
+
+    return !error;
+  } catch {
+    return false;
   }
 }
 

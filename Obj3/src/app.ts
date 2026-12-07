@@ -1,8 +1,10 @@
-import express from 'express';
+import express, { Request } from 'express';
 import cors from 'cors';
-import { authMiddleware } from './middleware/authMiddleware.js';
+import { ENV } from './config/env.js';
+import { authMiddleware, TokenVerifier } from './middleware/authMiddleware.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/requestLogger.js';
+import { createRateLimiter, securityHeaders } from './middleware/securityMiddleware.js';
 import { authRouter } from './routes/authRoutes.js';
 import { discoveryRouter } from './routes/discoveryRoutes.js';
 import { notificationRouter } from './routes/notificationRoutes.js';
@@ -10,73 +12,112 @@ import { opportunityRouter } from './routes/opportunityRoutes.js';
 import { studentRouter } from './routes/studentRoutes.js';
 import { whatsappRouter } from './routes/whatsappRoutes.js';
 
-export const app = express();
+export interface AppSecurityOptions {
+  tokenVerifier?: TokenVerifier;
+  allowedOrigins?: string[];
+}
 
-// Enable CORS for frontend Vite dev server and production origin
-app.use(
-  cors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization', 'x-role', 'x-student-id'],
-  })
-);
+export interface RawBodyRequest extends Request {
+  rawBody?: Buffer;
+}
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(requestLogger);
+export function createApp(options: AppSecurityOptions = {}) {
+  const application = express();
+  const allowedOrigins = (options.allowedOrigins || ENV.ALLOWED_ORIGINS).map((o) =>
+    o.trim().replace(/\/+$/, '')
+  );
 
-// Health check endpoint
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'Elite Track Discovery & Distribution Backend (Obj3)',
-    timestamp: new Date().toISOString(),
-    uptimeSeconds: Math.round(process.uptime()),
+  application.disable('x-powered-by');
+  application.use(securityHeaders);
+
+  // Strict origin allowlist CORS (never wildcard '*')
+  application.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin) {
+          // Allow non-browser / same-host requests (webhooks & health checks still enforce auth/HMAC)
+          return callback(null, true);
+        }
+        const normalized = origin.trim().replace(/\/+$/, '');
+        if (allowedOrigins.includes(normalized)) {
+          return callback(null, true);
+        }
+        return callback(new Error('CORS_ORIGIN_NOT_ALLOWED'));
+      },
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization'],
+      credentials: true,
+    })
+  );
+
+  // Reject disallowed CORS errors cleanly with 403 instead of 500 stack leakage
+  application.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err?.message === 'CORS_ORIGIN_NOT_ALLOWED') {
+      res.status(403).json({ error: 'Forbidden: Origin not allowed by CORS policy.' });
+      return;
+    }
+    next(err);
   });
-});
 
-// Root landing handler with automatic redirect to frontend
-app.get('/', (_req, res) => {
-  res.send(`<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Elite Track — Backend Active</title>
-  <meta http-equiv="refresh" content="3;url=http://localhost:3000">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F6F1E9; color: #011425; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-    .card { background: white; padding: 2.5rem; border-radius: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.06); text-align: center; max-width: 480px; border: 1px solid #e2d9cd; }
-    h1 { color: #1F4959; margin-top: 0; font-size: 1.5rem; }
-    p { color: #5C7C89; line-height: 1.6; font-size: 0.95rem; }
-    .btn { display: inline-block; background: #1F4959; color: white; text-decoration: none; padding: 0.85rem 1.75rem; border-radius: 0.5rem; font-weight: 600; margin-top: 1.25rem; transition: background 0.2s; }
-    .btn:hover { background: #163642; }
-    .status { display: inline-flex; align-items: center; gap: 0.5rem; color: #10b981; font-weight: 600; font-size: 0.875rem; margin-bottom: 1rem; background: #ecfdf5; padding: 0.35rem 0.75rem; border-radius: 9999px; }
-    .dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; display: inline-block; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="status"><span class="dot"></span> Backend Engine Online (Port 5000)</div>
-    <h1>Elite Track API Server</h1>
-    <p>You have reached the backend API service. The interactive student and mentor dashboards run on the frontend port (<strong>3000</strong>).</p>
-    <a class="btn" href="http://localhost:3000">Open Elite Track Web App (Port 3000) &rarr;</a>
-    <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 1rem;">Redirecting to http://localhost:3000 in 3 seconds...</p>
-  </div>
-</body>
-</html>`);
-});
+  // Preserve exact raw bytes for Meta X-Hub-Signature-256 verification
+  application.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as RawBodyRequest).rawBody = buf;
+      },
+    })
+  );
+  application.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  application.use(requestLogger);
 
-// Authentication context middleware
-app.use(authMiddleware as any);
+  // Rate limiters
+  const apiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120, keyPrefix: 'api' });
+  const sensitiveRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 30, keyPrefix: 'sensitive' });
 
-// API Endpoints
-app.use('/api/discovery', discoveryRouter);
-app.use('/api/opportunities', opportunityRouter);
-app.use('/api/student', studentRouter);
-app.use('/api/notifications', notificationRouter);
-app.use('/api/whatsapp', whatsappRouter);
-app.use('/api/auth', authRouter);
+  // Public health check endpoint
+  application.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'Elite Track Discovery & Distribution Backend (Obj3)',
+      timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.round(process.uptime()),
+    });
+  });
 
-// Centralized error handling
-app.use(errorHandler);
+  // Root landing handler
+  application.get('/', (_req, res) => {
+    res.redirect(302, ENV.APP_URL);
+  });
+
+  application.use('/api', apiRateLimiter);
+  application.use('/api/notifications', sensitiveRateLimiter);
+  application.use('/api/auth', sensitiveRateLimiter);
+
+  // Meta WhatsApp Webhook mounts before Bearer auth and verifies its own secret/HMAC
+  application.use('/api/whatsapp', whatsappRouter);
+
+  // Server-side Supabase JWT Authentication context middleware for all protected /api routes
+  application.use(
+    options.tokenVerifier ? (createAuthMiddlewareWrapper(options.tokenVerifier) as any) : (authMiddleware as any)
+  );
+
+  // Protected API Endpoints
+  application.use('/api/discovery', discoveryRouter);
+  application.use('/api/opportunities', opportunityRouter);
+  application.use('/api/student', studentRouter);
+  application.use('/api/notifications', notificationRouter);
+  application.use('/api/auth', authRouter);
+
+  // Centralized error handling
+  application.use(errorHandler);
+
+  return application;
+}
+
+import { createAuthMiddleware } from './middleware/authMiddleware.js';
+function createAuthMiddlewareWrapper(verifier: TokenVerifier) {
+  return createAuthMiddleware(verifier);
+}
+
+export const app = createApp();

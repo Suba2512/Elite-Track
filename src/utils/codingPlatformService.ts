@@ -4,6 +4,16 @@
  * Complies with ARCHITECTURE.md v3.3 Section 4.
  */
 
+async function fetchWithTimeout(url: string, timeoutMs: number = 5000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface PlatformSyncResult {
   success: boolean;
   handle: string;
@@ -69,7 +79,7 @@ export function extractHandle(platform: string, input: string): string {
 export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncResult> {
   try {
     // 1. Fetch user rating and ranking info
-    const infoRes = await fetch(`https://codeforces.com/api/user.info?handles=${encodeURIComponent(handle)}`);
+    const infoRes = await fetchWithTimeout(`https://codeforces.com/api/user.info?handles=${encodeURIComponent(handle)}`);
     const infoData = await infoRes.json();
 
     if (infoData.status !== 'OK' || !infoData.result?.[0]) {
@@ -84,7 +94,7 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
     const userInfo = infoData.result[0];
 
     // 2. Fetch user submissions to calculate unique solved problems
-    const statusRes = await fetch(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=500`);
+    const statusRes = await fetchWithTimeout(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=1000`);
     const statusData = await statusRes.json();
 
     const uniqueSolved = new Set<string>();
@@ -126,7 +136,7 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
 export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncResult> {
   // Primary: Alfa LeetCode API (free, reliable public GraphQL mirror)
   try {
-    const res = await fetch(`https://alfa-leetcode-api.onrender.com/userProfile/${encodeURIComponent(handle)}`);
+    const res = await fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/userProfile/${encodeURIComponent(handle)}`);
     if (res.ok) {
       const data = await res.json();
       if (typeof data.totalSolved === 'number') {
@@ -152,7 +162,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
 
   // Backup mirror: leetcode-stats-api
   try {
-    const res = await fetch(`https://leetcode-stats-api.herokuapp.com/${encodeURIComponent(handle)}`);
+    const res = await fetchWithTimeout(`https://leetcode-stats-api.herokuapp.com/${encodeURIComponent(handle)}`);
     if (res.ok) {
       const data = await res.json();
       if (data && (data.status === 'success' || typeof data.totalSolved === 'number')) {
@@ -189,7 +199,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
  */
 export async function fetchGitHubData(handle: string): Promise<PlatformSyncResult> {
   try {
-    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(handle)}`);
+    const res = await fetchWithTimeout(`https://api.github.com/users/${encodeURIComponent(handle)}`);
     
     if (!res.ok) {
       return {
@@ -228,7 +238,7 @@ export async function fetchGitHubData(handle: string): Promise<PlatformSyncResul
  */
 export async function fetchCodeChefData(handle: string): Promise<PlatformSyncResult> {
   try {
-    const res = await fetch(`https://codechef-api.vercel.app/handle/${encodeURIComponent(handle)}`);
+    const res = await fetchWithTimeout(`https://codechef-api.vercel.app/handle/${encodeURIComponent(handle)}`);
     if (res.ok) {
       const data = await res.json();
       if (data && data.success !== false) {

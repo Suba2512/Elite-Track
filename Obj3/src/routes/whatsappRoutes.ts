@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { ENV } from '../config/env.js';
+import { RawBodyRequest } from '../app.js';
 import { WhatsAppService } from '../services/notifications/WhatsAppService.js';
 
 export const whatsappRouter = Router();
@@ -13,7 +14,7 @@ whatsappRouter.get('/webhook', (req: Request, res: Response) => {
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
 
-  if (mode === 'subscribe' && token === ENV.WHATSAPP_VERIFY_TOKEN) {
+  if (mode === 'subscribe' && typeof token === 'string' && token === ENV.WHATSAPP_VERIFY_TOKEN) {
     console.log('[WhatsApp Webhook] Verification successful. Challenge confirmed.');
     res.status(200).send(challenge);
   } else {
@@ -23,10 +24,23 @@ whatsappRouter.get('/webhook', (req: Request, res: Response) => {
 });
 
 /**
- * Meta WhatsApp Webhook event intake for message status tracking (sent, delivered, read, failed).
+ * Meta WhatsApp Webhook event intake with strict X-Hub-Signature-256 HMAC verification.
  */
-whatsappRouter.post('/webhook', (req: Request, res: Response) => {
-  const payload = req.body;
-  const result = WhatsAppService.processWebhookPayload(payload);
+whatsappRouter.post('/webhook', (req: RawBodyRequest, res: Response) => {
+  const signature = req.header('x-hub-signature-256');
+  const rawBody = req.rawBody;
+
+  if (!ENV.WHATSAPP_APP_SECRET) {
+    res.status(503).json({ error: 'Webhook verification secret is not configured on server.' });
+    return;
+  }
+
+  if (!WhatsAppService.verifyWebhookSignature(rawBody, signature, ENV.WHATSAPP_APP_SECRET)) {
+    console.warn('[WhatsApp Webhook] Rejected webhook with missing or invalid X-Hub-Signature-256.');
+    res.status(401).json({ error: 'Unauthorized: Invalid webhook signature.' });
+    return;
+  }
+
+  const result = WhatsAppService.processWebhookPayload(req.body);
   res.status(200).json({ status: 'ok', processed: result.processedCount });
 });

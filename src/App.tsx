@@ -101,18 +101,21 @@ export default function App() {
       if (hash.includes('type=recovery') || search.includes('reset=true') || search.includes('type=recovery')) {
         return 'reset-password';
       }
-      const stored = localStorage.getItem('elite_track_auth');
-      if (stored === 'authenticated') return 'authenticated';
-      if (stored === 'reset-password') return 'reset-password';
-      const params = new URLSearchParams(search);
-      if (params.get('autostart') === '1') return 'authenticated';
-      if (params.get('auth') === 'onboarding') return 'onboarding';
+      // Never trust localStorage or URL query flags when Supabase Auth is active
+      if (!isSupabaseConfigured && import.meta.env.DEV) {
+        const stored = localStorage.getItem('elite_track_auth');
+        if (stored === 'authenticated') return 'authenticated';
+        if (stored === 'reset-password') return 'reset-password';
+        const params = new URLSearchParams(search);
+        if (params.get('autostart') === '1') return 'authenticated';
+        if (params.get('auth') === 'onboarding') return 'onboarding';
+      }
     }
     return 'login';
   };
 
   const getInitialRole = (): UserRole => {
-    if (typeof window !== 'undefined') {
+    if (!isSupabaseConfigured && import.meta.env.DEV && typeof window !== 'undefined') {
       const storedRole = localStorage.getItem('elite_track_role') as UserRole;
       if (storedRole && ['student', 'faculty', 'hod', 'principal', 'super_admin'].includes(storedRole)) {
         return storedRole;
@@ -156,17 +159,8 @@ export default function App() {
     }
   }, []);
 
-  // Strict Super Admin Session Gate (Ordinary users never see role-switching controls)
-  const [isAdminSession, setIsAdminSession] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return (
-        localStorage.getItem('elite_track_is_admin') === 'true' ||
-        localStorage.getItem('elite_track_role') === 'super_admin' ||
-        localStorage.getItem('elite_track_email') === 'smslgr2512@gmail.com'
-      );
-    }
-    return false;
-  });
+  // Strict Super Admin Session Gate (Resolved exclusively from verified database session)
+  const [isAdminSession, setIsAdminSession] = useState<boolean>(false);
 
   // Relational institutional domain state (ZERO fake seed data)
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -208,6 +202,7 @@ export default function App() {
   const loadedUserIdRef = useRef<string | null>(null);
   const authInFlightUserIdRef = useRef<string | null>(null);
   const isLoggingOutRef = useRef<boolean>(false);
+  const verifiedAdminUserRef = useRef<{ id: string; name: string; email: string } | null>(null);
 
   // Dedicated history-safe auth navigation (Pushes history so browser Back navigates between screens rather than exiting)
   const navigateToAuth = useCallback((next: AuthScreen) => {
@@ -281,6 +276,7 @@ export default function App() {
       localStorage.removeItem('elite_track_student_tab');
     }
     setIsAdminSession(false);
+    verifiedAdminUserRef.current = null;
     setIsRoleSwitcherOpen(false);
     setIsGlobalLoading(false);
     loadedUserIdRef.current = null;
@@ -366,11 +362,10 @@ export default function App() {
       })();
 
       const oppsPromise = (async () => {
-        let liveOpps = await fetchLiveOpportunities(userRole, !isPreviewSession ? userId : undefined);
-        if (!liveOpps || liveOpps.length === 0) {
-          liveOpps = INITIAL_OPPORTUNITIES;
-        }
-        setOpportunities(liveOpps);
+        const liveOpps = await fetchLiveOpportunities(userRole, !isPreviewSession ? userId : undefined);
+        setOpportunities(
+          isSupabaseConfigured ? liveOpps : (liveOpps.length > 0 ? liveOpps : INITIAL_OPPORTUNITIES)
+        );
       })();
 
       const notifsPromise = (async () => {
@@ -427,6 +422,23 @@ export default function App() {
     targetEmail?: string
   ) => {
     setIsRoleSwitcherOpen(false);
+    if (isSupabaseConfigured && !verifiedAdminUserRef.current) {
+      triggerToast('error', 'Unauthorized', 'Super Admin database verification is required to switch preview roles.');
+      return;
+    }
+
+    // Returning to Super Admin restores real verified admin session identity
+    if (targetRole === 'super_admin' && verifiedAdminUserRef.current) {
+      loadedUserIdRef.current = verifiedAdminUserRef.current.id;
+      setRole('super_admin');
+      setUserDept('Administration');
+      setUserName(verifiedAdminUserRef.current.name);
+      setAuthScreen('authenticated');
+      triggerToast('info', 'Exited Preview Mode', `Returned to Super Admin session (${verifiedAdminUserRef.current.email}).`);
+      await loadWorkspaceData('super_admin', verifiedAdminUserRef.current.id, 'Administration', true);
+      return;
+    }
+
     loadedUserIdRef.current = `preview-${targetRole}-${targetDept}`;
     const resolvedName = targetName || (
       targetRole === 'faculty' ? 'Dr. B. Shanmuga Priya' :
@@ -450,9 +462,9 @@ export default function App() {
     localStorage.setItem('elite_track_role', targetRole);
     localStorage.setItem('elite_track_name', resolvedName);
     localStorage.setItem('elite_track_email', resolvedEmail);
-    // Retain administrator session so admin can always switch back or exit preview
-    localStorage.setItem('elite_track_is_admin', 'true');
-    setIsAdminSession(true);
+    if (verifiedAdminUserRef.current) {
+      setIsAdminSession(true);
+    }
 
     triggerToast('info', `Switched to ${targetRole === 'faculty' ? 'Faculty Mentor' : targetRole === 'hod' ? `HOD (${targetDept})` : targetRole.toUpperCase()} View`, `Active workspace loaded as ${resolvedName}.`);
     await loadWorkspaceData(targetRole, undefined, targetDept, true);
@@ -473,6 +485,11 @@ export default function App() {
         targetType: targetDept === 'All' ? 'all' : 'department',
         targetDepartment: targetDept === 'All' ? undefined : targetDept,
       });
+
+      if (isSupabaseConfigured && !ok) {
+        triggerToast('error', 'Assignment Failed', 'Could not save directive in Supabase database.');
+        return;
+      }
 
       // Update opportunity state with mandate tag
       setOpportunities((prev) =>
@@ -516,21 +533,31 @@ export default function App() {
           setTimeout(() => {
             const cleanEmail = (user.email || '').trim().toLowerCase();
             resolve({
-              role: (localStorage.getItem('elite_track_role') as UserRole) || 'student',
+              role: 'student',
               name: user.user_metadata?.full_name || user.user_metadata?.name || cleanEmail.split('@')[0] || 'User',
               fullName: user.user_metadata?.full_name || cleanEmail.split('@')[0] || 'User',
               department: 'Computer Science & Engineering',
               email: cleanEmail,
               onboardingCompleted: true,
             });
-          }, 4000)
+          }, 5000)
         ),
       ]);
 
       if (isLoggingOutRef.current) return;
       loadedUserIdRef.current = user.id;
 
-      const isAdmin = identity.role === 'super_admin' || identity.email.toLowerCase() === 'smslgr2512@gmail.com';
+      // Trust strictly database-resolved super_admin role (never email string matching alone)
+      const isAdmin = identity.role === 'super_admin';
+      if (isAdmin) {
+        verifiedAdminUserRef.current = {
+          id: user.id,
+          name: identity.name,
+          email: identity.email,
+        };
+      } else {
+        verifiedAdminUserRef.current = null;
+      }
 
       setRole(identity.role);
       setUserName(identity.name);
@@ -540,11 +567,7 @@ export default function App() {
       localStorage.setItem('elite_track_role', identity.role);
       localStorage.setItem('elite_track_email', identity.email);
       localStorage.setItem('elite_track_name', identity.name);
-      if (isAdmin) {
-        localStorage.setItem('elite_track_is_admin', 'true');
-      } else {
-        localStorage.removeItem('elite_track_is_admin');
-      }
+      localStorage.removeItem('elite_track_is_admin');
 
       if (identity.role === 'student' && !identity.onboardingCompleted) {
         setAuthScreen('onboarding');
@@ -593,15 +616,9 @@ export default function App() {
             if (loadedUserIdRef.current !== session.user.id && !loadedUserIdRef.current?.startsWith('preview-')) {
               handleAuthUserRef.current(session.user);
             }
-          } else if (localStorage.getItem('elite_track_auth') === 'authenticated') {
-            const storedEmail = localStorage.getItem('elite_track_email');
-            const storedRole = (localStorage.getItem('elite_track_role') as UserRole) || 'student';
-            if (storedEmail) {
-              loadedUserIdRef.current = `preview-${storedRole}-CSE`;
-              loadWorkspaceDataRef.current(storedRole, undefined, 'CSE', true);
-            } else {
-              resetLocalSessionStateRef.current();
-            }
+          } else {
+            // Never restore authenticated state from localStorage when Supabase has no valid session
+            resetLocalSessionStateRef.current();
           }
         })
         .catch(() => {
@@ -637,7 +654,7 @@ export default function App() {
         isMounted = false;
         subscription.unsubscribe();
       };
-    } else if (localStorage.getItem('elite_track_auth') === 'authenticated') {
+    } else if (!isSupabaseConfigured && import.meta.env.DEV && localStorage.getItem('elite_track_auth') === 'authenticated') {
       const storedRole = (localStorage.getItem('elite_track_role') as UserRole) || 'student';
       loadedUserIdRef.current = `preview-${storedRole}-CSE`;
       loadWorkspaceDataRef.current(storedRole, undefined, 'CSE', true);
@@ -679,7 +696,11 @@ export default function App() {
         'Just now'
       )
     );
-    await submitCommandReply(commandId, currentStudent.id, newStatus, newComment);
+    const saved = await submitCommandReply(commandId, currentStudent.id, newStatus, newComment);
+    if (isSupabaseConfigured && !saved) {
+      triggerToast('error', 'Sync Failed', 'Could not save directive reply to Supabase.');
+      return;
+    }
     triggerToast(
       'success',
       `Directive marked as "${newStatus}"`,
@@ -692,7 +713,7 @@ export default function App() {
     setOpportunities((prev) =>
       prev.map((o) => (o.id === oppId ? { ...o, saved: !o.saved } : o))
     );
-    await api.toggleSave(oppId, currentStudent?.id);
+    await api.toggleSave(oppId);
     if (target) {
       triggerToast(
         'info',
@@ -707,7 +728,7 @@ export default function App() {
     setOpportunities((prev) =>
       prev.map((o) => (o.id === oppId ? { ...o, remindMe: !o.remindMe } : o))
     );
-    await api.toggleRemind(oppId, currentStudent?.id);
+    await api.toggleRemind(oppId);
     if (target) {
       triggerToast(
         'success',
@@ -735,7 +756,7 @@ export default function App() {
           : o
       )
     );
-    await api.updateParticipationStatus(oppId, status, notes, currentStudent?.id);
+    await api.updateParticipationStatus(oppId, status, notes);
     triggerToast(
       'success',
       'Participation Status Updated',
@@ -888,40 +909,42 @@ export default function App() {
               {/* Role Switcher Popover & User Identity Chip (Strictly Admin Gated) */}
               {isAdminSession ? (
                 <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setIsRoleSwitcherOpen(!isRoleSwitcherOpen)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 border border-amber-500/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] transition-all cursor-pointer group"
-                    title="Click to preview platform as Faculty, HOD, Principal, or Student"
-                  >
-                    <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
-                      {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
-                    </div>
-                    <div className="text-left hidden sm:block">
-                      <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
-                        {userName}
-                      </p>
-                      <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                        {userDesignation || (role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student')}
-                      </p>
-                    </div>
+                  <div className="flex items-center gap-1 rounded-xl bg-black/60 border border-amber-500/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] pr-1.5">
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      onClick={() => setIsRoleSwitcherOpen(!isRoleSwitcherOpen)}
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-black/80 transition-all cursor-pointer group"
+                      title="Click to preview platform as Faculty, HOD, Principal, or Student"
+                    >
+                      <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
+                        {role === 'super_admin' ? 'SA' : role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
+                      </div>
+                      <div className="text-left hidden sm:block">
+                        <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
+                          {userName}
+                        </p>
+                        <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
+                          {userDesignation || (role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student')}
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
+                        Switch View ▾
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setTempName(userName);
                         setTempDesignation(userDesignation || (role === 'faculty' ? 'Faculty Mentor' : role === 'hod' ? `HOD (${userDept})` : role === 'principal' ? 'Principal' : role === 'super_admin' ? 'Super Admin' : 'Student'));
                         setShowProfileEditModal(true);
                       }}
-                      className="p-1 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors ml-0.5"
+                      className="p-1.5 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors cursor-pointer"
+                      aria-label="Edit your Name and Designation"
                       title="Edit your Name & Designation"
                     >
-                      <Edit3 className="w-3 h-3" />
+                      <Edit3 className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
-                      Switch View ▾
-                    </span>
-                  </button>
+                  </div>
 
                   {/* Dropdown Menu */}
                   {isRoleSwitcherOpen && (
