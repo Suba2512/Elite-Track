@@ -30,11 +30,13 @@ import {
   calculateProgressPercentage,
   calculateTotalSolvedAcrossPlatforms,
 } from '../utils/logic';
+import { syncPlatform } from '../utils/codingPlatformService';
 import {
   formatBatchShortLabel,
   getStudentBatchYear,
   getStudentForumName,
 } from '../utils/batchUtils';
+import { CodingActivityHeatmap } from './common/CodingActivityHeatmap';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 
 interface StudentPrimaryViewsProps {
@@ -124,12 +126,25 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     );
   }
 
-  const handleRefreshPlatform = (plat: CodingPlatformProfile) => {
+  const handleRefreshPlatform = async (plat: CodingPlatformProfile) => {
     setSyncingPlatformId(plat.id);
-    setTimeout(() => {
+    try {
+      const res = await syncPlatform(plat.platform, plat.url || plat.handle);
+      const nextCount = res.success && res.solvedCount > 0 ? res.solvedCount : plat.solvedCount;
       const updatedPlatforms = student.platforms.map((p) =>
         p.id === plat.id
-          ? { ...p, solvedCount: p.solvedCount + 1, lastSynced: 'Just now' }
+          ? {
+              ...p,
+              solvedCount: nextCount,
+              easySolved: res.easySolved ?? p.easySolved,
+              mediumSolved: res.mediumSolved ?? p.mediumSolved,
+              hardSolved: res.hardSolved ?? p.hardSolved,
+              rating: res.rating ?? p.rating,
+              rank: res.rank ?? p.rank,
+              submissionCalendar: res.submissionCalendar ?? p.submissionCalendar,
+              verificationType: res.success ? ('Auto-verified' as const) : p.verificationType,
+              lastSynced: 'Just now',
+            }
           : p
       );
       onUpdateStudent({
@@ -137,13 +152,16 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         platforms: updatedPlatforms,
         totalSolved: calculateTotalSolvedAcrossPlatforms(updatedPlatforms),
       });
-      setSyncingPlatformId(null);
       onTriggerToast(
-        'success',
+        res.success ? 'success' : 'info',
         `${plat.platform} Synced`,
-        `Fetched latest count (${plat.solvedCount + 1} solved).`
+        res.success
+          ? `Fetched ${nextCount} solved and updated daily activity calendar.`
+          : res.error || `Preserved ${plat.solvedCount} solved count.`
       );
-    }, 300);
+    } finally {
+      setSyncingPlatformId(null);
+    }
   };
 
   const handleAddOtherPlatformSubmit = (e: React.FormEvent) => {
@@ -727,6 +745,18 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           </div>
         </section>
 
+        {/* LeetCode-style Activity Heatmap on Profile */}
+        <CodingActivityHeatmap
+          student={student}
+          compact
+          onDailyDataSynced={(entries) =>
+            onUpdateStudent({
+              ...student,
+              dailySubmissions: entries,
+            })
+          }
+        />
+
         {/* Instagram Post-Style 3-Column Achievements Grid */}
         <section className="glass-card rounded-[28px] p-6">
           <div className="flex items-center justify-between mb-4">
@@ -1224,46 +1254,20 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         </section>
       </div>
 
-      {/* Consistency / Streak View + Contests vs Hackathons vs Practice Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Consistency & Streak Heatmap Strip */}
-        <section className="lg:col-span-7 glass-card rounded-[26px] p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-lg font-bold font-serif-display">
-                14-Day Warm Consistency Streak
-              </h2>
-              <p className="text-xs text-[#5C7C89]">
-                Every highlighted tile marks a day with at least 1 verified problem or commit
-              </p>
-            </div>
-            <span className="text-sm font-mono-num font-bold text-[#C9825B]">
-              {student.streakDays} Days Active
-            </span>
-          </div>
-
-          <div className="grid grid-cols-7 sm:grid-cols-14 gap-2">
-            {Array.from({ length: 14 }).map((_, idx) => {
-              const dayNum = idx + 5;
-              const isHigh = idx % 3 === 0 || idx > 10;
-              return (
-                <div
-                  key={dayNum}
-                  className={`p-2.5 rounded-xl flex flex-col items-center justify-center border ${isHigh
-                    ? 'bg-[#C9825B] text-white border-[#C9825B]'
-                    : 'bg-[#D9A441]/35 text-[#1F4959] dark:text-[#F6F1E9] border-[#D9A441]/50'
-                    }`}
-                >
-                  <span className="text-[10px] opacity-80">Nov</span>
-                  <span className="text-xs font-mono-num font-bold">{dayNum}</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+      {/* LeetCode-Style 12-Month & Month-Wise Activity Heatmap + Effort Split */}
+      <div className="space-y-6">
+        <CodingActivityHeatmap
+          student={student}
+          onDailyDataSynced={(entries) =>
+            onUpdateStudent({
+              ...student,
+              dailySubmissions: entries,
+            })
+          }
+        />
 
         {/* Contests vs Hackathons vs Practice Split */}
-        <section className="lg:col-span-5 glass-card rounded-[26px] p-6 space-y-4">
+        <section className="glass-card rounded-[26px] p-6 space-y-4">
           <div>
             <h2 className="text-lg font-bold font-serif-display">
               Effort Split: Practice vs Contests vs Hackathons

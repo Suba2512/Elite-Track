@@ -4,6 +4,8 @@
  * Complies with ARCHITECTURE.md v3.3 Section 4.
  */
 
+import { DailySolveEntry } from '../types';
+
 export interface PlatformSyncResult {
   success: boolean;
   handle: string;
@@ -13,8 +15,66 @@ export interface PlatformSyncResult {
   hardSolved?: number;
   rating?: number;
   rank?: string;
+  submissionCalendar?: Record<string, number>;
   extra?: Record<string, any>;
   error?: string;
+}
+
+const istDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * Formats a Unix epoch (seconds or ms) or Date into YYYY-MM-DD in Asia/Kolkata.
+ */
+export function formatEpochToIstDate(epochOrDate: number | Date): string {
+  const dateObj =
+    epochOrDate instanceof Date
+      ? epochOrDate
+      : new Date(epochOrDate > 1e12 ? epochOrDate : epochOrDate * 1000);
+  if (Number.isNaN(dateObj.getTime())) return '';
+  return istDateFormatter.format(dateObj);
+}
+
+/**
+ * Parses LeetCode / API submissionCalendar objects or JSON strings into YYYY-MM-DD -> count maps.
+ */
+export function parseSubmissionCalendar(raw: unknown): Record<string, number> {
+  if (!raw) return {};
+  let obj: Record<string, unknown> = {};
+  if (typeof raw === 'string') {
+    try {
+      obj = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  } else if (typeof raw === 'object') {
+    obj = raw as Record<string, unknown>;
+  }
+
+  const calendar: Record<string, number> = {};
+  for (const [key, val] of Object.entries(obj)) {
+    const count = Number(val);
+    if (!Number.isFinite(count) || count <= 0) continue;
+
+    let dateKey = '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+      dateKey = key;
+    } else {
+      const epoch = Number(key);
+      if (Number.isFinite(epoch) && epoch > 0) {
+        dateKey = formatEpochToIstDate(epoch);
+      }
+    }
+
+    if (dateKey) {
+      calendar[dateKey] = (calendar[dateKey] || 0) + count;
+    }
+  }
+  return calendar;
 }
 
 /**
@@ -83,18 +143,32 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
 
     const userInfo = infoData.result[0];
 
-    // 2. Fetch user submissions to calculate unique solved problems
-    const statusRes = await fetch(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=500`);
+    // 2. Fetch user submissions to calculate unique solved problems & daily IST heatmap calendar
+    const statusRes = await fetch(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=1000`);
     const statusData = await statusRes.json();
 
     const uniqueSolved = new Set<string>();
+    const dailyUniqueMap: Record<string, Set<string>> = {};
     if (statusData.status === 'OK' && Array.isArray(statusData.result)) {
       statusData.result.forEach((sub: any) => {
         if (sub.verdict === 'OK' && sub.problem) {
           const probKey = `${sub.problem.contestId || ''}-${sub.problem.index || sub.problem.name}`;
           uniqueSolved.add(probKey);
+
+          if (typeof sub.creationTimeSeconds === 'number') {
+            const dateKey = formatEpochToIstDate(sub.creationTimeSeconds);
+            if (dateKey) {
+              if (!dailyUniqueMap[dateKey]) dailyUniqueMap[dateKey] = new Set<string>();
+              dailyUniqueMap[dateKey].add(probKey);
+            }
+          }
         }
       });
+    }
+
+    const submissionCalendar: Record<string, number> = {};
+    for (const [dateKey, set] of Object.entries(dailyUniqueMap)) {
+      submissionCalendar[dateKey] = set.size;
     }
 
     return {
@@ -103,6 +177,7 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
       solvedCount: uniqueSolved.size,
       rating: userInfo.rating || 0,
       rank: userInfo.rank || 'unranked',
+      submissionCalendar,
       extra: {
         maxRating: userInfo.maxRating,
         maxRank: userInfo.maxRank,
@@ -130,6 +205,18 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
     if (res.ok) {
       const data = await res.json();
       if (typeof data.totalSolved === 'number') {
+        let submissionCalendar = parseSubmissionCalendar(data.submissionCalendar);
+        if (Object.keys(submissionCalendar).length === 0) {
+          try {
+            const calRes = await fetch(`https://alfa-leetcode-api.onrender.com/${encodeURIComponent(handle)}/calendar`);
+            if (calRes.ok) {
+              const calData = await calRes.json();
+              submissionCalendar = parseSubmissionCalendar(calData?.submissionCalendar || calData);
+            }
+          } catch {
+            // Optional calendar endpoint
+          }
+        }
         return {
           success: true,
           handle,
@@ -138,6 +225,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
           mediumSolved: data.mediumSolved || 0,
           hardSolved: data.hardSolved || 0,
           rank: data.ranking ? `#${data.ranking}` : undefined,
+          submissionCalendar,
           extra: {
             ranking: data.ranking,
             reputation: data.reputation,
@@ -164,6 +252,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
           mediumSolved: data.mediumSolved || 0,
           hardSolved: data.hardSolved || 0,
           rank: data.ranking ? `#${data.ranking}` : undefined,
+          submissionCalendar: parseSubmissionCalendar(data.submissionCalendar),
           extra: {
             acceptanceRate: data.acceptanceRate,
             contributionPoints: data.contributionPoints,
@@ -289,4 +378,46 @@ export async function syncPlatform(platform: string, inputUrlOrHandle: string): 
         extra: { note: 'Other platform self-reported' },
       };
   }
+}
+
+/**
+ * Fetches live daily problem-solving breakdown across LeetCode & Codeforces in parallel.
+ */
+export async function fetchDailyActivityCalendar(
+  leetcodeInput?: string,
+  codeforcesInput?: string
+): Promise<{
+  entries: Record<string, DailySolveEntry>;
+  lcSynced: boolean;
+  cfSynced: boolean;
+}> {
+  const lcHandle = leetcodeInput ? extractHandle('LeetCode', leetcodeInput) : '';
+  const cfHandle = codeforcesInput ? extractHandle('Codeforces', codeforcesInput) : '';
+
+  const [lcRes, cfRes] = await Promise.all([
+    lcHandle ? fetchLeetCodeData(lcHandle) : Promise.resolve(null),
+    cfHandle ? fetchCodeforcesData(cfHandle) : Promise.resolve(null),
+  ]);
+
+  const entries: Record<string, DailySolveEntry> = {};
+
+  if (lcRes?.submissionCalendar) {
+    for (const [date, count] of Object.entries(lcRes.submissionCalendar)) {
+      if (!entries[date]) entries[date] = { date, leetcode: 0, codeforces: 0 };
+      entries[date].leetcode = count;
+    }
+  }
+
+  if (cfRes?.submissionCalendar) {
+    for (const [date, count] of Object.entries(cfRes.submissionCalendar)) {
+      if (!entries[date]) entries[date] = { date, leetcode: 0, codeforces: 0 };
+      entries[date].codeforces = count;
+    }
+  }
+
+  return {
+    entries,
+    lcSynced: Boolean(lcRes?.success && lcRes.submissionCalendar && Object.keys(lcRes.submissionCalendar).length > 0),
+    cfSynced: Boolean(cfRes?.success && cfRes.submissionCalendar && Object.keys(cfRes.submissionCalendar).length > 0),
+  };
 }

@@ -94,6 +94,13 @@ export interface CodingPlatformProfile {
   rating?: number;
   rank?: string | number;
   streakDays?: number;
+  submissionCalendar?: Record<string, number>;
+}
+
+export interface DailySolveEntry {
+  date: string; // YYYY-MM-DD (IST)
+  leetcode: number;
+  codeforces: number;
 }
 
 export type CommandStatus = 'Not started' | 'In progress' | 'Done';
@@ -341,6 +348,7 @@ export interface StudentRecord {
   codingProfiles?: CodingPlatformProfile[];
   weeklyActivity: { day: string; problems: number; commits: number }[];
   cumulativeHistory: { month: string; total: number }[];
+  dailySubmissions?: Record<string, DailySolveEntry>;
 }
 
 export interface ToastMessage {
