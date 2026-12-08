@@ -184,11 +184,13 @@ export function filterOpportunities(
       return false;
     }
     // Strict upcoming enforcement: Exclude expired, completed, or cancelled opportunities from default feed
+    const hasYearInDeadline = Boolean(opp.deadline && /\b\d{4}\b/.test(opp.deadline));
     const isPastDeadline =
       opp.deadline &&
+      opp.eventStatus !== 'Ongoing' &&
       !isNaN(new Date(opp.deadline).getTime()) &&
       new Date(opp.deadline).getTime() < now &&
-      opp.daysLeft === 0;
+      (hasYearInDeadline || opp.daysLeft === 0);
     const isConcluded =
       opp.eventStatus === 'Expired' ||
       opp.eventStatus === 'Completed' ||

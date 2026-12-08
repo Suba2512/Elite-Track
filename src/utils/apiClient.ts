@@ -77,24 +77,60 @@ export interface VerificationEvidencePayload {
 
 export const api = {
   /**
-   * Fetches opportunities from backend.
-   * Mentor sees all stages; students only see Approved.
+   * Fetches opportunities from Obj3 backend with explicit error/reachability metadata.
+   * Mentors/leadership query all pipeline stages; students strictly query approved upcoming items.
    */
-  async getOpportunities(role: UserRole | string): Promise<Opportunity[]> {
+  async getOpportunitiesDetailed(role: UserRole | string): Promise<{
+    opportunities: Opportunity[];
+    error: string | null;
+    status?: number;
+    unreachable?: boolean;
+  }> {
     try {
-      const isAdmin = role === 'admin' || role === 'faculty' || role === 'hod' || role === 'principal' || role === 'super_admin';
-      const endpoint = isAdmin ? `${API_BASE}/opportunities` : `${API_BASE}/student/opportunities`;
+      const isLeadership =
+        role === 'admin' ||
+        role === 'faculty' ||
+        role === 'hod' ||
+        role === 'principal' ||
+        role === 'super_admin';
+      const endpoint = isLeadership ? `${API_BASE}/opportunities` : `${API_BASE}/student/opportunities`;
       const res = await fetch(endpoint, {
         headers: await getAuthHeaders(),
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        return {
+          opportunities: [],
+          error: errBody?.error || `Backend opportunities request failed (HTTP ${res.status}).`,
+          status: res.status,
+          unreachable: false,
+        };
+      }
       const data = await res.json();
-      return data.opportunities || [];
-    } catch (err) {
-      console.warn('[apiClient] Backend fetch failed, falling back to local state:', err);
-      return [];
+      return {
+        opportunities: Array.isArray(data.opportunities) ? data.opportunities : [],
+        error: null,
+        status: res.status,
+        unreachable: false,
+      };
+    } catch (err: any) {
+      console.warn('[apiClient] Backend fetch failed:', err);
+      return {
+        opportunities: [],
+        error: err?.message || 'Discovery backend unreachable.',
+        unreachable: true,
+      };
     }
+  },
+
+  /**
+   * Fetches opportunities from backend.
+   * Mentor sees all stages; students only see Approved.
+   */
+  async getOpportunities(role: UserRole | string): Promise<Opportunity[]> {
+    const res = await this.getOpportunitiesDetailed(role);
+    return res.opportunities;
   },
 
   /**

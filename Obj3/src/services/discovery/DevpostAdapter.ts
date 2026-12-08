@@ -149,7 +149,13 @@ export class DevpostAdapter extends SourceAdapter {
         };
       }
 
-      const events: NormalizedDiscoveredEvent[] = rawList.map((h: DevpostHackathonItem) => {
+      const openHackathons = rawList.filter((h: DevpostHackathonItem) => {
+        const state = String(h.open_state || '').trim().toLowerCase();
+        if (!state) return true;
+        return state === 'open' || state === 'upcoming';
+      });
+
+      const events: NormalizedDiscoveredEvent[] = openHackathons.map((h: DevpostHackathonItem) => {
         // Detect company sponsor
         const titleAndOrg = `${h.title} ${h.organization_name || ''} ${(h.sponsors || []).join(' ')}`;
         let identifiedCompany = h.organization_name || 'Tech Company';

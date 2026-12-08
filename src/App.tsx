@@ -77,15 +77,15 @@ import {
   fetchLiveCommands,
   submitCommandReply,
   createBlankStudentRecord,
-  fetchLiveOpportunities,
+  fetchLiveOpportunitiesDetailed,
   fetchLiveNotifications,
   createMentorDirective,
 } from './utils/supabaseDataService';
+import { loadUnifiedOpportunities } from './utils/opportunitySync';
 import { syncContests, scheduleContestReminder, getInstantContestsSnapshot } from './utils/contestSyncService';
 import {
   INITIAL_STUDENTS,
   INITIAL_COMMANDS,
-  INITIAL_OPPORTUNITIES,
   INITIAL_NOTIFICATIONS,
 } from './data/seedData';
 import {
@@ -169,6 +169,8 @@ export default function App() {
   );
   const [commands, setCommands] = useState<MentorCommand[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [oppsLoading, setOppsLoading] = useState(false);
+  const [oppsError, setOppsError] = useState<string | null>(null);
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [notifications, setNotifications] = useState<ActivityNotification[]>([]);
   const [persistentContests, setPersistentContests] = useState<PersistentContest[]>([]);
@@ -362,10 +364,23 @@ export default function App() {
       })();
 
       const oppsPromise = (async () => {
-        const liveOpps = await fetchLiveOpportunities(userRole, !isPreviewSession ? userId : undefined);
-        setOpportunities(
-          isSupabaseConfigured ? liveOpps : (liveOpps.length > 0 ? liveOpps : INITIAL_OPPORTUNITIES)
-        );
+        setOppsLoading(true);
+        setOppsError(null);
+        try {
+          const result = await loadUnifiedOpportunities({
+            role: userRole,
+            isSupabaseConfigured,
+            fetchSupabase: () => fetchLiveOpportunitiesDetailed(userRole, !isPreviewSession ? userId : undefined),
+            fetchObj3: () => api.getOpportunitiesDetailed(userRole),
+          });
+          setOpportunities(result.opportunities);
+          setOppsError(result.error);
+        } catch (err: any) {
+          setOpportunities([]);
+          setOppsError(err?.message || 'Unable to load opportunities right now.');
+        } finally {
+          setOppsLoading(false);
+        }
       })();
 
       const notifsPromise = (async () => {
@@ -663,6 +678,46 @@ export default function App() {
       root.classList.remove('dark');
     }
   }, [darkMode]);
+
+  // Automatically refresh upcoming opportunities periodically and when returning to the tab
+  useEffect(() => {
+    if (authScreen !== 'authenticated') return;
+
+    let lastRefreshAt = Date.now();
+    const refreshOpportunitiesSilently = async () => {
+      const uid = loadedUserIdRef.current;
+      const isPreview = !uid || uid.startsWith('preview-');
+      try {
+        const result = await loadUnifiedOpportunities({
+          role,
+          isSupabaseConfigured,
+          fetchSupabase: () => fetchLiveOpportunitiesDetailed(role, !isPreview ? uid || undefined : undefined),
+          fetchObj3: () => api.getOpportunitiesDetailed(role),
+        });
+        setOpportunities(result.opportunities);
+        setOppsError(result.error);
+        lastRefreshAt = Date.now();
+      } catch {
+        // Preserve existing state on silent background tick
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void refreshOpportunitiesSilently();
+    }, 3 * 60 * 1000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt > 60_000) {
+        void refreshOpportunitiesSilently();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [authScreen, role]);
 
   const handleUpdateCurrentStudent = async (updated: StudentRecord) => {
     setCurrentStudent(updated);
@@ -1189,6 +1244,11 @@ export default function App() {
                       commands={commands.filter((c) => isCommandTargetedToStudent(c, currentStudent))}
                       onReplyCommand={handleReplyCommand}
                       opportunities={opportunities}
+                      oppsLoading={oppsLoading}
+                      oppsError={oppsError}
+                      onRetryOpportunities={() =>
+                        loadWorkspaceData(role, loadedUserIdRef.current || undefined, userDept, true)
+                      }
                       persistentContests={persistentContests}
                       userRole={role}
                       onMandateOpportunity={handleMandateOpportunity}

@@ -1,3 +1,4 @@
+import { execute } from '../../db/database.js';
 import { ENV } from '../../config/env.js';
 import { DiscoveryEngine } from '../discovery/DiscoveryEngine.js';
 import { ReminderScheduler } from '../reminders/ReminderScheduler.js';
@@ -11,9 +12,19 @@ export class JobScheduler {
   static startAllJobs(): void {
     console.log('[JobScheduler] Initializing automated background schedules...');
 
+    // 0. Expire any stale past-deadline opportunities immediately on startup
+    this.expireStaleOpportunities();
+
+    // Run a non-blocking live discovery refresh right after server startup so data is immediately current
+    const startupTimer = setTimeout(() => {
+      void this.safeRunDiscovery('all');
+    }, 2500);
+    this.timers.push(startupTimer);
+
     // 1. Hackathons discovery interval
     const hackathonIntervalMs = ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES * 60 * 1000;
     const hackathonTimer = setInterval(async () => {
+      this.expireStaleOpportunities();
       await this.safeRunDiscovery('hackathon');
     }, hackathonIntervalMs);
     this.timers.push(hackathonTimer);
@@ -21,20 +32,37 @@ export class JobScheduler {
     // 2. Rated contests discovery interval
     const contestIntervalMs = ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES * 60 * 1000;
     const contestTimer = setInterval(async () => {
+      this.expireStaleOpportunities();
       await this.safeRunDiscovery('contest');
     }, contestIntervalMs);
     this.timers.push(contestTimer);
 
-    // 3. Reminder monitor (hourly)
-    const reminderIntervalMs = ENV.REMINDERS_INTERVAL_MINUTES * 60 * 1000;
+    // 3. Reminder & expiration sweep monitor
+    const reminderIntervalMs = Math.min(ENV.REMINDERS_INTERVAL_MINUTES, 15) * 60 * 1000;
     const reminderTimer = setInterval(async () => {
+      this.expireStaleOpportunities();
       await this.safeRunReminders();
     }, reminderIntervalMs);
     this.timers.push(reminderTimer);
 
     console.log(
-      `[JobScheduler] Scheduled: Hackathons (${ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES}m), Contests (${ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES}m), Reminders (${ENV.REMINDERS_INTERVAL_MINUTES}m)`
+      `[JobScheduler] Scheduled: Startup sync + Hackathons (${ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES}m), Contests (${ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES}m), Reminders (${ENV.REMINDERS_INTERVAL_MINUTES}m)`
     );
+  }
+
+  static expireStaleOpportunities(): void {
+    try {
+      const nowIso = new Date().toISOString();
+      execute(
+        `UPDATE opportunities
+         SET event_status = 'Expired', updated_at = ?
+         WHERE datetime(registration_deadline) < datetime(?)
+           AND event_status NOT IN ('Expired', 'Completed', 'Cancelled')`,
+        [nowIso, nowIso]
+      );
+    } catch (err) {
+      console.warn('[JobScheduler] Expiration sweep skipped:', err);
+    }
   }
 
   static stopAllJobs(): void {
@@ -45,7 +73,7 @@ export class JobScheduler {
     console.log('[JobScheduler] All automated schedules stopped.');
   }
 
-  static async safeRunDiscovery(categoryFilter?: 'hackathon' | 'contest'): Promise<void> {
+  static async safeRunDiscovery(categoryFilter?: 'hackathon' | 'contest' | 'all'): Promise<void> {
     if (this.isDiscoveryRunning) {
       console.log('[JobScheduler] Discovery job already running. Skipping overlap.');
       return;

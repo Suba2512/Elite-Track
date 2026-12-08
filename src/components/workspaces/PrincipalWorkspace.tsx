@@ -33,6 +33,7 @@ import { BatchScopeBar } from '../common/BatchScopeBar';
 import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
 import { BrandLogo } from '../common/BrandLogo';
 import { createMentorDirective } from '../../utils/supabaseDataService';
+import { isOpportunityExpired } from '../../utils/opportunitySync';
 import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
 import {
   formatBatchShortLabel,
@@ -299,7 +300,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           { id: 'departments' as const, label: 'Department Analytics' },
           { id: 'placement' as const, label: 'Placement Readiness' },
           { id: 'governance' as const, label: `Directives (${commands.length})` },
-          { id: 'opportunities' as const, label: `Opportunities (${opportunities.length})` },
+          { id: 'opportunities' as const, label: `Opportunities (${opportunities.filter((o) => !isOpportunityExpired(o)).length})` },
           { id: 'reports' as const, label: 'Executive Reports' },
         ].map((tab) => (
           <button
@@ -794,15 +795,15 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
               </p>
             </div>
 
-            {opportunities.length === 0 ? (
+            {opportunities.filter((o) => !isOpportunityExpired(o)).length === 0 ? (
               <EmptyState
                 icon={Briefcase}
-                title="No Active Opportunities"
-                description="Live opportunities will appear here as they are published."
+                title="No Upcoming Opportunities"
+                description="Live upcoming opportunities will appear here automatically as they are discovered."
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {opportunities.map((opp) => (
+                {opportunities.filter((o) => !isOpportunityExpired(o)).map((opp) => (
                   <div
                     key={opp.id}
                     className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-black/30 hover:border-amber-500/40 transition-all space-y-3"

@@ -675,6 +675,48 @@ async function runSecurityTests() {
       });
       assert.strictEqual(res.status, 503);
     });
+
+    await test('Opportunities API: students never receive Fetched/Expired items; faculty receives full review queue with normalized fields', async () => {
+      const stuRes = await dispatchApp(app, {
+        path: '/api/opportunities',
+        headers: { Authorization: 'Bearer valid-student-jwt' },
+      });
+      assert.strictEqual(stuRes.status, 200);
+      const stuOpps = stuRes.json().opportunities as any[];
+      assert(stuOpps.length > 0, 'Student should see approved non-expired Obj3 opportunities');
+      assert(
+        stuOpps.every(
+          (o) =>
+            o.pipelineStage === 'Approved' &&
+            o.eventStatus !== 'Expired' &&
+            o.eventStatus !== 'Completed'
+        ),
+        'Student feed must never expose unapproved or expired opportunities'
+      );
+
+      const facRes = await dispatchApp(app, {
+        path: '/api/opportunities',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt' },
+      });
+      assert.strictEqual(facRes.status, 200);
+      const facOpps = facRes.json().opportunities as any[];
+      assert(
+        facOpps.some((o) => o.pipelineStage === 'Fetched'),
+        'Faculty queue should include pending Fetched opportunities for review'
+      );
+      assert(
+        facOpps.every(
+          (o) =>
+            o.eventStatus !== 'Expired' &&
+            o.eventStatus !== 'Completed' &&
+            o.eventStatus !== 'Cancelled' &&
+            typeof o.daysLeft === 'number' &&
+            typeof o.deadline === 'string' &&
+            typeof o.source === 'string'
+        ),
+        'Faculty default queue must exclude expired/completed events and expose normalized fields'
+      );
+    });
   } finally {
     ENV.WHATSAPP_APP_SECRET = prevSecret;
   }

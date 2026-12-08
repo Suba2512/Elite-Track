@@ -785,10 +785,67 @@ export async function submitCommandReply(
 }
 
 /**
- * Loads real opportunities from Supabase
+ * Maps Supabase opportunities status values cleanly to canonical UI PipelineStage & EventStatus.
  */
-export async function fetchLiveOpportunities(role: UserRole, studentId?: string): Promise<Opportunity[]> {
-  if (!supabase) return [];
+function mapSupabaseOpportunityRecord(r: any, now: number = Date.now()): Opportunity {
+  const rawStatus = String(r.status || 'approved').trim().toLowerCase();
+  const pipelineStage: Opportunity['pipelineStage'] =
+    rawStatus === 'approved' || rawStatus === 'expired'
+      ? 'Approved'
+      : rawStatus === 'verified'
+      ? 'Verified'
+      : rawStatus === 'rejected'
+      ? 'Rejected'
+      : 'Fetched';
+
+  const deadlineMs = r.registration_deadline ? new Date(r.registration_deadline).getTime() : NaN;
+  const hasValidDeadline = !Number.isNaN(deadlineMs);
+  const daysLeft = hasValidDeadline
+    ? Math.max(0, Math.ceil((deadlineMs - now) / (1000 * 60 * 60 * 24)))
+    : 0;
+  const isExpired = rawStatus === 'expired' || (hasValidDeadline && deadlineMs < now);
+
+  return {
+    id: r.id,
+    title: r.title,
+    company: r.company || r.company_or_organizer || r.organizer || 'Industry Partner',
+    category: capitalize(r.category || 'Hackathon') as any,
+    deadline: hasValidDeadline
+      ? new Date(r.registration_deadline).toLocaleDateString('en-IN', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+      : 'TBD',
+    daysLeft: isExpired ? 0 : daysLeft,
+    source: r.platform || r.source || 'Devpost',
+    pipelineStage,
+    eventStatus: isExpired ? 'Expired' : 'Registration Open',
+    eligibility: r.eligibility || 'All engineering batches',
+    prizeOrPerk: r.prize_or_perk || 'Certificate & Placement Opportunities',
+    dates:
+      r.start_date || r.event_start
+        ? new Date(r.start_date || r.event_start).toLocaleDateString()
+        : 'TBD',
+    registrationUrl: r.registration_url || '#',
+    officialEventUrl: r.official_event_url || r.registration_url || '#',
+    description: r.description || '',
+    saved: false,
+    remindMe: false,
+    tags: r.tags || [],
+    eventMode: r.event_mode || 'online',
+    isRegistrationUrlValid: Boolean(r.registration_url && r.registration_url !== '#'),
+  };
+}
+
+/**
+ * Detailed Supabase opportunity loader preserving error visibility vs genuine empty tables.
+ */
+export async function fetchLiveOpportunitiesDetailed(
+  role: UserRole,
+  _studentId?: string
+): Promise<{ opportunities: Opportunity[]; error: string | null }> {
+  if (!supabase) return { opportunities: [], error: null };
 
   try {
     let query = supabase.from('opportunities').select('*');
@@ -800,44 +857,30 @@ export async function fetchLiveOpportunities(role: UserRole, studentId?: string)
 
     const { data: rows, error } = await query.order('registration_deadline', { ascending: true });
 
-    if (error) throw error;
-    if (!rows || rows.length === 0) return [];
+    if (error) {
+      return { opportunities: [], error: `Supabase opportunities error: ${error.message}` };
+    }
+    if (!rows || rows.length === 0) {
+      return { opportunities: [], error: null };
+    }
 
-    return rows.map((r: any) => {
-      const now = Date.now();
-      const deadline = new Date(r.registration_deadline).getTime();
-      const daysLeft = Math.max(0, Math.ceil((deadline - now) / (1000 * 60 * 60 * 24)));
-
-      return {
-        id: r.id,
-        title: r.title,
-        company: r.company || r.company_or_organizer || r.organizer || 'Industry Partner',
-        category: capitalize(r.category || 'Hackathon') as any,
-        deadline: new Date(r.registration_deadline).toLocaleDateString('en-IN', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-        daysLeft,
-        source: r.platform || r.source || 'Devpost',
-        pipelineStage: capitalize(r.status || 'Approved') as any,
-        eligibility: r.eligibility || 'All engineering batches',
-        prizeOrPerk: r.prize_or_perk || 'Certificate & Placement Opportunities',
-        dates: (r.start_date || r.event_start)
-          ? new Date(r.start_date || r.event_start).toLocaleDateString()
-          : 'TBD',
-        registrationUrl: r.registration_url || '#',
-        description: r.description || '',
-        saved: false,
-        remindMe: false,
-        tags: r.tags || [],
-        eventMode: r.event_mode || 'online',
-      };
-    });
-  } catch (err) {
+    const now = Date.now();
+    return {
+      opportunities: rows.map((r: any) => mapSupabaseOpportunityRecord(r, now)),
+      error: null,
+    };
+  } catch (err: any) {
     console.warn('[supabaseDataService] Error fetching opportunities:', err);
-    return [];
+    return { opportunities: [], error: err?.message || 'Failed to query Supabase opportunities.' };
   }
+}
+
+/**
+ * Loads real opportunities from Supabase
+ */
+export async function fetchLiveOpportunities(role: UserRole, studentId?: string): Promise<Opportunity[]> {
+  const { opportunities } = await fetchLiveOpportunitiesDetailed(role, studentId);
+  return opportunities;
 }
 
 /**

@@ -51,6 +51,9 @@ interface StudentSecondaryViewsProps {
   commands: MentorCommand[];
   onReplyCommand: (commandId: string, status: CommandStatus, comment: string) => void;
   opportunities: Opportunity[];
+  oppsLoading?: boolean;
+  oppsError?: string | null;
+  onRetryOpportunities?: () => void;
   onToggleSaveOpportunity: (oppId: string) => void;
   onToggleRemindOpportunity: (oppId: string) => void;
   onOpenOpportunityDetail: (opp: Opportunity) => void;
@@ -77,6 +80,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   commands,
   onReplyCommand,
   opportunities,
+  oppsLoading = false,
+  oppsError = null,
+  onRetryOpportunities,
   persistentContests = [],
   userRole,
   onMandateOpportunity,
@@ -753,7 +759,29 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               </span>
             </div>
 
-            {visibleHackathons.length === 0 ? (
+            {oppsLoading && opportunities.length === 0 ? (
+              <div className="glass-card rounded-[26px] p-10 text-center space-y-3" aria-label="Loading opportunities">
+                <div className="w-10 h-10 rounded-full border-2 border-[#1F4959] border-t-transparent animate-spin mx-auto" />
+                <h2 className="text-lg font-bold font-serif-display">Loading live opportunities...</h2>
+                <p className="text-xs text-[#5C7C89]">Synchronizing verified hackathons and contests from Supabase & discovery backend.</p>
+              </div>
+            ) : oppsError && opportunities.length === 0 ? (
+              <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
+                <AlertCircle className="w-10 h-10 text-[#C9825B]" />
+                <h2 className="text-xl font-bold font-serif-display mt-3">Unable to load opportunities</h2>
+                <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">{oppsError}</p>
+                {onRetryOpportunities && (
+                  <button
+                    type="button"
+                    onClick={onRetryOpportunities}
+                    className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px] inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Retry Sync</span>
+                  </button>
+                )}
+              </div>
+            ) : visibleHackathons.length === 0 ? (
               <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
                 <WarmIllustration variant="empty" className="w-32 h-32" />
                 <h2 className="text-xl font-bold font-serif-display mt-3">No matching company hackathons</h2>
@@ -783,7 +811,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     opp.eventStatus === 'Expired' ||
                     opp.eventStatus === 'Completed' ||
                     opp.eventStatus === 'Cancelled' ||
-                    (opp.deadline && !isNaN(new Date(opp.deadline).getTime()) && new Date(opp.deadline).getTime() < Date.now() && opp.daysLeft === 0);
+                    (opp.deadline && opp.eventStatus !== 'Ongoing' && !isNaN(new Date(opp.deadline).getTime()) && new Date(opp.deadline).getTime() < Date.now());
                   const isRegistrationValid = opp.isRegistrationUrlValid !== false && !isConcluded;
                   const isExpired = isConcluded;
 
@@ -1065,7 +1093,29 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               </span>
             </div>
 
-            {visibleContests.length === 0 ? (
+            {oppsLoading && opportunities.length === 0 ? (
+              <div className="glass-card rounded-[26px] p-10 text-center space-y-3" aria-label="Loading contests">
+                <div className="w-10 h-10 rounded-full border-2 border-[#1F4959] border-t-transparent animate-spin mx-auto" />
+                <h2 className="text-lg font-bold font-serif-display">Loading live contests...</h2>
+                <p className="text-xs text-[#5C7C89]">Synchronizing verified competitive programming contests.</p>
+              </div>
+            ) : oppsError && opportunities.length === 0 ? (
+              <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
+                <AlertCircle className="w-10 h-10 text-[#C9825B]" />
+                <h2 className="text-xl font-bold font-serif-display mt-3">Unable to load contests</h2>
+                <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">{oppsError}</p>
+                {onRetryOpportunities && (
+                  <button
+                    type="button"
+                    onClick={onRetryOpportunities}
+                    className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px] inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Retry Sync</span>
+                  </button>
+                )}
+              </div>
+            ) : visibleContests.length === 0 ? (
               <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
                 <WarmIllustration variant="empty" className="w-32 h-32" />
                 <h2 className="text-xl font-bold font-serif-display mt-3">No matching competitive programming contests</h2>
@@ -1093,7 +1143,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     opp.eventStatus === 'Expired' ||
                     opp.eventStatus === 'Completed' ||
                     opp.eventStatus === 'Cancelled' ||
-                    (opp.deadline && !isNaN(new Date(opp.deadline).getTime()) && new Date(opp.deadline).getTime() < Date.now() && opp.daysLeft === 0);
+                    (opp.deadline && opp.eventStatus !== 'Ongoing' && !isNaN(new Date(opp.deadline).getTime()) && new Date(opp.deadline).getTime() < Date.now());
                   const isRegistrationValid = opp.isRegistrationUrlValid !== false && !isConcluded;
                   const isExpired = isConcluded;
                   const istFormattedTime = formatISTDateTime(opp.eventStart || opp.deadline);

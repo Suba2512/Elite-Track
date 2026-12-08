@@ -25,6 +25,8 @@ import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
 import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
+import { api } from '../../utils/apiClient';
+import { isOpportunityExpired } from '../../utils/opportunitySync';
 import {
   createMentorDirective,
   fetchPendingAchievements,
@@ -116,12 +118,28 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   };
 
   const handleOpportunityDecision = async (opp: Opportunity, decision: 'approved' | 'rejected') => {
-    const ok = await updateOpportunityApprovalInDb(opp.id, decision, `${decision} by ${mentorName}`);
-    if (ok) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(opp.id);
+    if (isUuid) {
+      const ok = await updateOpportunityApprovalInDb(opp.id, decision, `${decision} by ${mentorName}`);
+      if (ok) {
+        onTriggerToast('success', `Opportunity ${decision === 'approved' ? 'Approved' : 'Rejected'}`, opp.title);
+        onRefreshData();
+      } else {
+        onTriggerToast('error', 'Persistence Failed', 'Could not update opportunity status in Supabase.');
+      }
+      return;
+    }
+
+    const res = await api.updateOpportunityStage(
+      opp.id,
+      decision === 'approved' ? 'Approved' : 'Rejected',
+      `${decision} by ${mentorName}`
+    );
+    if (res.success) {
       onTriggerToast('success', `Opportunity ${decision === 'approved' ? 'Approved' : 'Rejected'}`, opp.title);
       onRefreshData();
     } else {
-      onTriggerToast('error', 'Persistence Failed', 'This opportunity record is not yet stored in Supabase or could not be updated.');
+      onTriggerToast('error', 'Approval Failed', 'Could not update opportunity stage on backend.');
     }
   };
 
@@ -326,9 +344,9 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs font-semibold text-slate-500">Approved Opportunities</span>
               <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
-                {opportunities.filter((o) => o.pipelineStage === 'Approved').length}
+                {opportunities.filter((o) => o.pipelineStage === 'Approved' && !isOpportunityExpired(o)).length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Live for students</span>
+              <span className="text-[11px] text-slate-400 mt-0.5 block">Upcoming & live for students</span>
             </div>
           </div>
 
@@ -661,15 +679,15 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
               Authorized placement faculty approve opportunities before they are published to student dashboards or broadcast via WhatsApp.
             </p>
 
-            {opportunities.length === 0 ? (
+            {opportunities.filter((opp) => !isOpportunityExpired(opp)).length === 0 ? (
               <EmptyState
                 icon={Calendar}
-                title="No Opportunities Synchronized"
-                description="Live opportunity discovery adapters fetch upcoming company challenges. You can also manually add verified corporate competitions."
+                title="No Upcoming Opportunities Synchronized"
+                description="Live opportunity discovery adapters automatically fetch upcoming company challenges and contests."
               />
             ) : (
               <div className="space-y-3">
-                {opportunities.map((opp) => (
+                {opportunities.filter((opp) => !isOpportunityExpired(opp)).map((opp) => (
                   <div key={opp.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">

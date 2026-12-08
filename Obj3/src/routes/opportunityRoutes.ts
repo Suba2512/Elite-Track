@@ -20,7 +20,19 @@ export const opportunityRouter = Router();
  */
 opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { stage, category, search } = req.query;
+    const { stage, category, search, includeExpired } = req.query;
+    const nowIso = new Date().toISOString();
+    const now = Date.now();
+
+    // Automatically mark expired deadlines before reading
+    execute(
+      `UPDATE opportunities
+       SET event_status = 'Expired', updated_at = ?
+       WHERE datetime(registration_deadline) < datetime(?)
+         AND event_status NOT IN ('Expired', 'Completed', 'Cancelled')`,
+      [nowIso, nowIso]
+    );
+
     let sql = 'SELECT * FROM opportunities WHERE 1=1';
     const params: (string | number)[] = [];
 
@@ -30,6 +42,12 @@ opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Respons
     } else if (stage && stage !== 'All') {
       sql += ' AND approval_status = ?';
       params.push(stage as string);
+    }
+
+    // Enforce upcoming-only across ALL roles by default so historical/finished events stay hidden
+    if (includeExpired !== 'true' && includeExpired !== '1') {
+      sql += " AND event_status NOT IN ('Expired', 'Completed', 'Cancelled') AND datetime(registration_deadline) >= datetime(?)";
+      params.push(nowIso);
     }
 
     if (category && category !== 'All') {
@@ -43,29 +61,71 @@ opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Respons
       params.push(q, q, q);
     }
 
-    sql += ' ORDER BY created_at DESC';
+    sql += ' ORDER BY registration_deadline ASC';
 
     const rawOpps = queryAll<any>(sql, params);
 
-    // Parse JSON tags and sponsors
-    const opportunities = rawOpps.map((o) => ({
-      ...o,
-      sponsors: typeof o.sponsors === 'string' ? JSON.parse(o.sponsors) : o.sponsors,
-      tags: typeof o.tags === 'string' ? JSON.parse(o.tags) : o.tags,
-      is_duplicate_flagged: Boolean(o.is_duplicate_flagged),
-      is_registration_url_valid: Boolean(o.is_registration_url_valid),
-      edition: o.edition || undefined,
-      eventStatus: o.event_status,
-      officialEventUrl: o.official_event_url || o.source_url,
-      registrationUrl: o.registration_url,
-      sourceListingUrl: o.source_listing_url || o.source_url,
-      isRegistrationUrlValid: Boolean(o.is_registration_url_valid),
-      linkVerifiedAt: o.link_verified_at,
-      pipelineStage: o.approval_status,
-      deadline: o.registration_deadline,
-      saved: false,
-      remindMe: false,
-    }));
+    // Parse JSON tags/sponsors and compute normalized Opportunity fields
+    const opportunities = rawOpps.map((o) => {
+      const deadlineTime = new Date(o.registration_deadline).getTime();
+      const hasValidDeadline = !Number.isNaN(deadlineTime);
+      const daysLeft = hasValidDeadline
+        ? Math.max(0, Math.ceil((deadlineTime - now) / (1000 * 60 * 60 * 24)))
+        : 0;
+
+      let deadlineDisplay = o.registration_deadline;
+      try {
+        deadlineDisplay = new Date(o.registration_deadline).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        });
+      } catch {
+        deadlineDisplay = o.registration_deadline;
+      }
+
+      let datesDisplay = o.event_start || 'TBD';
+      try {
+        if (o.event_start) {
+          const startStr = new Date(o.event_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          const endStr = o.event_end
+            ? new Date(o.event_end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            : '';
+          datesDisplay = endStr ? `${startStr} – ${endStr}` : startStr;
+        }
+      } catch {
+        datesDisplay = o.event_start || 'TBD';
+      }
+
+      return {
+        ...o,
+        externalId: o.external_id,
+        sponsors: typeof o.sponsors === 'string' ? JSON.parse(o.sponsors) : o.sponsors,
+        tags: typeof o.tags === 'string' ? JSON.parse(o.tags) : o.tags,
+        is_duplicate_flagged: Boolean(o.is_duplicate_flagged),
+        is_registration_url_valid: Boolean(o.is_registration_url_valid),
+        edition: o.edition || undefined,
+        eventStatus: o.event_status,
+        officialEventUrl: o.official_event_url || o.source_url,
+        registrationUrl: o.registration_url,
+        sourceListingUrl: o.source_listing_url || o.source_url,
+        isRegistrationUrlValid: Boolean(o.is_registration_url_valid),
+        linkVerifiedAt: o.link_verified_at,
+        pipelineStage: o.approval_status,
+        source: o.platform,
+        eligibility: o.eligibility || 'College Students',
+        prizeOrPerk: o.prize_or_perk || 'Certificate & Placement Opportunities',
+        dates: datesDisplay,
+        eventStart: o.event_start,
+        eventEnd: o.event_end,
+        eventMode: o.event_mode || 'online',
+        contestRatingType: o.contest_rating_type,
+        deadline: deadlineDisplay,
+        daysLeft,
+        saved: false,
+        remindMe: false,
+      };
+    });
 
     res.json({ opportunities });
   } catch (err: any) {
