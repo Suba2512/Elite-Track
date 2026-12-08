@@ -19,6 +19,7 @@ export type StudentTab =
   | 'commands'
   | 'opportunities'
   | 'calendar'
+  | 'assessments'
   | 'notifications'
   | 'analytics'
   | 'settings';
@@ -282,7 +283,7 @@ export interface ActivityNotification {
   message: string;
   timestamp: string;
   timeBucket: 'today' | 'earlier';
-  type: 'directive' | 'command' | 'milestone' | 'opportunity' | 'achievement' | 'contest_reminder' | 'announcement' | 'whatsapp';
+  type: 'directive' | 'command' | 'milestone' | 'opportunity' | 'achievement' | 'contest_reminder' | 'announcement' | 'assessment' | 'whatsapp';
   unread: boolean;
   actionTab?: StudentTab;
 }
@@ -356,4 +357,209 @@ export interface ToastMessage {
   type: 'success' | 'error' | 'info';
   title: string;
   description?: string;
+}
+
+export type AssessmentCategory =
+  | 'Coding'
+  | 'Technical'
+  | 'Aptitude'
+  | 'Logical Reasoning'
+  | 'MCQ'
+  | 'Other';
+
+export type AssessmentPlatform =
+  | 'HackerRank'
+  | 'Internal Elite Track Quiz'
+  | 'Other External Platform';
+
+export type AssessmentStatus =
+  | 'Draft'
+  | 'Scheduled'
+  | 'In Progress'
+  | 'Completed'
+  | 'Results Published';
+
+export type ParticipantState =
+  | 'Assigned'
+  | 'Submitted'
+  | 'Absent'
+  | 'Exempted'
+  | 'Not Attempted';
+
+export type ResultCompletionStatus = 'Submitted' | 'Partial' | 'Disqualified';
+
+export interface AssessmentScoringPolicy {
+  id: string;
+  versionNumber: number;
+  name: string;
+  description?: string;
+  normalizedScale: number;
+  categoryWeights: Record<string, number>;
+  minEligibilityPct: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AssessmentRecord {
+  id: string;
+  title: string;
+  description: string;
+  instructions: string;
+  category: AssessmentCategory;
+  platform: AssessmentPlatform;
+  externalPlatformName?: string;
+  externalUrl?: string;
+  maxMarks: number;
+  passingMarks: number;
+  scoringWeight: number;
+  scoringPolicyId?: string;
+  scheduledDate: string; // YYYY-MM-DD
+  startTime?: string | null;
+  endTime?: string | null;
+  conductedDate?: string | null;
+  durationMinutes?: number | null;
+  status: AssessmentStatus;
+  resultsPublished: boolean;
+  resultsPublishedAt?: string | null;
+  targetBatchYear: string;
+  targetForumName: string;
+  targetDepartment: string;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssessmentParticipant {
+  id: string;
+  assessmentId: string;
+  studentId: string;
+  participationState: ParticipantState;
+  exemptionReason?: string;
+  assignedAt: string;
+  updatedAt: string;
+}
+
+export interface AssessmentResult {
+  id: string;
+  assessmentId: string;
+  studentId: string;
+  attemptNumber: number;
+  obtainedMarks: number;
+  maxMarks: number;
+  percentage: number;
+  normalizedPoints: number;
+  policyVersion: number;
+  completionStatus: ResultCompletionStatus;
+  submittedAt: string;
+  externalIdentifier?: string;
+  importSource: string;
+  importBatchId?: string | null;
+  facultyComment?: string;
+  recordedBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssessmentImportBatch {
+  id: string;
+  assessmentId: string;
+  fileName: string;
+  sourcePlatform: string;
+  totalRows: number;
+  matchedCount: number;
+  importedCount: number;
+  skippedDuplicateCount: number;
+  unmatchedCount: number;
+  invalidCount: number;
+  importedBy?: string | null;
+  importedAt: string;
+}
+
+export interface AssessmentResultAuditLog {
+  id: string;
+  resultId?: string | null;
+  assessmentId: string;
+  studentId: string;
+  action: 'created' | 'imported' | 'corrected' | 'deleted';
+  previousMarks?: number | null;
+  newMarks?: number | null;
+  reason: string;
+  changedBy?: string | null;
+  changedAt: string;
+}
+
+export interface IndividualLeaderboardRow {
+  rank: number;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  department: string;
+  batchYear: string;
+  obtainedMarks: number;
+  maxMarks: number;
+  percentage: number;
+  completionStatus: ResultCompletionStatus;
+  submittedAt: string;
+  attemptNumber: number;
+  isPassed: boolean;
+}
+
+export interface OverallAssessmentContribution {
+  assessmentId: string;
+  title: string;
+  category: AssessmentCategory;
+  conductedDate: string;
+  obtainedMarks: number;
+  maxMarks: number;
+  percentage: number;
+  weight: number;
+  normalizedPoints: number;
+}
+
+export interface OverallLeaderboardRow {
+  rank: number;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  department: string;
+  batchYear: string;
+  forumName: string;
+  assessmentsAttempted: number;
+  totalEligibleAssessments: number;
+  weightedScore: number;
+  averagePercentage: number;
+  contributions: OverallAssessmentContribution[];
+}
+
+export interface AssessmentReportSummary {
+  assessment: AssessmentRecord;
+  assignedCount: number;
+  submittedCount: number;
+  absentCount: number;
+  pendingCount: number;
+  exemptedCount: number;
+  highestScore: number | null;
+  lowestScore: number | null;
+  averageScore: number | null;
+  averagePercentage: number | null;
+  populationNote: string;
+  leaderboard: IndividualLeaderboardRow[];
+}
+
+export interface StudentAssessmentHistoryItem {
+  assessmentId: string;
+  title: string;
+  date: string;
+  category: AssessmentCategory;
+  platform: AssessmentPlatform;
+  participationState: ParticipantState;
+  resultsPublished: boolean;
+  obtainedMarks: number | null;
+  maxMarks: number;
+  percentage: number | null;
+  normalizedPoints: number | null;
+  rank: number | null;
+  totalRanked: number;
+  completionStatus: ResultCompletionStatus | ParticipantState;
+  facultyComment?: string;
 }

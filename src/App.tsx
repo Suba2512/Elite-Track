@@ -11,6 +11,7 @@ import {
   Briefcase,
   Calendar,
   CheckCircle2,
+  ClipboardList,
   Code2,
   Compass,
   Edit3,
@@ -34,6 +35,10 @@ import {
   AchievementItem,
   ActivityNotification,
   AdminTab,
+  AssessmentParticipant,
+  AssessmentRecord,
+  AssessmentResult,
+  AssessmentScoringPolicy,
   AuthScreen,
   CodingPlatformProfile,
   CommandStatus,
@@ -82,6 +87,7 @@ import {
   createMentorDirective,
 } from './utils/supabaseDataService';
 import { syncContests, scheduleContestReminder, getInstantContestsSnapshot } from './utils/contestSyncService';
+import { fetchAssessmentBundle } from './utils/assessmentService';
 import {
   INITIAL_STUDENTS,
   INITIAL_COMMANDS,
@@ -178,6 +184,22 @@ export default function App() {
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [notifications, setNotifications] = useState<ActivityNotification[]>([]);
   const [persistentContests, setPersistentContests] = useState<PersistentContest[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentRecord[]>([]);
+  const [assessmentParticipants, setAssessmentParticipants] = useState<AssessmentParticipant[]>([]);
+  const [assessmentResults, setAssessmentResults] = useState<AssessmentResult[]>([]);
+  const [scoringPolicies, setScoringPolicies] = useState<AssessmentScoringPolicy[]>([]);
+
+  const refreshAssessments = useCallback(async () => {
+    try {
+      const bundle = await fetchAssessmentBundle();
+      setAssessments(bundle.assessments);
+      setAssessmentParticipants(bundle.participants);
+      setAssessmentResults(bundle.results);
+      setScoringPolicies(bundle.scoringPolicies);
+    } catch (err) {
+      console.warn('[App] Could not refresh assessment bundle:', err);
+    }
+  }, []);
 
   // Modals & Drawers
   const [systemState, setSystemState] = useState<SystemStateScreen>('none');
@@ -378,6 +400,7 @@ export default function App() {
         commandsPromise,
         oppsPromise,
         notifsPromise,
+        refreshAssessments(),
       ]);
     };
 
@@ -1090,6 +1113,7 @@ export default function App() {
                         { id: 'profile' as const, label: 'Student Profile', icon: User },
                         { id: 'coding-profiles' as const, label: 'Coding Handles', icon: Code2 },
                         { id: 'analytics' as const, label: 'Progress & Analytics', icon: BarChart3 },
+                        { id: 'assessments' as const, label: 'Assessments', icon: ClipboardList },
                         { id: 'commands' as const, label: 'Mentor Directives', icon: Terminal },
                         { id: 'opportunities' as const, label: 'Opportunity Hub', icon: Briefcase },
                         { id: 'calendar' as const, label: 'Contest Calendar', icon: Calendar },
@@ -1153,6 +1177,10 @@ export default function App() {
                       onTriggerToast={triggerToast}
                       onTriggerSystemState={setSystemState}
                       isSkeletonMode={isSkeletonMode}
+                      allStudents={students}
+                      assessments={assessments}
+                      assessmentParticipants={assessmentParticipants}
+                      assessmentResults={assessmentResults}
                     />
                   ) : (
                     <StudentSecondaryViews
@@ -1182,6 +1210,11 @@ export default function App() {
                       onTriggerToast={triggerToast}
                       onTriggerSystemState={setSystemState}
                       onUpdateParticipationStatus={handleUpdateParticipationStatus}
+                      allStudents={students}
+                      assessments={assessments}
+                      assessmentParticipants={assessmentParticipants}
+                      assessmentResults={assessmentResults}
+                      scoringPolicies={scoringPolicies}
                     />
                   )}
                 </main>
@@ -1199,6 +1232,11 @@ export default function App() {
                 mentorDept={userDept}
                 onRefreshData={() => loadWorkspaceData('faculty', undefined, userDept)}
                 onTriggerToast={triggerToast}
+                assessments={assessments}
+                assessmentParticipants={assessmentParticipants}
+                assessmentResults={assessmentResults}
+                scoringPolicies={scoringPolicies}
+                onRefreshAssessments={refreshAssessments}
                 onEditProfile={() => {
                   setTempName(userName);
                   setTempDesignation(userDesignation || 'Faculty Mentor');
@@ -1216,6 +1254,11 @@ export default function App() {
                 commands={commands}
                 opportunities={opportunities}
                 onTriggerToast={triggerToast}
+                assessments={assessments}
+                assessmentParticipants={assessmentParticipants}
+                assessmentResults={assessmentResults}
+                scoringPolicies={scoringPolicies}
+                onRefreshAssessments={refreshAssessments}
               />
             )}
 
@@ -1230,6 +1273,11 @@ export default function App() {
                 onRefreshData={() => loadWorkspaceData(role, undefined, userDept)}
                 onMandateOpportunity={handleMandateOpportunity}
                 onTriggerToast={triggerToast}
+                assessments={assessments}
+                assessmentParticipants={assessmentParticipants}
+                assessmentResults={assessmentResults}
+                scoringPolicies={scoringPolicies}
+                onRefreshAssessments={refreshAssessments}
               />
             )}
           </div>
