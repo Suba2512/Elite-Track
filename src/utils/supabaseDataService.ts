@@ -315,24 +315,31 @@ export async function persistStudentProfile(
 
     const { data: existingProfile } = await supabase
       .from('profiles')
-      .select('id')
+      .select('id, role, onboarding_completed')
       .eq('id', targetUserId)
       .maybeSingle();
 
-    const writableProfileFields = {
+    const mutableProfileFields = {
       full_name: student.name,
-      roll_no: student.rollNo.trim() || null,
-      department: student.department,
-      batch_year: resolvedBatch,
-      forum_name: resolvedForum,
       career_objective: student.careerObjective,
       technical_achievements: student.technicalAchievements,
       academic_cgpa: student.academicCgpa,
       phone_number: student.whatsappNumber.trim() || null,
       whatsapp_opt_in: student.whatsappConsent,
-      onboarding_completed: true,
       updated_at: new Date().toISOString(),
     };
+
+    const writableProfileFields =
+      existingProfile?.id && existingProfile.onboarding_completed && (existingProfile.role === 'student' || !existingProfile.role)
+        ? mutableProfileFields
+        : {
+            ...mutableProfileFields,
+            roll_no: student.rollNo.trim() || null,
+            department: student.department,
+            batch_year: resolvedBatch,
+            forum_name: resolvedForum,
+            onboarding_completed: true,
+          };
 
     const { error: profErr } = existingProfile?.id
       ? await supabase.from('profiles').update(writableProfileFields).eq('id', targetUserId)

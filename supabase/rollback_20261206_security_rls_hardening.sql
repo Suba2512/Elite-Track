@@ -1,10 +1,17 @@
 -- ============================================================================
--- ROLLBACK SCRIPT FOR 20261206_security_rls_hardening.sql (Phase 2.1)
+-- ROLLBACK SCRIPT FOR 20261206_security_rls_hardening.sql (Phase 2.2)
 -- Safe execution order:
---   1. Drop Phase 2.1 policies and triggers FIRST (before dropping functions).
---   2. Restore baseline triggers and schema.sql role helpers, then drop Phase 2.1 helpers.
---   3. Recreate baseline schema.sql policies plus safe non-locking policies for extension tables.
--- Idempotent & safe for partial execution; preserves all table data and accounts.
+--   1. Drop Phase 2.x policies and triggers FIRST (before dropping functions).
+--   2. Restore baseline triggers, handle_new_auth_user() (with batch_year/forum_name),
+--      is_faculty_or_admin(), and pre-existing get_auth_department(), then drop Phase 2.x helpers.
+--   3. Recreate baseline schema.sql policies (including Participations student policies)
+--      plus safe non-locking policies for extension tables.
+--
+-- NON-REVERSIBLE DATA NOTE:
+--   DDL rollback restores policies, triggers, and functions only. Existing rows modified
+--   earlier (e.g., approved_users updates via admin_manage_approved_user, coding_profiles
+--   status transitions, or super_admin_audit_logs entries) are preserved and must be
+--   reviewed/reverted manually if needed.
 -- ============================================================================
 
 -- STEP 1: DROP DEPENDENT POLICIES & TRIGGERS BEFORE FUNCTIONS
@@ -61,6 +68,8 @@ DROP POLICY IF EXISTS "Opp verifications read" ON public.opportunity_verificatio
 DROP POLICY IF EXISTS "Opp verifications faculty write" ON public.opportunity_verifications;
 
 DROP POLICY IF EXISTS "Participations read" ON public.opportunity_participations;
+DROP POLICY IF EXISTS "Participations student insert" ON public.opportunity_participations;
+DROP POLICY IF EXISTS "Participations student update" ON public.opportunity_participations;
 DROP POLICY IF EXISTS "Participations faculty manage" ON public.opportunity_participations;
 
 DROP POLICY IF EXISTS "Commands read" ON public.commands;
@@ -166,6 +175,16 @@ CREATE TRIGGER trg_protect_participation
 BEFORE UPDATE ON public.opportunity_participations
 FOR EACH ROW EXECUTE FUNCTION public.check_participation_verification();
 
+CREATE OR REPLACE FUNCTION public.get_auth_department()
+RETURNS TEXT AS $$
+DECLARE
+  v_dept TEXT;
+BEGIN
+  SELECT department INTO v_dept FROM public.profiles WHERE id = auth.uid();
+  RETURN COALESCE(v_dept, '');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -173,6 +192,8 @@ DECLARE
   v_role public.profiles.role%TYPE := 'student';
   v_name TEXT;
   v_dept TEXT := 'Computer Science & Engineering';
+  v_batch TEXT := '2025 - 2029';
+  v_forum TEXT := 'Elite Placement Forum';
 BEGIN
   v_name := COALESCE(
     NEW.raw_user_meta_data->>'full_name',
@@ -187,13 +208,27 @@ BEGIN
   IF FOUND THEN
     v_role := v_approved.role;
     v_dept := COALESCE(v_approved.department, 'Administration');
+    v_batch := COALESCE(v_approved.batch_year, '2025 - 2029');
+    v_forum := COALESCE(v_approved.forum_name, 'Elite Placement Forum');
   ELSE
     v_role := 'student';
     v_dept := COALESCE(NEW.raw_user_meta_data->>'department', 'Computer Science & Engineering');
+    v_batch := COALESCE(
+      NEW.raw_user_meta_data->>'batch_year',
+      CASE
+        WHEN split_part(NEW.email, '@', 1) ~ '^24' THEN '2024 - 2028'
+        WHEN split_part(NEW.email, '@', 1) ~ '^25' THEN '2025 - 2029'
+        WHEN split_part(NEW.email, '@', 1) ~ '^26' THEN '2026 - 2030'
+        WHEN split_part(NEW.email, '@', 1) ~ '^27' THEN '2027 - 2031'
+        WHEN split_part(NEW.email, '@', 1) ~ '^28' THEN '2028 - 2032'
+        ELSE '2025 - 2029'
+      END
+    );
+    v_forum := COALESCE(NEW.raw_user_meta_data->>'forum_name', 'Elite Placement Forum');
   END IF;
 
   INSERT INTO public.profiles (
-    id, email, role, full_name, avatar_url, roll_no, department,
+    id, email, role, full_name, avatar_url, roll_no, department, batch_year, forum_name,
     onboarding_completed, whatsapp_opt_in
   ) VALUES (
     NEW.id,
@@ -203,6 +238,8 @@ BEGIN
     NEW.raw_user_meta_data->>'avatar_url',
     NULL,
     v_dept,
+    v_batch,
+    v_forum,
     CASE WHEN v_role IN ('faculty', 'hod', 'principal', 'super_admin') THEN TRUE ELSE FALSE END,
     FALSE
   )
@@ -216,7 +253,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
--- Drop Phase 2.1 functions safely now that all dependent triggers and policies are gone
+-- Drop Phase 2.x functions safely now that all dependent triggers and policies are gone.
+-- Pre-existing get_auth_department() from RUN_THIS_IN_SUPABASE.sql is preserved above.
 DROP FUNCTION IF EXISTS public.check_student_profile_insert();
 DROP FUNCTION IF EXISTS public.protect_mentor_verified_portfolio();
 DROP FUNCTION IF EXISTS public.admin_manage_approved_user(TEXT, TEXT, user_role, TEXT, TEXT);
@@ -225,7 +263,6 @@ DROP FUNCTION IF EXISTS public.is_faculty_mentor();
 DROP FUNCTION IF EXISTS public.is_hod();
 DROP FUNCTION IF EXISTS public.is_principal();
 DROP FUNCTION IF EXISTS public.is_institutional_staff();
-DROP FUNCTION IF EXISTS public.get_auth_department();
 DROP FUNCTION IF EXISTS public.normalize_dept_key(TEXT);
 
 -- STEP 3: RESTORE BASELINE schema.sql POLICIES + SAFE FALLBACK POLICIES FOR RLS TABLES
@@ -272,6 +309,8 @@ CREATE POLICY "Opportunities read" ON public.opportunities FOR SELECT USING (pub
 CREATE POLICY "Opportunities faculty write" ON public.opportunities FOR ALL USING (public.is_faculty_or_admin());
 
 CREATE POLICY "Participations read" ON public.opportunity_participations FOR SELECT USING (public.is_faculty_or_admin() OR auth.uid() = student_id);
+CREATE POLICY "Participations student insert" ON public.opportunity_participations FOR INSERT WITH CHECK (auth.uid() = student_id);
+CREATE POLICY "Participations student update" ON public.opportunity_participations FOR UPDATE USING (auth.uid() = student_id);
 CREATE POLICY "Participations faculty manage" ON public.opportunity_participations FOR ALL USING (public.is_faculty_or_admin());
 
 CREATE POLICY "Announcements read" ON public.announcements FOR SELECT USING (

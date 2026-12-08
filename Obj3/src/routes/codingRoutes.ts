@@ -1,8 +1,18 @@
 import { Router, Response } from 'express';
 import { ENV } from '../config/env.js';
+import { queryOne } from '../db/database.js';
 import { AuthenticatedRequest, requireAuth } from '../middleware/authMiddleware.js';
+import { StudentRecordDB } from '../models/types.js';
 
 export type SupportedCodingPlatform = 'LeetCode' | 'Codeforces' | 'CodeChef' | 'GitHub';
+
+export interface TargetStudentInfo {
+  id: string;
+  role: string;
+  department?: string | null;
+}
+
+export type TargetStudentResolver = (studentId: string) => Promise<TargetStudentInfo | null>;
 
 export interface ServerCodingStats {
   success: boolean;
@@ -38,6 +48,30 @@ const SUPPORTED_PLATFORMS: Record<string, SupportedCodingPlatform> = {
 };
 
 const HANDLE_REGEX = /^[A-Za-z0-9_.-]{1,64}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const INSTITUTIONAL_PLACEMENT_DEPTS = new Set([
+  'administration',
+  'placement',
+  'placementcell',
+  'researchdevelopment',
+  'researchanddevelopment',
+  'tpo',
+]);
+
+export function normalizeDeptKeyBackend(dept?: string | null): string {
+  const clean = String(dept || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!clean) return '';
+  if (['cse', 'computerscience', 'computerscienceengineering', 'computerscienceandengineering'].includes(clean)) {
+    return 'cse';
+  }
+  if (['it', 'infotech', 'informationtechnology'].includes(clean)) {
+    return 'it';
+  }
+  if (['aids', 'ai', 'aidsengineering', 'artificialintelligencedatascience', 'artificialintelligenceanddatascience'].includes(clean)) {
+    return 'aids';
+  }
+  return clean;
+}
 
 export function extractSafePlatformHandle(platform: SupportedCodingPlatform, rawInput: string): string {
   const trimmed = String(rawInput || '').trim().replace(/^@+/, '');
@@ -238,7 +272,8 @@ export async function persistVerifiedStatsToSupabase(
     global_rank: stats.globalRankNum || null,
     repos_count: stats.reposCount ? Math.max(0, Math.round(stats.reposCount)) : 0,
     verification_status: 'auto_verified',
-    last_synced_at: nowIso,
+    last_attempted_sync_at: nowIso,
+    last_successful_sync_at: nowIso,
     sync_error_reason: null,
     updated_at: nowIso,
   };
@@ -293,17 +328,54 @@ export async function persistVerifiedStatsToSupabase(
   }
 }
 
+export async function resolveTargetStudentFromSupabase(
+  studentId: string
+): Promise<TargetStudentInfo | null> {
+  if (!ENV.SUPABASE_URL) {
+    const localStudent = queryOne<StudentRecordDB>('SELECT id, department FROM students WHERE id = ?', [studentId]);
+    if (!localStudent) return null;
+    return {
+      id: localStudent.id,
+      role: 'student',
+      department: localStudent.department,
+    };
+  }
+  if (!ENV.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED');
+  }
+  if (!UUID_REGEX.test(studentId)) {
+    return null;
+  }
+
+  const res = await fetchWithTimeout(
+    `${ENV.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(studentId)}&select=id,role,department`,
+    {
+      headers: {
+        apikey: ENV.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`TARGET_STUDENT_LOOKUP_FAILED_${res.status}`);
+  }
+  const rows = (await res.json()) as Array<{ id: string; role: string; department?: string | null }>;
+  return rows?.[0] || null;
+}
+
 export function createCodingRouter(deps?: {
   fetcher?: CodingSyncFetcher;
   persister?: CodingMetricsPersister;
+  targetResolver?: TargetStudentResolver;
 }) {
   const router = Router();
   const fetcher = deps?.fetcher || fetchOfficialCodingStats;
   const persister = deps?.persister || persistVerifiedStatsToSupabase;
+  const targetResolver = deps?.targetResolver || resolveTargetStudentFromSupabase;
 
   /**
    * Server-side verified coding platform sync.
-   * Ignores any client-supplied metrics/ratings and writes strictly verified data via service_role.
+   * Ignores any client-supplied metrics/ratings/roles and enforces role & department authorization.
    */
   router.post('/sync', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -314,15 +386,59 @@ export function createCodingRouter(deps?: {
         return;
       }
 
-      if (req.userRole === 'student' && req.body?.studentId && req.body.studentId !== req.userId) {
-        res.status(403).json({ error: 'Forbidden: Students may only sync their own coding profiles.' });
-        return;
-      }
+      const requestedStudentId =
+        typeof req.body?.studentId === 'string' && req.body.studentId.trim()
+          ? req.body.studentId.trim()
+          : undefined;
 
-      const targetStudentId =
-        req.userRole === 'student'
-          ? req.userId!
-          : String(req.body?.studentId || req.userId!);
+      const isCrossStudentSync = Boolean(requestedStudentId && requestedStudentId !== req.userId);
+      let targetStudentId = req.userId!;
+
+      if (isCrossStudentSync) {
+        if (req.userRole === 'student') {
+          res.status(403).json({ error: 'Forbidden: Students may only sync their own coding profiles.' });
+          return;
+        }
+        if (req.userRole === 'hod' || req.userRole === 'principal') {
+          res.status(403).json({
+            error: 'Forbidden: HOD and Principal leadership roles have read-only oversight and cannot overwrite student coding profiles.',
+          });
+          return;
+        }
+        if (req.userRole !== 'faculty' && req.userRole !== 'super_admin') {
+          res.status(403).json({ error: 'Forbidden: Insufficient privileges for cross-student verification.' });
+          return;
+        }
+
+        const targetStudent = await targetResolver(requestedStudentId!);
+        if (!targetStudent) {
+          res.status(404).json({ error: 'Target student profile not found.' });
+          return;
+        }
+        if (targetStudent.role !== 'student') {
+          res.status(403).json({ error: 'Forbidden: Server coding sync can only target student accounts.' });
+          return;
+        }
+
+        if (req.userRole === 'faculty') {
+          const callerDeptKey = normalizeDeptKeyBackend(req.userDept);
+          const targetDeptKey = normalizeDeptKeyBackend(targetStudent.department);
+          const isInstitutionalPlacementMentor = INSTITUTIONAL_PLACEMENT_DEPTS.has(callerDeptKey);
+          const isSameDepartment = Boolean(callerDeptKey && targetDeptKey && callerDeptKey === targetDeptKey);
+
+          if (!isInstitutionalPlacementMentor && !isSameDepartment) {
+            res.status(403).json({
+              error: 'Forbidden: Faculty cross-student verification is restricted to students in your authorized department.',
+            });
+            return;
+          }
+        }
+
+        targetStudentId = targetStudent.id;
+      } else if (req.userRole !== 'student' && !ENV.SUPABASE_URL && !deps?.persister) {
+        // Non-student syncing self is allowed when verified
+        targetStudentId = req.userId!;
+      }
 
       const safeHandle = extractSafePlatformHandle(normalizedPlatform, String(req.body?.handleOrUrl || ''));
       if (!safeHandle) {
@@ -364,11 +480,14 @@ export function createCodingRouter(deps?: {
         lastSynced: new Date().toISOString(),
       });
     } catch (err: any) {
-      if (err?.message === 'SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED') {
+      if (
+        err?.message === 'SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED' ||
+        String(err?.message || '').startsWith('TARGET_STUDENT_LOOKUP_FAILED')
+      ) {
         res.status(503).json({
           success: false,
           verified: false,
-          error: 'Service Unavailable: Server verification credentials are not configured.',
+          error: 'Service Unavailable: Server verification credentials or lookup service unavailable.',
         });
         return;
       }

@@ -123,6 +123,22 @@ async function runSecurityTests() {
         department: 'Computer Science & Engineering',
       };
     }
+    if (token === 'valid-principal-jwt') {
+      return {
+        userId: 'principal-1',
+        email: 'principal@nec.edu.in',
+        role: 'principal',
+        department: 'Administration',
+      };
+    }
+    if (token === 'valid-faculty-cse-jwt') {
+      return {
+        userId: 'faculty-cse-1',
+        email: 'bsp@nec.edu.in',
+        role: 'faculty',
+        department: 'Computer Science & Engineering',
+      };
+    }
     if (token === 'valid-admin-jwt') {
       return {
         userId: 'admin-root-1',
@@ -369,6 +385,24 @@ async function runSecurityTests() {
         { supabaseUrl: 'https://demo.supabase.co', jwtSecret: secret, nowSeconds: now }
       );
       assert.strictEqual(wrongAud.valid, false);
+
+      const unsignedNone = `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify(validPayload)).toString('base64url')}.signatureplaceholder`;
+      const noneRes = validateSupabaseJwtStructureAndClaims(unsignedNone, {
+        supabaseUrl: 'https://demo.supabase.co',
+        jwtSecret: secret,
+        nowSeconds: now,
+      });
+      assert.strictEqual(noneRes.valid, false);
+
+      // ES256/RS256 token passes structure checks even if HS256 secret is present so /auth/v1/user verifies it cleanly
+      const es256Res = validateSupabaseJwtStructureAndClaims(signHs256Jwt(validPayload, 'asymmetric-mock-key', 'ES256'), {
+        supabaseUrl: 'https://demo.supabase.co',
+        jwtSecret: secret,
+        nowSeconds: now,
+      });
+      assert.strictEqual(es256Res.valid, true);
+      assert.strictEqual(es256Res.alg, 'ES256');
+      assert.strictEqual(es256Res.localSignatureVerified, false);
     });
 
     await test('verifySupabaseJwt: fails closed (503/401) when service key or profile lookup fails, preserves super_admin', async () => {
@@ -491,10 +525,16 @@ async function runSecurityTests() {
       assert.strictEqual(verifiedAdmin?.email, 'smslgr2512@gmail.com');
     });
 
-    await test('Server Coding Sync: ignores client metrics, returns 502 on upstream failure, persists verified stats', async () => {
+    await test('Server Coding Sync: ignores client metrics, enforces student/HOD/Principal/Faculty/Admin scope & fails honestly', async () => {
       let persistedPayload: any = null;
       const syncApp = createApp({
         tokenVerifier: mockVerifier,
+        codingTargetResolver: async (studentId) => {
+          if (studentId === 'stu-cse-1') return { id: 'stu-cse-1', role: 'student', department: 'CSE' };
+          if (studentId === 'stu-it-1') return { id: 'stu-it-1', role: 'student', department: 'Information Technology' };
+          if (studentId === 'hod-cse-1') return { id: 'hod-cse-1', role: 'hod', department: 'CSE' };
+          return null;
+        },
         codingFetcher: async (platform, handle) => {
           if (handle === 'down_handle') {
             return { success: false, platform, handle, solvedCount: 0, error: 'Upstream unavailable' };
@@ -529,6 +569,60 @@ async function runSecurityTests() {
         }),
       });
       assert.strictEqual(otherRes.status, 403);
+
+      // HOD and Principal cannot trigger service_role overwrite on students
+      const hodCrossRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-hod-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'LeetCode', handleOrUrl: 'real_coder', studentId: 'stu-cse-1' }),
+      });
+      assert.strictEqual(hodCrossRes.status, 403);
+
+      const principalCrossRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-principal-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'LeetCode', handleOrUrl: 'real_coder', studentId: 'stu-cse-1' }),
+      });
+      assert.strictEqual(principalCrossRes.status, 403);
+
+      // CSE Faculty cannot overwrite an IT student's profile
+      const facultyCrossDeptRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'LeetCode', handleOrUrl: 'real_coder', studentId: 'stu-it-1' }),
+      });
+      assert.strictEqual(facultyCrossDeptRes.status, 403);
+
+      // CSE Faculty can verify a CSE student, and Super Admin can verify across departments
+      const facultySameDeptRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'LeetCode', handleOrUrl: 'real_coder', studentId: 'stu-cse-1' }),
+      });
+      assert.strictEqual(facultySameDeptRes.status, 200);
+      assert.strictEqual(persistedPayload?.studentId, 'stu-cse-1');
+
+      const adminCrossRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'LeetCode', handleOrUrl: 'real_coder', studentId: 'stu-it-1' }),
+      });
+      assert.strictEqual(adminCrossRes.status, 200);
+      assert.strictEqual(persistedPayload?.studentId, 'stu-it-1');
+
+      // Cannot target a non-student role even as Super Admin
+      const nonStudentTargetRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'LeetCode', handleOrUrl: 'real_coder', studentId: 'hod-cse-1' }),
+      });
+      assert.strictEqual(nonStudentTargetRes.status, 403);
 
       // Client-fabricated counts in request body are completely ignored; only fetcher values persist
       const okRes = await dispatchApp(syncApp, {

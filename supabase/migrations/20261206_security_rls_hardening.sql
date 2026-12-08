@@ -203,24 +203,45 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 CREATE OR REPLACE FUNCTION public.check_student_profile_insert()
 RETURNS TRIGGER AS $$
 DECLARE
+  v_auth_email TEXT;
+  v_auth_confirmed BOOLEAN := FALSE;
   v_approved_role user_role;
   v_approved_dept TEXT;
-  v_auth_confirmed BOOLEAN := FALSE;
 BEGIN
-  -- Trusted backend/service_role or Super Admin preserves explicit assignment
-  IF auth.uid() IS NULL OR public.is_super_admin() THEN
+  -- Trusted backend/service_role triggers preserve explicit server assignment
+  IF auth.uid() IS NULL THEN
     RETURN NEW;
   END IF;
 
-  SELECT (email_confirmed_at IS NOT NULL) INTO v_auth_confirmed
+  IF NOT public.is_super_admin() AND NEW.id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'Access Denied: Profile ID must match authenticated user ID';
+  END IF;
+
+  -- Retrieve trusted email and confirmation status strictly from auth.users
+  SELECT email, (email_confirmed_at IS NOT NULL)
+  INTO v_auth_email, v_auth_confirmed
   FROM auth.users
   WHERE id = auth.uid();
 
+  IF v_auth_email IS NULL OR TRIM(v_auth_email) = '' THEN
+    RAISE EXCEPTION 'Access Denied: Authenticated user record lacks a valid email';
+  END IF;
+
+  IF NOT public.is_super_admin() AND LOWER(TRIM(COALESCE(NEW.email, ''))) IS DISTINCT FROM LOWER(TRIM(v_auth_email)) THEN
+    RAISE EXCEPTION 'Access Denied: Profile email must match authenticated user email';
+  END IF;
+
+  IF NOT public.is_super_admin() THEN
+    NEW.email := LOWER(TRIM(v_auth_email));
+  END IF;
+
   SELECT role, department INTO v_approved_role, v_approved_dept
   FROM public.approved_users
-  WHERE LOWER(email) = LOWER(TRIM(NEW.email));
+  WHERE LOWER(email) = LOWER(TRIM(v_auth_email));
 
-  IF COALESCE(v_auth_confirmed, FALSE) THEN
+  IF public.is_super_admin() THEN
+    RETURN NEW;
+  ELSIF COALESCE(v_auth_confirmed, FALSE) THEN
     NEW.role := COALESCE(v_approved_role, 'student'::user_role);
     IF v_approved_dept IS NOT NULL AND v_approved_dept <> '' THEN
       NEW.department := v_approved_dept;
@@ -245,20 +266,29 @@ BEGIN
     IF NEW.role IS DISTINCT FROM OLD.role THEN
       RAISE EXCEPTION 'Access Denied: Only Super Admin can change account roles';
     END IF;
-    IF NEW.email IS DISTINCT FROM OLD.email THEN
+    IF LOWER(TRIM(COALESCE(NEW.email, ''))) IS DISTINCT FROM LOWER(TRIM(COALESCE(OLD.email, ''))) THEN
       RAISE EXCEPTION 'Access Denied: Account email cannot be altered';
     END IF;
+    NEW.email := OLD.email;
+
     IF NOT public.is_faculty_mentor() AND OLD.onboarding_completed = TRUE THEN
       IF NEW.onboarding_completed IS DISTINCT FROM TRUE THEN
         RAISE EXCEPTION 'Access Denied: Onboarding completion status cannot be reverted';
       END IF;
-      IF NEW.roll_no IS DISTINCT FROM OLD.roll_no OR
-         NEW.department IS DISTINCT FROM OLD.department OR
-         NEW.academic_year IS DISTINCT FROM OLD.academic_year OR
-         NEW.batch_year IS DISTINCT FROM OLD.batch_year OR
-         NEW.forum_name IS DISTINCT FROM OLD.forum_name THEN
+      IF NULLIF(UPPER(TRIM(COALESCE(NEW.roll_no, ''))), '') IS DISTINCT FROM NULLIF(UPPER(TRIM(COALESCE(OLD.roll_no, ''))), '') OR
+         public.normalize_dept_key(NEW.department) IS DISTINCT FROM public.normalize_dept_key(OLD.department) OR
+         NULLIF(LOWER(REGEXP_REPLACE(COALESCE(NEW.academic_year, ''), '\s+', '', 'g')), '') IS DISTINCT FROM NULLIF(LOWER(REGEXP_REPLACE(COALESCE(OLD.academic_year, ''), '\s+', '', 'g')), '') OR
+         NULLIF(REGEXP_REPLACE(COALESCE(NEW.batch_year, ''), '\s+', '', 'g'), '') IS DISTINCT FROM NULLIF(REGEXP_REPLACE(COALESCE(OLD.batch_year, ''), '\s+', '', 'g'), '') OR
+         NULLIF(LOWER(REGEXP_REPLACE(TRIM(COALESCE(NEW.forum_name, '')), '\s+', ' ', 'g')), '') IS DISTINCT FROM NULLIF(LOWER(REGEXP_REPLACE(TRIM(COALESCE(OLD.forum_name, '')), '\s+', ' ', 'g')), '') THEN
         RAISE EXCEPTION 'Access Denied: Academic identity and cohort fields cannot be modified after onboarding';
       END IF;
+
+      -- Preserve canonical stored identity strings when unchanged up to whitespace/casing/aliases
+      NEW.roll_no := OLD.roll_no;
+      NEW.department := OLD.department;
+      NEW.academic_year := OLD.academic_year;
+      NEW.batch_year := OLD.batch_year;
+      NEW.forum_name := OLD.forum_name;
     END IF;
   END IF;
   NEW.updated_at := NOW();
@@ -292,7 +322,8 @@ BEGIN
       NEW.global_rank := NULL;
       NEW.repos_count := 0;
       NEW.contributions_count := 0;
-      NEW.last_synced_at := NULL;
+      NEW.last_attempted_sync_at := NULL;
+      NEW.last_successful_sync_at := NULL;
     ELSIF TG_OP = 'UPDATE' THEN
       IF NEW.verification_status IS DISTINCT FROM OLD.verification_status THEN
         RAISE EXCEPTION 'Access Denied: Verification status is managed exclusively by server verification workers';
@@ -305,7 +336,8 @@ BEGIN
          NEW.global_rank IS DISTINCT FROM OLD.global_rank OR
          NEW.repos_count IS DISTINCT FROM OLD.repos_count OR
          NEW.contributions_count IS DISTINCT FROM OLD.contributions_count OR
-         NEW.last_synced_at IS DISTINCT FROM OLD.last_synced_at THEN
+         NEW.last_attempted_sync_at IS DISTINCT FROM OLD.last_attempted_sync_at OR
+         NEW.last_successful_sync_at IS DISTINCT FROM OLD.last_successful_sync_at THEN
         RAISE EXCEPTION 'Access Denied: Coding platform metrics cannot be written from client requests';
       END IF;
       -- Swapping handle/URL on standard platforms invalidates prior server verification and clears stale metrics
@@ -320,7 +352,8 @@ BEGIN
         NEW.global_rank := NULL;
         NEW.repos_count := 0;
         NEW.contributions_count := 0;
-        NEW.last_synced_at := NULL;
+        NEW.last_attempted_sync_at := NULL;
+        NEW.last_successful_sync_at := NULL;
       END IF;
     END IF;
   END IF;
@@ -338,6 +371,15 @@ CREATE OR REPLACE FUNCTION public.check_participation_verification()
 RETURNS TRIGGER AS $$
 BEGIN
   IF auth.uid() IS NOT NULL AND NOT public.is_faculty_mentor() THEN
+    IF TG_OP = 'UPDATE' THEN
+      IF NEW.student_id IS DISTINCT FROM OLD.student_id THEN
+        RAISE EXCEPTION 'Access Denied: Participation ownership cannot be reassigned';
+      END IF;
+      IF NEW.opportunity_id IS DISTINCT FROM OLD.opportunity_id OR
+         NEW.participation_type IS DISTINCT FROM OLD.participation_type THEN
+        RAISE EXCEPTION 'Access Denied: Opportunity link and category cannot be altered after creation';
+      END IF;
+    END IF;
     IF NEW.status = 'winner' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'winner') THEN
       RAISE EXCEPTION 'Access Denied: Winner status can only be granted by faculty';
     END IF;
@@ -614,10 +656,19 @@ DROP POLICY IF EXISTS "Opp verifications faculty write" ON public.opportunity_ve
 CREATE POLICY "Opp verifications faculty write" ON public.opportunity_verifications FOR INSERT TO authenticated
   WITH CHECK (public.is_faculty_mentor() AND verified_by = auth.uid());
 
--- opportunity_participations (department-scoped reads; faculty mentor write/verify only)
+-- opportunity_participations (department-scoped reads; student self-ownership with WITH CHECK; faculty verify only)
 DROP POLICY IF EXISTS "Participations read" ON public.opportunity_participations;
 CREATE POLICY "Participations read" ON public.opportunity_participations FOR SELECT TO authenticated
   USING (public.can_access_student(student_id));
+
+DROP POLICY IF EXISTS "Participations student insert" ON public.opportunity_participations;
+CREATE POLICY "Participations student insert" ON public.opportunity_participations FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = student_id);
+
+DROP POLICY IF EXISTS "Participations student update" ON public.opportunity_participations;
+CREATE POLICY "Participations student update" ON public.opportunity_participations FOR UPDATE TO authenticated
+  USING (auth.uid() = student_id)
+  WITH CHECK (auth.uid() = student_id);
 
 DROP POLICY IF EXISTS "Participations faculty manage" ON public.opportunity_participations;
 CREATE POLICY "Participations faculty manage" ON public.opportunity_participations FOR ALL TO authenticated
@@ -632,12 +683,16 @@ CREATE POLICY "Commands read" ON public.commands FOR SELECT TO authenticated
     OR public.is_principal()
     OR (public.is_hod() AND (
       target_type = 'all'
-      OR target_department IS NULL
-      OR public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department())
+      OR (target_type = 'department' AND target_department IS NOT NULL AND public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department()))
+      OR (target_student_id IS NOT NULL AND public.can_access_student(target_student_id))
+      OR EXISTS (
+        SELECT 1 FROM public.command_assignments ca
+        WHERE ca.command_id = commands.id AND public.can_access_student(ca.student_id)
+      )
     ))
     OR target_type = 'all'
     OR target_student_id = auth.uid()
-    OR (target_type = 'department' AND public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department()))
+    OR (target_type = 'department' AND target_department IS NOT NULL AND public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department()))
     OR EXISTS (SELECT 1 FROM public.command_assignments ca WHERE ca.command_id = commands.id AND ca.student_id = auth.uid())
   );
 
@@ -651,8 +706,20 @@ CREATE POLICY "Commands hod write" ON public.commands FOR INSERT TO authenticate
   WITH CHECK (
     public.is_hod()
     AND assigned_by = auth.uid()
-    AND target_type IN ('department', 'selected', 'individual')
-    AND (target_department IS NULL OR public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department()))
+    AND (
+      (
+        target_type = 'department'
+        AND target_department IS NOT NULL
+        AND public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department())
+        AND target_student_id IS NULL
+      )
+      OR (
+        target_type IN ('individual', 'selected')
+        AND target_student_id IS NOT NULL
+        AND public.can_access_student(target_student_id)
+        AND (target_department IS NULL OR public.normalize_dept_key(target_department) = public.normalize_dept_key(public.get_auth_department()))
+      )
+    )
   );
 
 DROP POLICY IF EXISTS "Assignments read" ON public.command_assignments;
@@ -712,13 +779,13 @@ CREATE POLICY "Announcements read" ON public.announcements FOR SELECT TO authent
 
 DROP POLICY IF EXISTS "Announcements faculty write" ON public.announcements;
 CREATE POLICY "Announcements faculty write" ON public.announcements FOR ALL TO authenticated
-  USING (public.is_faculty_mentor() OR (public.is_hod() AND created_by = auth.uid()))
-  WITH CHECK (public.is_faculty_mentor() OR (public.is_hod() AND created_by = auth.uid()));
+  USING (public.is_faculty_mentor() OR (public.is_hod() AND author_id = auth.uid()))
+  WITH CHECK (public.is_faculty_mentor() OR (public.is_hod() AND author_id = auth.uid()));
 
 DROP POLICY IF EXISTS "Report exports faculty manage" ON public.report_exports;
 CREATE POLICY "Report exports faculty manage" ON public.report_exports FOR ALL TO authenticated
-  USING (public.is_super_admin() OR (public.is_institutional_staff() AND requested_by = auth.uid()))
-  WITH CHECK (public.is_super_admin() OR (public.is_institutional_staff() AND requested_by = auth.uid()));
+  USING (public.is_super_admin() OR (public.is_institutional_staff() AND exported_by = auth.uid()))
+  WITH CHECK (public.is_super_admin() OR (public.is_institutional_staff() AND exported_by = auth.uid()));
 
 -- notifications: deduplicate overlapping baseline/hotfix policies into canonical least-privilege set
 DROP POLICY IF EXISTS "Notifications read" ON public.notifications;
@@ -734,4 +801,7 @@ CREATE POLICY "Notifications update read status" ON public.notifications FOR UPD
 
 DROP POLICY IF EXISTS "Notifications faculty insert" ON public.notifications;
 CREATE POLICY "Notifications faculty insert" ON public.notifications FOR INSERT TO authenticated
-  WITH CHECK (public.is_faculty_mentor() OR public.is_hod());
+  WITH CHECK (
+    public.is_faculty_mentor()
+    OR (public.is_hod() AND public.can_access_student(recipient_id))
+  );

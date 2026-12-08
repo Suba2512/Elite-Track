@@ -46,14 +46,21 @@ export interface JwtClaimValidationOptions {
 
 export interface ParsedJwtClaims {
   valid: boolean;
+  alg?: string;
+  localSignatureVerified?: boolean;
   sub?: string;
   email?: string;
   roleClaim?: string;
   reason?: string;
 }
 
+const SUPPORTED_ASYMMETRIC_ALGS = new Set(['ES256', 'RS256']);
+
 /**
- * Validates JWT structure, claims (exp, nbf, iss, aud), and optional HS256 signature.
+ * Validates JWT structure, claims (exp, nbf, iss, aud), and signing algorithm compatibility.
+ * Rejects unsigned ('none') or empty signatures immediately.
+ * Verifies HS256 signatures locally when SUPABASE_JWT_SECRET is configured;
+ * ES256/RS256 tokens require online verification via Supabase Auth (/auth/v1/user) unless a JWKS verifier is used.
  */
 export function validateSupabaseJwtStructureAndClaims(
   token: string,
@@ -70,6 +77,14 @@ export function validateSupabaseJwtStructureAndClaims(
       alg?: string;
       typ?: string;
     };
+    const alg = String(header.alg || '').trim().toUpperCase();
+    if (!alg || alg === 'NONE' || (alg !== 'HS256' && !SUPPORTED_ASYMMETRIC_ALGS.has(alg))) {
+      return { valid: false, reason: `Unsupported or unsigned JWT algorithm (${alg || 'empty'})` };
+    }
+    if (!signatureB64 || signatureB64.length < 16) {
+      return { valid: false, reason: 'Missing or truncated JWT signature' };
+    }
+
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
       sub?: string;
       email?: string;
@@ -111,10 +126,8 @@ export function validateSupabaseJwtStructureAndClaims(
     }
 
     const secret = (options.jwtSecret ?? ENV.SUPABASE_JWT_SECRET ?? '').trim();
-    if (secret) {
-      if (header.alg !== 'HS256') {
-        return { valid: false, reason: 'Unsupported JWT signature algorithm for shared-secret check' };
-      }
+    let localSignatureVerified = false;
+    if (secret && alg === 'HS256') {
       const expectedSig = crypto
         .createHmac('sha256', secret)
         .update(`${headerB64}.${payloadB64}`)
@@ -123,10 +136,13 @@ export function validateSupabaseJwtStructureAndClaims(
       if (expectedSig.length !== providedSig.length || !crypto.timingSafeEqual(expectedSig, providedSig)) {
         return { valid: false, reason: 'Invalid JWT HMAC signature' };
       }
+      localSignatureVerified = true;
     }
 
     return {
       valid: true,
+      alg,
+      localSignatureVerified,
       sub: payload.sub,
       email: payload.email,
       roleClaim: payload.role,

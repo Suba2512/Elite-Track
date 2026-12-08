@@ -64,14 +64,46 @@ test('Migration 20261206_security_rls_hardening.sql and rollback script are vali
   assert.equal(rollbackSql.includes('CREATE POLICY "Student achievements read"'), true);
   assert.equal(rollbackSql.includes('CREATE POLICY "Students read own academic records"'), true);
 
-  // Phase 2.1 SQL invariants
+  // Phase 2.1 + 2.2 SQL column & security invariants
   assert.equal(sql.includes('NEW.total_solved := 0;'), true);
   assert.equal(sql.includes("verification_status <> 'auto_verified'"), true);
-  assert.equal(sql.includes('NEW.batch_year IS DISTINCT FROM OLD.batch_year'), true);
-  assert.equal(sql.includes('NEW.forum_name IS DISTINCT FROM OLD.forum_name'), true);
+  assert.equal(sql.includes('NEW.batch_year IS DISTINCT FROM OLD.batch_year') || sql.includes("COALESCE(NEW.batch_year, '')"), true);
+  assert.equal(sql.includes('NEW.forum_name IS DISTINCT FROM OLD.forum_name') || sql.includes("COALESCE(NEW.forum_name, '')"), true);
   assert.equal(sql.includes('ON public.daily_activity FOR SELECT TO authenticated\n  USING (public.can_access_student(student_id))') || sql.includes('ON public.daily_activity FOR SELECT TO authenticated\r\n  USING (public.can_access_student(student_id))'), true);
   assert.equal(sql.includes('DROP POLICY IF EXISTS "Users read own notifications"'), true);
   assert.equal(sql.includes('NEW.email_confirmed_at IS NOT NULL'), true);
+
+  // Critical A: Canonical column alignment (no last_synced_at, announcements.created_by, report_exports.requested_by)
+  assert.equal(sqlWithoutComments.includes('last_synced_at'), false);
+  assert.equal(sql.includes('last_attempted_sync_at'), true);
+  assert.equal(sql.includes('last_successful_sync_at'), true);
+  assert.equal(sqlWithoutComments.includes('created_by'), false);
+  assert.equal(sql.includes('author_id = auth.uid()'), true);
+  assert.equal(sqlWithoutComments.includes('requested_by'), false);
+  assert.equal(sql.includes('exported_by = auth.uid()'), true);
+
+  // Critical B: Email spoofing prevention strictly inside check_student_profile_insert
+  const insertFnStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.check_student_profile_insert()');
+  const insertFnEnd = sql.indexOf('CREATE OR REPLACE FUNCTION public.check_student_profile_update()');
+  const insertFnSql = sql.slice(insertFnStart, insertFnEnd);
+  assert.equal(insertFnSql.includes('SELECT email, (email_confirmed_at IS NOT NULL)'), true);
+  assert.equal(insertFnSql.includes('WHERE LOWER(email) = LOWER(TRIM(v_auth_email));'), true);
+  assert.equal(insertFnSql.includes('WHERE LOWER(email) = LOWER(TRIM(NEW.email));'), false);
+  assert.equal(insertFnSql.includes('NEW.id IS DISTINCT FROM auth.uid()'), true);
+
+  // Medium D/E/G/H: Command dept isolation, participation ownership, profile normalization, HOD notification scoping
+  assert.equal(sql.includes('OR target_department IS NULL'), false);
+  assert.equal(sql.includes('NEW.student_id IS DISTINCT FROM OLD.student_id'), true);
+  assert.equal(sql.includes('Participations student update'), true);
+  assert.equal(sql.includes('public.is_hod() AND public.can_access_student(recipient_id)'), true);
+  assert.equal(sql.includes('NULLIF(UPPER(TRIM(COALESCE(NEW.roll_no'), true);
+
+  // Rollback I: preserves get_auth_department(), restores batch_year/forum_name handle_new_auth_user & participation policies
+  assert.equal(rollbackSql.includes('DROP FUNCTION IF EXISTS public.get_auth_department'), false);
+  assert.equal(rollbackSql.includes('CREATE OR REPLACE FUNCTION public.get_auth_department()'), true);
+  assert.equal(rollbackSql.includes('v_approved.batch_year'), true);
+  assert.equal(rollbackSql.includes('CREATE POLICY "Participations student update"'), true);
+  assert.equal(rollbackSql.includes('NON-REVERSIBLE DATA NOTE'), true);
 });
 
 test('Leaderboard excludes self-reported and pending-verification coding metrics from rankings and scores', () => {
@@ -154,9 +186,11 @@ test('Leaderboard excludes self-reported and pending-verification coding metrics
   assert.equal(ranked[1].totalSolved, 0);
 });
 
-test('Client Supabase persistence never writes fabricated metrics or auto_verified directly', () => {
+test('Client Supabase persistence never writes fabricated metrics and skips identity overwrite post-onboarding', () => {
   const src = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/supabaseDataService.ts'), 'utf8');
   assert.equal(src.includes("plat.verificationType === 'Auto-verified' ? 'auto_verified'"), false);
+  assert.equal(src.includes('mutableProfileFields'), true);
+  assert.equal(src.includes('existingProfile.onboarding_completed'), true);
   assert.equal(src.includes('PROFILE_LOOKUP_TIMEOUT'), false);
   const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
   assert.equal(appSrc.includes('PROFILE_LOOKUP_TIMEOUT'), true);
