@@ -4,6 +4,7 @@ import {
   OpportunityRecord,
   StudentRecordDB,
 } from '../../models/types.js';
+import { SupabaseSyncService } from '../sync/SupabaseSyncService.js';
 import { WhatsAppSendResult, WhatsAppService } from './WhatsAppService.js';
 
 export interface OpportunityDistributionResult {
@@ -37,6 +38,7 @@ export class NotificationService {
 
       if (!existingInApp) {
         const logId = `notif-inapp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+        const msgText = `Verified ${opp.category}: ${opp.title} (${opp.company}) approved by mentor. Deadline: ${opp.registration_deadline}`;
         execute(
           `INSERT INTO notification_logs (
              id, opportunity_id, student_id, channel, notification_type, message_content,
@@ -46,13 +48,26 @@ export class NotificationService {
             logId,
             opp.id,
             student.id,
-            `Verified ${opp.category}: ${opp.title} (${opp.company}) approved by mentor. Deadline: ${opp.registration_deadline}`,
+            msgText,
             inAppIdempotencyKey,
             nowIso,
             nowIso,
             nowIso,
           ]
         );
+        void SupabaseSyncService.syncNotificationLog({
+          id: logId,
+          opportunity_id: opp.id,
+          student_id: student.id,
+          channel: 'in_app',
+          notification_type: 'new_opportunity',
+          message_content: msgText,
+          delivery_status: 'delivered',
+          idempotency_key: inAppIdempotencyKey,
+          sent_at: nowIso,
+          delivered_at: nowIso,
+          created_at: nowIso,
+        });
         inAppCount++;
       }
 

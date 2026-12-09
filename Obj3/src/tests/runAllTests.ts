@@ -1,4 +1,5 @@
 import assert from 'assert';
+process.env.OBJ3_DISABLE_REMOTE_SYNC = 'true';
 import { execute, queryAll, queryOne } from '../db/database.js';
 import { runMigrations } from '../db/migrate.js';
 import { runSeeds } from '../db/seed.js';

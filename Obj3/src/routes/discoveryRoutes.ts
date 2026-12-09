@@ -4,7 +4,7 @@ import {
   AuthenticatedRequest,
   requireAuth,
   requireFacultyOrLeadership,
-  requireMentor,
+  requireSuperAdmin,
 } from '../middleware/authMiddleware.js';
 import { DiscoveryRunRecord, OpportunitySourceRecord } from '../models/types.js';
 import { DiscoveryEngine } from '../services/discovery/DiscoveryEngine.js';
@@ -13,9 +13,9 @@ export const discoveryRouter = Router();
 const engine = new DiscoveryEngine();
 
 /**
- * Trigger automated discovery across enabled sources.
+ * Trigger automated discovery across enabled sources (Super Admin only).
  */
-discoveryRouter.post('/run', requireMentor, async (req: AuthenticatedRequest, res: Response) => {
+discoveryRouter.post('/run', requireSuperAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { sourceId } = req.body || {};
     const summary = await engine.runDiscovery(sourceId);

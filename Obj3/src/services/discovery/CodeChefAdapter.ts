@@ -29,23 +29,25 @@ export class CodeChefAdapter extends SourceAdapter {
 
   async fetchEvents(): Promise<SourceFetchResult> {
     const startTime = Date.now();
+    let attempts = 0;
     try {
-      const response = await fetch(
+      const result = await this.fetchWithRetry(
         'https://www.codechef.com/api/list/contests/all?sort_by=START&sorting_order=asc&offset=0&mode=all',
         {
           headers: {
             'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
             Accept: 'application/json',
           },
-          signal: this.createTimeoutSignal(8000),
-        }
+        },
+        { timeoutMs: 8000, maxRetries: 2, baseDelayMs: 120 }
       );
+      attempts = result.attempts;
 
-      if (!response.ok) {
-        throw new Error(`CodeChef API returned HTTP ${response.status}`);
+      if (!result.response.ok) {
+        throw new Error(`CodeChef API returned HTTP ${result.response.status}`);
       }
 
-      const data = (await response.json()) as any;
+      const data = (await result.response.json()) as any;
       const futureContests: CodeChefContestItem[] = data.future_contests || [];
 
       const events: NormalizedDiscoveredEvent[] = futureContests.slice(0, 8).map((c) => {
@@ -99,6 +101,9 @@ export class CodeChefAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'success',
+        fetchMode: 'live_api',
+        isFallback: false,
+        attempts: attempts || 1,
         events,
         durationMs: Date.now() - startTime,
       };
@@ -169,6 +174,9 @@ export class CodeChefAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'partial',
+        fetchMode: 'fallback_curated',
+        isFallback: true,
+        attempts: attempts || 1,
         events: fallbackEvents,
         error: err.message,
         durationMs: Date.now() - startTime,

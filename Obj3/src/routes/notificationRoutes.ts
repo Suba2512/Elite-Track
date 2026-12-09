@@ -1,6 +1,10 @@
 import { Router, Response } from 'express';
 import { queryAll, queryOne } from '../db/database.js';
-import { AuthenticatedRequest, requireMentor } from '../middleware/authMiddleware.js';
+import {
+  AuthenticatedRequest,
+  requireMentor,
+  requireSuperAdmin,
+} from '../middleware/authMiddleware.js';
 import { OpportunityRecord, StudentRecordDB } from '../models/types.js';
 import { NotificationService } from '../services/notifications/NotificationService.js';
 import { WhatsAppService } from '../services/notifications/WhatsAppService.js';
@@ -42,9 +46,9 @@ notificationRouter.post('/preview', requireMentor, (req: AuthenticatedRequest, r
 });
 
 /**
- * Audit log of all outgoing notifications (WhatsApp and In-App).
+ * Audit log of all outgoing notifications (WhatsApp and In-App). Strictly Super Admin only.
  */
-notificationRouter.get('/logs', requireMentor, (req: AuthenticatedRequest, res: Response) => {
+notificationRouter.get('/logs', requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { studentId, channel, status, limit } = req.query;
     const logs = NotificationService.getLogs({
@@ -60,9 +64,9 @@ notificationRouter.get('/logs', requireMentor, (req: AuthenticatedRequest, res: 
 });
 
 /**
- * Retry an eligible failed notification.
+ * Retry an eligible failed notification. Strictly Super Admin only.
  */
-notificationRouter.post('/:id/retry', requireMentor, async (req: AuthenticatedRequest, res: Response) => {
+notificationRouter.post('/:id/retry', requireSuperAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const success = await NotificationService.retryFailedNotification(req.params.id);
     res.json({ success, message: success ? 'Notification retried' : 'Retry failed or not eligible' });

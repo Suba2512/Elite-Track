@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+process.env.OBJ3_DISABLE_REMOTE_SYNC = 'true';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { PassThrough } from 'node:stream';
@@ -6,15 +7,26 @@ import { createApp } from '../app.js';
 import { ENV } from '../config/env.js';
 import { runMigrations } from '../db/migrate.js';
 import { runSeeds } from '../db/seed.js';
-import { queryOne } from '../db/database.js';
+import { queryOne, execute } from '../db/database.js';
 import {
+  AccountDeactivatedError,
   AuthServiceUnavailableError,
   TokenVerifier,
   validateSupabaseJwtStructureAndClaims,
   verifySupabaseJwt,
 } from '../middleware/authMiddleware.js';
+import { AdminDataStore } from '../routes/adminRoutes.js';
+import { CodeChefAdapter } from '../services/discovery/CodeChefAdapter.js';
+import { CodeforcesAdapter } from '../services/discovery/CodeforcesAdapter.js';
+import { CodeGalattaAdapter } from '../services/discovery/CodeGalattaAdapter.js';
+import { DevpostAdapter } from '../services/discovery/DevpostAdapter.js';
+import { DiscoveryEngine } from '../services/discovery/DiscoveryEngine.js';
+import { LeetCodeAdapter } from '../services/discovery/LeetCodeAdapter.js';
+import { MyCareernetAdapter } from '../services/discovery/MyCareernetAdapter.js';
+import { SourceAdapter } from '../services/discovery/SourceAdapter.js';
+import { SupabaseSyncService } from '../services/sync/SupabaseSyncService.js';
 import { WhatsAppService } from '../services/notifications/WhatsAppService.js';
-import { StudentRecordDB } from '../models/types.js';
+import { OpportunityRecord, StudentRecordDB } from '../models/types.js';
 
 let passed = 0;
 let failed = 0;
@@ -523,6 +535,46 @@ async function runSecurityTests() {
       });
       assert.strictEqual(verifiedAdmin?.role, 'super_admin');
       assert.strictEqual(verifiedAdmin?.email, 'smslgr2512@gmail.com');
+
+      // Deactivated account (is_active = false) -> throws AccountDeactivatedError -> middleware responds 403
+      await assert.rejects(
+        () =>
+          verifySupabaseJwt(jwt, {
+            envOverride: {
+              SUPABASE_URL: 'https://demo.supabase.co',
+              SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+              SUPABASE_JWT_SECRET: secret,
+            },
+            fetchImpl: (async (url: string) => {
+              if (url.includes('/auth/v1/user')) {
+                return new Response(
+                  JSON.stringify({
+                    id: 'admin-uuid-1',
+                    email: 'smslgr2512@gmail.com',
+                    email_confirmed_at: new Date().toISOString(),
+                  }),
+                  { status: 200 }
+                );
+              }
+              return new Response(
+                JSON.stringify([{ id: 'admin-uuid-1', role: 'student', department: 'CSE', is_active: false }]),
+                { status: 200 }
+              );
+            }) as typeof fetch,
+          }),
+        AccountDeactivatedError
+      );
+
+      const deactivatedApp = createApp({
+        tokenVerifier: async () => {
+          throw new AccountDeactivatedError('Deactivated account');
+        },
+      });
+      const deactivatedRes = await dispatchApp(deactivatedApp, {
+        path: '/api/auth/me',
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      assert.strictEqual(deactivatedRes.status, 403);
     });
 
     await test('Server Coding Sync: ignores client metrics, enforces student/HOD/Principal/Faculty/Admin scope & fails honestly', async () => {
@@ -716,6 +768,431 @@ async function runSecurityTests() {
         ),
         'Faculty default queue must exclude expired/completed events and expose normalized fields'
       );
+    });
+
+    // =========================================================================
+    // SUPER ADMIN AUTHORIZATION, PRIVACY & DISCOVERY RELIABILITY TESTS
+    // =========================================================================
+    const mockAdminStore: AdminDataStore = {
+      async checkSupabaseConnectivity() {
+        return { connected: true, latencyMs: 12, isActiveColumnSupported: true };
+      },
+      async listUsers() {
+        return {
+          source: 'supabase',
+          isActiveColumnSupported: true,
+          users: [
+            {
+              id: 'stu-01',
+              email: 'ananya.22cs001@nec.edu.in',
+              full_name: 'Ananya S',
+              role: 'student',
+              department: 'Computer Science & Engineering',
+              batch_year: '2025-2029',
+              forum_name: 'CSE - Core',
+              roll_no: '22CS001',
+              onboarding_completed: true,
+              is_active: true,
+              account_status: 'active',
+              created_at: '2026-08-01T00:00:00Z',
+            },
+            {
+              id: 'admin-root-1',
+              email: 'smslgr2512@gmail.com',
+              full_name: 'Super Admin',
+              role: 'super_admin',
+              department: 'Administration',
+              account_status: 'active',
+              is_active: true,
+            },
+          ],
+        };
+      },
+      async getUserDetail(userId) {
+        if (userId !== 'stu-01') return { user: null };
+        return {
+          user: {
+            id: 'stu-01',
+            email: 'ananya.22cs001@nec.edu.in',
+            full_name: 'Ananya S',
+            role: 'student',
+            department: 'Computer Science & Engineering',
+            account_status: 'active',
+          },
+        };
+      },
+      async listApprovedUsers() {
+        return { entries: [{ email: 'pending.faculty@nec.edu.in', role: 'faculty', department: 'IT' }] };
+      },
+      async upsertApprovedUser() {
+        return { ok: true };
+      },
+      async revokeApprovedUser() {
+        return { ok: true };
+      },
+      async updateUserRole(input) {
+        if (input.userId === 'admin-root-1') return { ok: false, status: 403, error: 'Protected Super Admin' };
+        return { ok: true };
+      },
+      async setUserActiveStatus(input) {
+        if (input.userId === 'admin-root-1') return { ok: false, status: 403, error: 'Protected Super Admin' };
+        return { ok: true };
+      },
+      async listCohorts() {
+        return { cohorts: [{ id: 'coh-1', name: 'NEC 2025-2029', batch_year: '2025-2029', forum_name: 'CSE', is_active: true }] };
+      },
+      async createCohort(input) {
+        return { ok: true, cohort: { id: 'coh-2', ...input, is_active: true } };
+      },
+      async toggleCohortStatus() {
+        return { ok: true };
+      },
+      async listAuditLogs() {
+        return {
+          logs: [
+            {
+              id: 'aud-1',
+              admin_id: 'admin-root-1',
+              action: 'approved_users_upsert',
+              target_type: 'approved_users',
+              details: { email: 'pending.faculty@nec.edu.in' },
+              created_at: new Date().toISOString(),
+            },
+          ],
+        };
+      },
+      async listCodingAggregates() {
+        return { rows: [{ student_id: 'stu-01', platform: 'leetcode', total_solved: 240, verification_status: 'auto_verified' }] };
+      },
+    };
+
+    const isolatedApp = createApp({
+      tokenVerifier: mockVerifier,
+      allowedOrigins: ['http://localhost:3000'],
+      adminStore: mockAdminStore,
+    });
+
+    await test('Role Separation: strictly enforces requireSuperAdmin (403 for Student/Faculty/HOD/Principal, 200 for Super Admin)', async () => {
+      const adminProtectedEndpoints = [
+        { method: 'GET', path: '/api/admin/overview' },
+        { method: 'GET', path: '/api/admin/users' },
+        { method: 'POST', path: '/api/admin/approvals', body: JSON.stringify({ email: 'a@nec.edu.in', role: 'faculty' }) },
+        { method: 'PATCH', path: '/api/admin/users/stu-01/role', body: JSON.stringify({ role: 'faculty' }) },
+        { method: 'GET', path: '/api/admin/audit-logs' },
+        { method: 'GET', path: '/api/admin/system-health' },
+        { method: 'GET', path: '/api/admin/notifications' },
+        { method: 'POST', path: '/api/admin/notifications/notif-1/retry', body: '{}' },
+        { method: 'POST', path: '/api/discovery/run', body: '{}' },
+        { method: 'GET', path: '/api/notifications/logs' },
+        { method: 'POST', path: '/api/notifications/notif-1/retry', body: '{}' },
+      ];
+
+      const nonAdminTokens = [
+        'valid-student-jwt',
+        'valid-faculty-cse-jwt',
+        'valid-hod-jwt',
+        'valid-principal-jwt',
+      ];
+
+      for (const token of nonAdminTokens) {
+        for (const ep of adminProtectedEndpoints) {
+          const r = await dispatchApp(isolatedApp, {
+            method: ep.method,
+            path: ep.path,
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'x-role': 'super_admin',
+            },
+            body: ep.body,
+          });
+          assert.strictEqual(r.status, 403, `${token} MUST get 403 on ${ep.method} ${ep.path} (got ${r.status})`);
+        }
+      }
+
+      // Unauthenticated requests must receive 401
+      const unauthAdmin = await dispatchApp(isolatedApp, { path: '/api/admin/overview' });
+      assert.strictEqual(unauthAdmin.status, 401);
+
+      // Legitimate Super Admin succeeds
+      for (const ep of [
+        '/api/admin/overview',
+        '/api/admin/users',
+        '/api/admin/audit-logs',
+        '/api/admin/system-health',
+        '/api/admin/notifications',
+        '/api/admin/opportunities',
+      ]) {
+        const res = await dispatchApp(isolatedApp, {
+          path: ep,
+          headers: { Authorization: 'Bearer valid-admin-jwt' },
+        });
+        assert.strictEqual(res.status, 200, `Super Admin should access ${ep} (got ${res.status})`);
+      }
+
+      // Preserves legitimate Faculty opportunity workflow while blocking Principal/HOD/Student
+      const facPreview = await dispatchApp(isolatedApp, {
+        method: 'POST',
+        path: '/api/notifications/preview',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ opportunityId: 'opp-google' }),
+      });
+      assert.strictEqual(facPreview.status, 200, 'Faculty mentor must retain preview capability');
+
+      const priApprove = await dispatchApp(isolatedApp, {
+        method: 'POST',
+        path: '/api/opportunities/opp-google/verify',
+        headers: { Authorization: 'Bearer valid-principal-jwt', 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      assert.strictEqual(priApprove.status, 403, 'Principal cannot perform Faculty verification mutation');
+    });
+
+    await test('Student Privacy: /api/auth/students excludes email & WhatsApp number and scopes HOD to own department', async () => {
+      const hodRes = await dispatchApp(isolatedApp, {
+        path: '/api/auth/students',
+        headers: { Authorization: 'Bearer valid-hod-jwt' },
+      });
+      assert.strictEqual(hodRes.status, 200);
+      const hodStudents = hodRes.json().students as any[];
+      assert(hodStudents.length > 0, 'CSE HOD should receive CSE batch students');
+      for (const s of hodStudents) {
+        assert.strictEqual(s.email, undefined, 'General roster must NOT leak email');
+        assert.strictEqual(s.whatsapp_number, undefined, 'General roster must NOT leak whatsapp_number');
+        assert.strictEqual(s.whatsapp_consent, undefined, 'General roster must NOT leak consent flag');
+        assert(
+          String(s.department).toLowerCase().includes('cse') ||
+            String(s.department).toLowerCase().includes('computer science'),
+          `CSE HOD received non-CSE student (${s.department})`
+        );
+      }
+
+      // Find an IT/AI&DS student in SQLite to prove HOD cross-dept detail lookup is 403
+      const nonCse = queryOne<{ id: string }>(
+        "SELECT id FROM students WHERE LOWER(department) NOT LIKE '%cse%' AND LOWER(department) NOT LIKE '%computer science%' LIMIT 1"
+      );
+      if (nonCse) {
+        const detailForbidden = await dispatchApp(isolatedApp, {
+          path: `/api/auth/students/${nonCse.id}`,
+          headers: { Authorization: 'Bearer valid-hod-jwt' },
+        });
+        assert.strictEqual(detailForbidden.status, 403, 'HOD must get 403 on cross-department student detail');
+      }
+
+      // Admin user directory never leaks phone numbers and protects super_admin role
+      const adminUsersRes = await dispatchApp(isolatedApp, {
+        path: '/api/admin/users',
+        headers: { Authorization: 'Bearer valid-admin-jwt' },
+      });
+      assert.strictEqual(adminUsersRes.status, 200);
+      for (const u of adminUsersRes.json().users) {
+        assert.strictEqual(u.phone_number, undefined);
+        assert.strictEqual(u.whatsapp_number, undefined);
+      }
+
+      const downgradeSelf = await dispatchApp(isolatedApp, {
+        method: 'PATCH',
+        path: '/api/admin/users/admin-root-1/role',
+        headers: { Authorization: 'Bearer valid-admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'faculty' }),
+      });
+      assert.strictEqual(downgradeSelf.status, 403);
+    });
+
+    await test('Discovery Adapter Reliability: bounded retries, honest partial fallback statuses, and timestamp integrity', async () => {
+      class RetryProbeAdapter extends SourceAdapter {
+        readonly sourceId = 'src-probe';
+        readonly platform = 'Devpost' as const;
+        readonly sourceType = 'hackathon' as const;
+        readonly fetchingMethod = 'Probe';
+        async getCapabilityStatus() {
+          return 'Active' as const;
+        }
+        async fetchEvents() {
+          return { sourceId: this.sourceId, platform: this.platform, status: 'success' as const, events: [], durationMs: 0 };
+        }
+        async probeRetry(fetchImpl: typeof fetch) {
+          return this.fetchWithRetry('https://example.test/api', {}, { fetchImpl, maxRetries: 2, baseDelayMs: 25, timeoutMs: 500 });
+        }
+      }
+
+      const probe = new RetryProbeAdapter();
+      let retryCalls = 0;
+      const retrySuccess = await probe.probeRetry((async () => {
+        retryCalls++;
+        if (retryCalls === 1) return new Response('Server error', { status: 500 });
+        return new Response('OK', { status: 200 });
+      }) as typeof fetch);
+      assert.strictEqual(retryCalls, 2);
+      assert.strictEqual(retrySuccess.attempts, 2);
+      assert.strictEqual(retrySuccess.response.status, 200);
+
+      let notFoundCalls = 0;
+      const skip404 = await probe.probeRetry((async () => {
+        notFoundCalls++;
+        return new Response('Not Found', { status: 404 });
+      }) as typeof fetch);
+      assert.strictEqual(notFoundCalls, 1, '404 must not trigger retries');
+      assert.strictEqual(skip404.attempts, 1);
+
+      // MyCareernet & CodeGalatta must NEVER masquerade fallback/unsupported records as live 'success'
+      const mcnRes = await new MyCareernetAdapter().fetchEvents();
+      assert.strictEqual(mcnRes.status, 'partial');
+      assert.strictEqual(mcnRes.fetchMode, 'unsupported_static');
+      assert.strictEqual(mcnRes.isFallback, true);
+      assert.strictEqual(await new MyCareernetAdapter().getCapabilityStatus(), 'Unsupported');
+
+      // Reset src-mycareernet last_successful_fetch and confirm DiscoveryEngine keeps it null on partial/fallback
+      execute("UPDATE opportunity_sources SET last_successful_fetch = NULL WHERE id = 'src-mycareernet'");
+      const eng = new DiscoveryEngine();
+      await eng.runDiscovery('src-mycareernet');
+      const mcnRow = queryOne<{ integration_status: string; last_successful_fetch: string | null }>(
+        "SELECT integration_status, last_successful_fetch FROM opportunity_sources WHERE id = 'src-mycareernet'"
+      )!;
+      assert.strictEqual(mcnRow.integration_status, 'Unsupported');
+      assert.strictEqual(mcnRow.last_successful_fetch, null, 'Fallback/unsupported runs must NEVER overwrite last_successful_fetch');
+
+      // Ensure live fallback adapters record partial + error
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = (async () => {
+        throw new Error('Simulated offline socket');
+      }) as typeof fetch;
+      try {
+        for (const adapter of [
+          new DevpostAdapter(),
+          new CodeforcesAdapter(),
+          new CodeChefAdapter(),
+          new LeetCodeAdapter(),
+          new CodeGalattaAdapter(),
+        ]) {
+          // Clear CF static cache by reading only fallback path when cache stale/unavailable
+          const r = await adapter.fetchEvents();
+          assert(r.status === 'partial' || r.status === 'success');
+          if (r.fetchMode !== 'cached_live') {
+            assert.strictEqual(r.status, 'partial', `${adapter.sourceId} must report partial on fallback`);
+            assert.strictEqual(r.isFallback, true);
+            assert(Boolean(r.error), `${adapter.sourceId} must preserve error reason`);
+          }
+        }
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    });
+
+    await test('SupabaseSyncService: idempotent Postgres opportunity upsert, legacy compatibility fallback, and cold-start hydration', async () => {
+      const sampleOpp: OpportunityRecord = {
+        id: 'opp-sync-1',
+        external_id: 'cf-9999',
+        title: 'Codeforces Global Round 99',
+        organizer: 'Codeforces',
+        company: 'Codeforces',
+        sponsors: ['Codeforces'],
+        category: 'Contest',
+        opportunity_type: 'Competitive Programming',
+        platform: 'Codeforces',
+        source_url: 'https://codeforces.com/contest/9999',
+        registration_url: 'https://codeforces.com/contest/9999',
+        description: 'Official contest',
+        eligibility: 'All coders',
+        prize_or_perk: 'Rating',
+        event_start: new Date(Date.now() + 5 * 86400000).toISOString(),
+        event_end: new Date(Date.now() + 5 * 86400000 + 7200000).toISOString(),
+        registration_deadline: new Date(Date.now() + 5 * 86400000).toISOString(),
+        timezone: 'Asia/Kolkata',
+        event_mode: 'online',
+        contest_rating_type: 'Rated',
+        tags: ['Codeforces'],
+        verification_status: 'VERIFIED',
+        approval_status: 'Approved',
+        event_status: 'Upcoming',
+        is_registration_url_valid: true,
+        duplicate_group_id: null,
+        is_duplicate_flagged: false,
+        confidence_score: 0.95,
+        discovered_at: new Date().toISOString(),
+        last_verified_at: new Date().toISOString(),
+        published_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const envOverride = {
+        SUPABASE_URL: 'https://demo.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+        NODE_ENV: 'production',
+      };
+
+      // 1. Extended schema upsert succeeds cleanly
+      let postedBody: any = null;
+      const syncOk = await SupabaseSyncService.syncOpportunity(sampleOpp, {
+        envOverride,
+        fetchImpl: (async (_url: string, init?: RequestInit) => {
+          postedBody = JSON.parse(String(init?.body || '{}'));
+          return new Response('', { status: 201 });
+        }) as typeof fetch,
+      });
+      assert.strictEqual(syncOk.synced, true);
+      assert.strictEqual(syncOk.mode, 'upsert_external_key');
+      assert.strictEqual(postedBody.external_key, 'codeforces:cf-9999');
+      assert.strictEqual(postedBody.status, 'approved');
+
+      // 2. Legacy fallback when external_key column is absent (400 -> base insert)
+      let insertBody: any = null;
+      const fallbackSync = await SupabaseSyncService.syncOpportunity(sampleOpp, {
+        envOverride,
+        fetchImpl: (async (url: string, init?: RequestInit) => {
+          if (url.includes('on_conflict=external_key')) {
+            return new Response('column external_key does not exist', { status: 400 });
+          }
+          if (url.includes('select=id')) {
+            return new Response('[]', { status: 200 });
+          }
+          insertBody = JSON.parse(String(init?.body || '{}'));
+          return new Response('', { status: 201 });
+        }) as typeof fetch,
+      });
+      assert.strictEqual(fallbackSync.synced, true);
+      assert.strictEqual(fallbackSync.mode, 'legacy_fallback');
+      assert.strictEqual(insertBody.external_key, undefined);
+      assert.strictEqual(insertBody.status, 'approved');
+
+      // 3. Cold-start hydration imports missing Supabase row into SQLite
+      const hydrated = await SupabaseSyncService.hydrateFromSupabase({
+        envOverride,
+        fetchImpl: (async (url: string) => {
+          if (url.includes('discovery_sources')) {
+            return new Response('[]', { status: 200 });
+          }
+          return new Response(
+            JSON.stringify([
+              {
+                id: 'a1111111-1111-4111-8111-111111111111',
+                external_key: 'devpost:hydrated-hack-2026',
+                title: 'Hydrated Cloud Hackathon 2026',
+                company_or_organizer: 'Google',
+                description: 'Restored from Postgres',
+                category: 'hackathon',
+                eligibility: 'All Students',
+                registration_url: 'https://devpost.com/hydrated-hack-2026',
+                registration_deadline: new Date(Date.now() + 12 * 86400000).toISOString(),
+                source: 'devpost',
+                platform: 'Devpost',
+                status: 'approved',
+                approval_stage: 'Approved',
+                event_status: 'Upcoming',
+                updated_at: new Date().toISOString(),
+                created_at: new Date().toISOString(),
+              },
+            ]),
+            { status: 200 }
+          );
+        }) as typeof fetch,
+      });
+      assert.strictEqual(hydrated.hydratedOpportunities, 1);
+      const restored = queryOne<OpportunityRecord>(
+        "SELECT * FROM opportunities WHERE external_id = 'hydrated-hack-2026'"
+      );
+      assert.strictEqual(restored?.approval_status, 'Approved');
     });
   } finally {
     ENV.WHATSAPP_APP_SECRET = prevSecret;

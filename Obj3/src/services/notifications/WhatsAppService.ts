@@ -6,6 +6,7 @@ import {
   OpportunityRecord,
   StudentRecordDB,
 } from '../../models/types.js';
+import { SupabaseSyncService } from '../sync/SupabaseSyncService.js';
 
 export interface WhatsAppSendResult {
   studentId: string;
@@ -190,6 +191,19 @@ export class WhatsAppService {
          WHERE id = ?`,
         [disabledReason, nowIso, logId]
       );
+      void SupabaseSyncService.syncNotificationLog({
+        id: logId,
+        opportunity_id: opportunityId,
+        student_id: student.id,
+        channel: 'whatsapp',
+        notification_type: notificationType as any,
+        message_content: messageContent,
+        delivery_status: 'failed',
+        failure_reason: disabledReason,
+        idempotency_key: idempotencyKey,
+        sent_at: nowIso,
+        created_at: nowIso,
+      });
 
       return {
         studentId: student.id,

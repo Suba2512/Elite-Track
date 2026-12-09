@@ -64,6 +64,7 @@ import { StudentSecondaryViews } from './components/StudentSecondaryViews';
 import { MentorWorkspace } from './components/workspaces/MentorWorkspace';
 import { HodWorkspace } from './components/workspaces/HodWorkspace';
 import { PrincipalWorkspace } from './components/workspaces/PrincipalWorkspace';
+import { SuperAdminWorkspace } from './components/workspaces/SuperAdminWorkspace';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { CompanyMonogram } from './components/Illustrations';
 import { NotificationBellDropdown } from './components/NotificationBellDropdown';
@@ -351,9 +352,12 @@ export default function App() {
           const deptStudents = await fetchAllStudents(department);
           // When Supabase is configured, always show real registered students (no fake prefilled data)
           setStudents(isSupabaseConfigured ? deptStudents : (deptStudents.length > 0 ? deptStudents : INITIAL_STUDENTS));
-        } else if (userRole === 'principal' || userRole === 'super_admin') {
+        } else if (userRole === 'principal') {
           const allStudents = await fetchAllStudents();
           setStudents(isSupabaseConfigured ? allStudents : (allStudents.length > 0 ? allStudents : INITIAL_STUDENTS));
+        } else if (userRole === 'super_admin') {
+          // SuperAdminWorkspace fetches its dedicated /api/admin/* directory & analytics directly
+          setStudents([]);
         }
       })();
 
@@ -496,7 +500,7 @@ export default function App() {
         title: `[Mandatory Challenge] ${opp.title}`,
         description: `${instructions || 'Official Placement Preparation Directive'}\n\nPlatform / Portal: ${opp.source}\nRegistration Link: ${opp.registrationUrl}\nEligibility: ${opp.eligibility}`,
         dueDate: cutoffDate || opp.deadline,
-        assignedBy: userName || 'Dr. B. Shanmuga Priya',
+        assignedBy: userName || 'Institutional Mentor',
         targetType: targetDept === 'All' ? 'all' : 'department',
         targetDepartment: targetDept === 'All' ? undefined : targetDept,
       });
@@ -585,10 +589,19 @@ export default function App() {
       }
 
       await loadWorkspaceData(identity.role, user.id, identity.department || 'CSE');
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[App] handleAuthUser error:', err);
       loadedUserIdRef.current = null;
       setIsGlobalLoading(false);
+      if (String(err?.message || '').includes('ACCOUNT_DEACTIVATED')) {
+        await supabase?.auth.signOut().catch(() => {});
+        resetLocalSessionState();
+        triggerToast(
+          'error',
+          'Account Deactivated',
+          'Your institutional account has been deactivated. Contact the Super Admin.'
+        );
+      }
     } finally {
       if (authInFlightUserIdRef.current === user.id) {
         authInFlightUserIdRef.current = null;
@@ -1306,15 +1319,27 @@ export default function App() {
               />
             )}
 
-            {/* Principal & Super Admin Workspace */}
-            {(role === 'principal' || role === 'super_admin') && (
+            {/* Dedicated Super Admin Governance Workspace */}
+            {role === 'super_admin' && (
+              <SuperAdminWorkspace
+                adminName={userName}
+                adminEmail={
+                  verifiedAdminUserRef.current?.email ||
+                  localStorage.getItem('elite_track_email') ||
+                  'super_admin@nec.edu.in'
+                }
+                onTriggerToast={triggerToast}
+              />
+            )}
+
+            {/* Principal Institutional Oversight Workspace */}
+            {role === 'principal' && (
               <PrincipalWorkspace
-                userRole={role}
                 principalName={userName}
                 students={students}
                 commands={commands}
                 opportunities={opportunities}
-                onRefreshData={() => loadWorkspaceData(role, undefined, userDept)}
+                onRefreshData={() => loadWorkspaceData('principal', undefined, userDept)}
                 onMandateOpportunity={handleMandateOpportunity}
                 onTriggerToast={triggerToast}
               />

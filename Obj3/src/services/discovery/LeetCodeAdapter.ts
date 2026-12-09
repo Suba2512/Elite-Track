@@ -26,6 +26,7 @@ export class LeetCodeAdapter extends SourceAdapter {
 
   async fetchEvents(): Promise<SourceFetchResult> {
     const startTime = Date.now();
+    let attempts = 0;
     try {
       const query = `
         query upcomingContests {
@@ -39,21 +40,25 @@ export class LeetCodeAdapter extends SourceAdapter {
         }
       `;
 
-      const response = await fetch('https://leetcode.com/graphql', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
+      const result = await this.fetchWithRetry(
+        'https://leetcode.com/graphql',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
+          },
+          body: JSON.stringify({ query }),
         },
-        body: JSON.stringify({ query }),
-        signal: this.createTimeoutSignal(8000),
-      });
+        { timeoutMs: 8000, maxRetries: 2, baseDelayMs: 120 }
+      );
+      attempts = result.attempts;
 
-      if (!response.ok) {
-        throw new Error(`LeetCode GraphQL returned HTTP ${response.status}`);
+      if (!result.response.ok) {
+        throw new Error(`LeetCode GraphQL returned HTTP ${result.response.status}`);
       }
 
-      const data = (await response.json()) as any;
+      const data = (await result.response.json()) as any;
       const contests: LeetCodeContestItem[] = data.data?.topTwoContests || [];
 
       const events: NormalizedDiscoveredEvent[] = contests.map((c) => {
@@ -101,6 +106,9 @@ export class LeetCodeAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'success',
+        fetchMode: 'live_api',
+        isFallback: false,
+        attempts: attempts || 1,
         events,
         durationMs: Date.now() - startTime,
       };
@@ -181,6 +189,9 @@ export class LeetCodeAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'partial',
+        fetchMode: 'fallback_curated',
+        isFallback: true,
+        attempts: attempts || 1,
         events: fallbackEvents,
         error: err.message,
         durationMs: Date.now() - startTime,

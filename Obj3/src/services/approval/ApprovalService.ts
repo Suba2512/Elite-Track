@@ -7,6 +7,7 @@ import {
 } from '../../models/types.js';
 import { NotificationService } from '../notifications/NotificationService.js';
 import { ReminderScheduler } from '../reminders/ReminderScheduler.js';
+import { SupabaseSyncService } from '../sync/SupabaseSyncService.js';
 
 export interface ApprovalActionPayload {
   opportunityId: string;
@@ -74,6 +75,9 @@ export class ApprovalService {
       'SELECT * FROM opportunities WHERE id = ?',
       [opp.id]
     )!;
+
+    // Keep Supabase public.opportunities aligned with mentor stage transition
+    await SupabaseSyncService.syncOpportunity(updatedOpp);
 
     let distributionResult;
 

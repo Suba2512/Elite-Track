@@ -195,3 +195,92 @@ test('Client Supabase persistence never writes fabricated metrics and skips iden
   const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
   assert.equal(appSrc.includes('PROFILE_LOOKUP_TIMEOUT'), true);
 });
+
+test('Role separation: App.tsx mounts SuperAdminWorkspace for super_admin and PrincipalWorkspace strictly for principal', () => {
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
+  assert.equal(appSrc.includes("role === 'super_admin'") && appSrc.includes('<SuperAdminWorkspace'), true);
+  assert.equal(appSrc.includes("role === 'principal'") && appSrc.includes('<PrincipalWorkspace'), true);
+  assert.equal(appSrc.includes("role === 'principal' || role === 'super_admin'"), false);
+
+  const principalSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/PrincipalWorkspace.tsx'), 'utf8');
+  assert.equal(principalSrc.includes('super_admin'), false);
+
+  const superAdminSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/SuperAdminWorkspace.tsx'), 'utf8');
+  assert.equal(superAdminSrc.includes('WhatsApp Delivered'), true);
+  assert.equal(superAdminSrc.includes('17/17 WhatsApp Linked'), false);
+  assert.equal(superAdminSrc.includes("'WhatsApp Delivered': 16"), false);
+  assert.equal(superAdminSrc.includes('api.adminGetOverview'), true);
+});
+
+test('Frontend fetchAllStudents avoids unnecessary personal email and phone PII exposure', () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/supabaseDataService.ts'), 'utf8');
+  const fnStart = src.indexOf('export async function fetchAllStudents(');
+  const fnEnd = src.indexOf('export async function fetchStudentMentorContact', fnStart);
+  const fetchAllStudentsSrc = src
+    .slice(fnStart, fnEnd)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+
+  assert.equal(fetchAllStudentsSrc.includes("select('*, coding_profiles(*)')"), false);
+  assert.equal(fetchAllStudentsSrc.includes('phone_number'), false);
+  assert.equal(fetchAllStudentsSrc.includes('whatsapp_opt_in'), false);
+  assert.equal(fetchAllStudentsSrc.includes('id, full_name, roll_no, department'), true);
+});
+
+test('Migration 20261208_super_admin_governance.sql and rollback are non-destructive and protect super_admin', () => {
+  const migPath = path.join(REPO_ROOT, 'supabase/migrations/20261208_super_admin_governance.sql');
+  const rbPath = path.join(REPO_ROOT, 'supabase/rollback_20261208_super_admin_governance.sql');
+  const migSql = fs.readFileSync(migPath, 'utf8');
+  const rbSql = fs.readFileSync(rbPath, 'utf8');
+  const migCode = migSql.replace(/--.*$/gm, '');
+
+  assert.equal(/DROP\s+TABLE/i.test(migCode), false);
+  assert.equal(migSql.includes('ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE'), true);
+  assert.equal(migSql.includes("OLD.role = 'super_admin'"), true);
+  assert.equal(migSql.includes('admin_set_account_active'), true);
+  assert.equal(rbSql.includes('DROP FUNCTION IF EXISTS public.admin_set_account_active'), true);
+  assert.equal(rbSql.includes('DROP COLUMN IF EXISTS is_active'), true);
+});
+
+test('Step 2 cleanup: legacy AdminViews.tsx removed, Faculty uses on-demand contact lookup, Student totals exclude self-reported stats', () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/components/AdminViews.tsx')), false);
+
+  const mentorSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/MentorWorkspace.tsx'), 'utf8');
+  assert.equal(mentorSrc.includes('fetchStudentMentorContact'), true);
+
+  const studentSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/StudentPrimaryViews.tsx'), 'utf8');
+  assert.equal(
+    studentSrc.includes("student.platforms.filter((p) => p.verificationType === 'Auto-verified')"),
+    true
+  );
+  assert.equal(
+    studentSrc.includes("nextPlatforms.filter((p) => p.verificationType === 'Auto-verified')"),
+    true
+  );
+});
+
+test('Step 3 cleanup: HOD scopes leaderboard & directives to own department, Principal uses clean non-PII roster', () => {
+  const hodSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/HodWorkspace.tsx'), 'utf8');
+  assert.equal(hodSrc.includes('students={branchStudents}'), true);
+  assert.equal(hodSrc.includes('const deptCommands = commands.filter'), true);
+
+  const principalSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/PrincipalWorkspace.tsx'), 'utf8');
+  assert.equal(principalSrc.includes('{s.email}'), false);
+  assert.equal(principalSrc.includes('Kalidasa Murugavel'), false);
+});
+
+test('Migration 20261208_obj3_postgres_sync.sql and rollback are non-destructive and complete', () => {
+  const migPath = path.join(REPO_ROOT, 'supabase/migrations/20261208_obj3_postgres_sync.sql');
+  const rbPath = path.join(REPO_ROOT, 'supabase/rollback_20261208_obj3_postgres_sync.sql');
+  const migSql = fs.readFileSync(migPath, 'utf8');
+  const rbSql = fs.readFileSync(rbPath, 'utf8');
+  const migCode = migSql.replace(/--.*$/gm, '');
+
+  assert.equal(/DROP\s+TABLE/i.test(migCode), false);
+  assert.equal(migSql.includes('idx_opportunities_external_key'), true);
+  assert.equal(migSql.includes('CREATE TABLE IF NOT EXISTS public.discovery_sources'), true);
+  assert.equal(migSql.includes('CREATE TABLE IF NOT EXISTS public.discovery_runs'), true);
+  assert.equal(migSql.includes('CREATE TABLE IF NOT EXISTS public.obj3_notification_logs'), true);
+  assert.equal(rbSql.includes('DROP TABLE IF EXISTS public.obj3_notification_logs'), true);
+  assert.equal(rbSql.includes('DROP COLUMN IF EXISTS external_key'), true);
+});

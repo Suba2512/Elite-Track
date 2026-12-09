@@ -8,9 +8,15 @@ export class JobScheduler {
   private static timers: NodeJS.Timeout[] = [];
   private static isDiscoveryRunning = false;
   private static isReminderRunning = false;
+  private static schedulerStartedAt: string | null = null;
+  private static lastDiscoveryRunAt: string | null = null;
+  private static lastDiscoveryDurationMs: number | null = null;
+  private static lastDiscoveryError: string | null = null;
+  private static lastReminderRunAt: string | null = null;
 
   static startAllJobs(): void {
     console.log('[JobScheduler] Initializing automated background schedules...');
+    this.schedulerStartedAt = new Date().toISOString();
 
     // 0. Expire any stale past-deadline opportunities immediately on startup
     this.expireStaleOpportunities();
@@ -82,10 +88,15 @@ export class JobScheduler {
     try {
       console.log(`[JobScheduler] Starting scheduled discovery (${categoryFilter || 'all'})...`);
       const summary = await this.discoveryEngine.runDiscovery();
+      this.lastDiscoveryRunAt = new Date().toISOString();
+      this.lastDiscoveryDurationMs = summary.durationMs;
+      this.lastDiscoveryError = summary.errors.length > 0 ? summary.errors.join('; ') : null;
       console.log(
         `[JobScheduler] Scheduled discovery completed: found=${summary.totalFound}, created=${summary.totalCreated}, updated=${summary.totalUpdated}, duration=${summary.durationMs}ms`
       );
-    } catch (err) {
+    } catch (err: any) {
+      this.lastDiscoveryRunAt = new Date().toISOString();
+      this.lastDiscoveryError = err?.message || 'Discovery job execution error';
       console.error('[JobScheduler] Error during scheduled discovery:', err);
     } finally {
       this.isDiscoveryRunning = false;
@@ -97,6 +108,7 @@ export class JobScheduler {
     this.isReminderRunning = true;
     try {
       const res = await ReminderScheduler.processDueReminders();
+      this.lastReminderRunAt = new Date().toISOString();
       if (res.processedCount > 0) {
         console.log(`[JobScheduler] Processed ${res.processedCount} due reminders.`);
       }
@@ -105,5 +117,23 @@ export class JobScheduler {
     } finally {
       this.isReminderRunning = false;
     }
+  }
+
+  static getStatus() {
+    return {
+      startedAt: this.schedulerStartedAt,
+      activeTimers: this.timers.length,
+      isDiscoveryRunning: this.isDiscoveryRunning,
+      isReminderRunning: this.isReminderRunning,
+      lastDiscoveryRunAt: this.lastDiscoveryRunAt,
+      lastDiscoveryDurationMs: this.lastDiscoveryDurationMs,
+      lastDiscoveryError: this.lastDiscoveryError,
+      lastReminderRunAt: this.lastReminderRunAt,
+      intervalsMinutes: {
+        hackathons: ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES,
+        contests: ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES,
+        reminders: Math.min(ENV.REMINDERS_INTERVAL_MINUTES, 15),
+      },
+    };
   }
 }

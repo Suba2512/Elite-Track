@@ -38,6 +38,8 @@ export class CodeforcesAdapter extends SourceAdapter {
 
   async fetchEvents(): Promise<SourceFetchResult> {
     const startTime = Date.now();
+    let usedCache = false;
+    let attempts = 0;
     try {
       let rawContests: CodeforcesContestRaw[] = [];
 
@@ -47,20 +49,25 @@ export class CodeforcesAdapter extends SourceAdapter {
         Date.now() - CodeforcesAdapter.cache.timestamp < CodeforcesAdapter.CACHE_TTL_MS
       ) {
         rawContests = CodeforcesAdapter.cache.data;
+        usedCache = true;
       } else {
-        const response = await fetch('https://codeforces.com/api/contest.list?gym=false', {
-          headers: {
-            'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
-            Accept: 'application/json',
+        const result = await this.fetchWithRetry(
+          'https://codeforces.com/api/contest.list?gym=false',
+          {
+            headers: {
+              'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
+              Accept: 'application/json',
+            },
           },
-          signal: this.createTimeoutSignal(8000),
-        });
+          { timeoutMs: 8000, maxRetries: 2, baseDelayMs: 120 }
+        );
+        attempts = result.attempts;
 
-        if (!response.ok) {
-          throw new Error(`Codeforces API responded with HTTP ${response.status}`);
+        if (!result.response.ok) {
+          throw new Error(`Codeforces API responded with HTTP ${result.response.status}`);
         }
 
-        const data = (await response.json()) as CodeforcesApiResponse;
+        const data = (await result.response.json()) as CodeforcesApiResponse;
         if (data.status !== 'OK' || !Array.isArray(data.result)) {
           throw new Error(`Codeforces API error: ${data.comment || 'Unknown response format'}`);
         }
@@ -143,6 +150,9 @@ export class CodeforcesAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'success',
+        fetchMode: usedCache ? 'cached_live' : 'live_api',
+        isFallback: false,
+        attempts: usedCache ? 0 : attempts || 1,
         events,
         durationMs: Date.now() - startTime,
       };
@@ -242,6 +252,9 @@ export class CodeforcesAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'partial',
+        fetchMode: 'fallback_curated',
+        isFallback: true,
+        attempts: attempts || 1,
         events: fallbackEvents,
         error: err.message,
         durationMs: Date.now() - startTime,

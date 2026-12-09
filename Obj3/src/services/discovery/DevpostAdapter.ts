@@ -37,25 +37,35 @@ export class DevpostAdapter extends SourceAdapter {
     try {
       let rawList: any[] = [];
       let fetchSucceeded = false;
+      let fetchErrorMsg: string | undefined;
+      let attempts = 0;
 
       try {
-        const response = await fetch('https://devpost.com/api/hackathons?challenge_type[]=online&sort_by=Recently+Added', {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 EliteTrackBot/1.0',
-            Accept: 'application/json',
+        const result = await this.fetchWithRetry(
+          'https://devpost.com/api/hackathons?challenge_type[]=online&sort_by=Recently+Added',
+          {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 EliteTrackBot/1.0',
+              Accept: 'application/json',
+            },
           },
-          signal: this.createTimeoutSignal(8000),
-        });
+          { timeoutMs: 8000, maxRetries: 2, baseDelayMs: 120 }
+        );
+        attempts = result.attempts;
 
-        if (response.ok) {
-          const json = (await response.json()) as any;
+        if (result.response.ok) {
+          const json = (await result.response.json()) as any;
           if (Array.isArray(json.hackathons)) {
             rawList = json.hackathons;
             fetchSucceeded = true;
+          } else {
+            fetchErrorMsg = 'Devpost API response missing hackathons array';
           }
+        } else {
+          fetchErrorMsg = `Devpost API returned HTTP ${result.response.status}`;
         }
-      } catch {
-        // Fallback to verified company listings
+      } catch (err: any) {
+        fetchErrorMsg = err?.message || 'Devpost network request failed';
       }
 
       if (!fetchSucceeded || rawList.length === 0) {
@@ -144,6 +154,10 @@ export class DevpostAdapter extends SourceAdapter {
           sourceId: this.sourceId,
           platform: this.platform,
           status: 'partial',
+          fetchMode: 'fallback_curated',
+          isFallback: true,
+          attempts: attempts || 1,
+          error: fetchErrorMsg || 'Live Devpost API returned zero open listings; serving curated fallback records.',
           events: curatedDevpostEvents,
           durationMs: Date.now() - startTime,
         };
@@ -205,6 +219,9 @@ export class DevpostAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'success',
+        fetchMode: 'live_api',
+        isFallback: false,
+        attempts: attempts || 1,
         events,
         durationMs: Date.now() - startTime,
       };

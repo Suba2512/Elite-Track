@@ -67,6 +67,15 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
     matchesBatchAndForum(s, selectedBatch, selectedForum)
   );
 
+  // Strictly scope visible directives to institutional ('all') or this HOD's department
+  const deptCommands = commands.filter(
+    (c) =>
+      c.targetType === 'all' ||
+      !c.targetDepartment ||
+      normalizeDept(c.targetDepartment) === targetDeptNorm ||
+      c.targetDepartment.toLowerCase() === department.toLowerCase()
+  );
+
   const filteredDeptStudents = deptStudents.filter(
     (s) =>
       s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -100,7 +109,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
         <button
           type="button"
           onClick={() => {
-            exportConsolidatedBatchWorkbook(deptStudents, commands, {
+            exportConsolidatedBatchWorkbook(deptStudents, deptCommands, {
               batchYear: selectedBatch,
               forumName: selectedForum,
               department,
@@ -125,7 +134,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
           { id: 'leaderboard' as const, label: 'Branch Leaderboard' },
           { id: 'cohort' as const, label: `Branch Students (${deptStudents.length})` },
           { id: 'faculty' as const, label: 'Faculty & Mentors Oversight' },
-          { id: 'directives' as const, label: `Department Directives (${commands.length})` },
+          { id: 'directives' as const, label: `Department Directives (${deptCommands.length})` },
           { id: 'reports' as const, label: 'Analytics & Placement Readiness' },
         ].map((tab) => (
           <button
@@ -183,7 +192,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
             <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs font-semibold text-slate-500">Active Directives</span>
               <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
-                {commands.length}
+                {deptCommands.length}
               </p>
               <span className="text-[11px] text-slate-400 mt-0.5 block">Assigned milestones</span>
             </div>
@@ -225,8 +234,8 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
       {/* TAB: BRANCH LEADERBOARD */}
       {activeTab === 'leaderboard' && (
         <BatchLeaderboardView
-          students={students}
-          commands={commands}
+          students={branchStudents}
+          commands={deptCommands}
           defaultDepartment={department}
           defaultBatchYear={selectedBatch}
           defaultForumName={selectedForum}
@@ -270,7 +279,11 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredDeptStudents.map((st) => (
-                    <tr key={st.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/40">
+                    <tr
+                      key={st.id}
+                      onClick={() => setSelectedStudent(st)}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
+                    >
                       <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-white">
                         {st.name}
                       </td>
@@ -337,7 +350,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
             Directives Assigned to {department}
           </h2>
 
-          {commands.length === 0 ? (
+          {deptCommands.length === 0 ? (
             <EmptyState
               icon={BookOpen}
               title="No Department Directives"
@@ -345,7 +358,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {commands.map((cmd) => (
+              {deptCommands.map((cmd) => (
                 <div key={cmd.id} className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
                   <h3 className="font-bold text-xs text-slate-900 dark:text-white">{cmd.title}</h3>
                   <p className="text-xs text-slate-500 line-clamp-2">{cmd.description}</p>

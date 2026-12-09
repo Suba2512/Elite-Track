@@ -5,6 +5,7 @@ import { authMiddleware, TokenVerifier } from './middleware/authMiddleware.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { createRateLimiter, securityHeaders } from './middleware/securityMiddleware.js';
+import { AdminDataStore, createAdminRouter } from './routes/adminRoutes.js';
 import { authRouter } from './routes/authRoutes.js';
 import { CodingMetricsPersister, CodingSyncFetcher, TargetStudentResolver, codingRouter, createCodingRouter } from './routes/codingRoutes.js';
 import { discoveryRouter } from './routes/discoveryRoutes.js';
@@ -12,6 +13,7 @@ import { notificationRouter } from './routes/notificationRoutes.js';
 import { opportunityRouter } from './routes/opportunityRoutes.js';
 import { studentRouter } from './routes/studentRoutes.js';
 import { whatsappRouter } from './routes/whatsappRoutes.js';
+import { DiscoveryEngine } from './services/discovery/DiscoveryEngine.js';
 
 export interface AppSecurityOptions {
   tokenVerifier?: TokenVerifier;
@@ -19,6 +21,8 @@ export interface AppSecurityOptions {
   codingFetcher?: CodingSyncFetcher;
   codingPersister?: CodingMetricsPersister;
   codingTargetResolver?: TargetStudentResolver;
+  adminStore?: AdminDataStore;
+  discoveryEngine?: DiscoveryEngine;
 }
 
 export interface RawBodyRequest extends Request {
@@ -112,6 +116,13 @@ export function createApp(options: AppSecurityOptions = {}) {
   application.use('/api/student', studentRouter);
   application.use('/api/notifications', notificationRouter);
   application.use('/api/auth', authRouter);
+  application.use(
+    '/api/admin',
+    createAdminRouter({
+      store: options.adminStore,
+      discoveryEngine: options.discoveryEngine,
+    })
+  );
   application.use(
     '/api/coding',
     options.codingFetcher || options.codingPersister || options.codingTargetResolver

@@ -98,7 +98,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     student.weeklyCurrentSolved,
     student.weeklyTargetSolved
   );
-  const totalSolved = calculateTotalSolvedAcrossPlatforms(student.platforms);
+  const totalSolved = calculateTotalSolvedAcrossPlatforms(
+    student.platforms.filter((p) => p.verificationType === 'Auto-verified')
+  );
   const nowMs = Date.now();
   const approvedOpportunities = opportunities.filter((o) => {
     if (o.pipelineStage !== 'Approved') return false;
@@ -237,7 +239,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     onUpdateStudent({
       ...student,
       platforms: nextPlatforms,
-      totalSolved: calculateTotalSolvedAcrossPlatforms(nextPlatforms),
+      totalSolved: calculateTotalSolvedAcrossPlatforms(
+        nextPlatforms.filter((p) => p.verificationType === 'Auto-verified')
+      ),
     });
     setNewPlatformName('');
     setNewPlatformHandle('');

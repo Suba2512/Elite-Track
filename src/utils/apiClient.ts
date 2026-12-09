@@ -406,4 +406,156 @@ export const api = {
       };
     }
   },
+
+  // ===========================================================================
+  // SUPER ADMIN API CLIENT (/api/admin/* — Strictly verified Super Admin JWT)
+  // ===========================================================================
+
+  async adminRequest<T = any>(
+    path: string,
+    options: { method?: string; body?: any } = {}
+  ): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
+    try {
+      const headers = await getAuthHeaders(
+        options.body !== undefined ? { 'Content-Type': 'application/json' } : {}
+      );
+      const res = await fetch(`${API_BASE}/admin${path}`, {
+        method: options.method || 'GET',
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          error: json?.error || `Request failed (HTTP ${res.status})`,
+        };
+      }
+      return { ok: true, status: res.status, data: json as T };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 0,
+        error: err?.message || 'Obj3 Super Admin API unreachable',
+      };
+    }
+  },
+
+  adminGetOverview() {
+    return this.adminRequest<any>('/overview');
+  },
+
+  adminGetUsers(filters?: { search?: string; role?: string; department?: string; status?: string }) {
+    const params = new URLSearchParams();
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.role && filters.role !== 'All') params.set('role', filters.role);
+    if (filters?.department && filters.department !== 'All') params.set('department', filters.department);
+    if (filters?.status && filters.status !== 'All') params.set('status', filters.status);
+    const qs = params.toString();
+    return this.adminRequest<any>(`/users${qs ? `?${qs}` : ''}`);
+  },
+
+  adminGetUserDetail(userId: string) {
+    return this.adminRequest<any>(`/users/${encodeURIComponent(userId)}`);
+  },
+
+  adminGetApprovals() {
+    return this.adminRequest<any>('/approvals');
+  },
+
+  adminUpsertApproval(payload: {
+    email: string;
+    role: 'student' | 'faculty' | 'hod' | 'principal';
+    department?: string;
+    batch_year?: string;
+    forum_name?: string;
+    notes?: string;
+  }) {
+    return this.adminRequest<any>('/approvals', { method: 'POST', body: payload });
+  },
+
+  adminRevokeApproval(email: string) {
+    return this.adminRequest<any>('/approvals', { method: 'DELETE', body: { email } });
+  },
+
+  adminUpdateUserRole(
+    userId: string,
+    role: 'student' | 'faculty' | 'hod' | 'principal',
+    department?: string
+  ) {
+    return this.adminRequest<any>(`/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: { role, department },
+    });
+  },
+
+  adminSetUserStatus(userId: string, isActive: boolean, reason?: string) {
+    return this.adminRequest<any>(`/users/${encodeURIComponent(userId)}/status`, {
+      method: 'PATCH',
+      body: { isActive, reason },
+    });
+  },
+
+  adminGetCohorts() {
+    return this.adminRequest<any>('/cohorts');
+  },
+
+  adminCreateCohort(payload: {
+    name: string;
+    batch_year: string;
+    forum_name: string;
+    department_scope?: string;
+  }) {
+    return this.adminRequest<any>('/cohorts', { method: 'POST', body: payload });
+  },
+
+  adminToggleCohort(cohortId: string, isActive: boolean) {
+    return this.adminRequest<any>(`/cohorts/${encodeURIComponent(cohortId)}`, {
+      method: 'PATCH',
+      body: { isActive },
+    });
+  },
+
+  adminGetAuditLogs() {
+    return this.adminRequest<any>('/audit-logs');
+  },
+
+  adminGetOpportunities(filters?: { stage?: string; status?: string; search?: string }) {
+    const params = new URLSearchParams();
+    if (filters?.stage && filters.stage !== 'All') params.set('stage', filters.stage);
+    if (filters?.status && filters.status !== 'All') params.set('status', filters.status);
+    if (filters?.search) params.set('search', filters.search);
+    const qs = params.toString();
+    return this.adminRequest<any>(`/opportunities${qs ? `?${qs}` : ''}`);
+  },
+
+  adminRunDiscovery(sourceId?: string) {
+    return this.adminRequest<any>('/discovery/run', { method: 'POST', body: { sourceId } });
+  },
+
+  adminToggleSource(sourceId: string, enabled: boolean) {
+    return this.adminRequest<any>(`/discovery/sources/${encodeURIComponent(sourceId)}`, {
+      method: 'PATCH',
+      body: { enabled },
+    });
+  },
+
+  adminGetNotifications(filters?: { status?: string; channel?: string }) {
+    const params = new URLSearchParams();
+    if (filters?.status && filters.status !== 'All') params.set('status', filters.status);
+    if (filters?.channel && filters.channel !== 'All') params.set('channel', filters.channel);
+    const qs = params.toString();
+    return this.adminRequest<any>(`/notifications${qs ? `?${qs}` : ''}`);
+  },
+
+  adminRetryNotification(notificationId: string) {
+    return this.adminRequest<any>(`/notifications/${encodeURIComponent(notificationId)}/retry`, {
+      method: 'POST',
+    });
+  },
+
+  adminGetSystemHealth() {
+    return this.adminRequest<any>('/system-health');
+  },
 };

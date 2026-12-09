@@ -7,6 +7,7 @@ import {
   PipelineStage,
 } from '../../models/types.js';
 import { DuplicateDetector } from '../deduplication/DuplicateDetector.js';
+import { SupabaseSyncService } from '../sync/SupabaseSyncService.js';
 import { VerificationEngine } from '../verification/VerificationEngine.js';
 import { CodeChefAdapter } from './CodeChefAdapter.js';
 import { CodeforcesAdapter } from './CodeforcesAdapter.js';
@@ -99,10 +100,17 @@ export class DiscoveryEngine {
           sourceId: source.id,
           platform: adapter.platform,
           status: 'failed',
+          fetchMode: 'failed',
+          isFallback: false,
           events: [],
           error: err.message || 'Unknown adapter execution error',
           durationMs: 0,
         };
+      }
+
+      // Guardrail: never allow static fallback results to masquerade as live 'success'
+      if (fetchResult.isFallback && fetchResult.status === 'success') {
+        fetchResult.status = 'partial';
       }
 
       resultsBySource.push(fetchResult);
@@ -122,11 +130,16 @@ export class DiscoveryEngine {
           // 2. Verification check
           const verifResult = VerificationEngine.verifyEvent(event);
 
-          // 3. Check if exact external ID already exists in DB
+          // Skip inserting brand-new expired/completed records as upcoming opportunities
           const existing = queryOne<OpportunityRecord>(
             'SELECT * FROM opportunities WHERE platform = ? AND external_id = ?',
             [event.platform, event.externalId]
           );
+          if (!existing && (verifResult.eventStatus === 'Expired' || verifResult.eventStatus === 'Completed' || verifResult.evidence.isExpired)) {
+            continue;
+          }
+
+          // 3. Persist new or refresh existing opportunity metadata
 
           const eventNow = new Date().toISOString();
 
@@ -198,6 +211,10 @@ export class DiscoveryEngine {
 
             sourceUpdated++;
             totalUpdated++;
+            const refreshedOpp = queryOne<OpportunityRecord>('SELECT * FROM opportunities WHERE id = ?', [existing.id]);
+            if (refreshedOpp) {
+              void SupabaseSyncService.syncOpportunity(refreshedOpp);
+            }
           } else {
             // CRITICAL BUSINESS RULE: Newly discovered opportunities start in 'Fetched' approval_status,
             // EXCEPT verified competitive programming contests (Codeforces, LeetCode, CodeChef, CodeGalatta),
@@ -295,6 +312,10 @@ export class DiscoveryEngine {
 
             sourceCreated++;
             totalCreated++;
+            const insertedOpp = queryOne<OpportunityRecord>('SELECT * FROM opportunities WHERE id = ?', [newOppId]);
+            if (insertedOpp) {
+              void SupabaseSyncService.syncOpportunity(insertedOpp);
+            }
           }
         } catch (itemErr: any) {
           console.error(`[DiscoveryEngine] Error processing event ${event.title}:`, itemErr);
@@ -302,8 +323,27 @@ export class DiscoveryEngine {
         }
       }
 
-      // Update discovery run record and source status
+      // Update discovery run record and source status honestly:
+      // NEVER update last_successful_fetch when fallback/partial or failed data was returned!
       const completedIso = new Date().toISOString();
+      const isGenuineLiveSuccess = fetchResult.status === 'success' && !fetchResult.isFallback;
+      const nextIntegrationStatus =
+        fetchResult.fetchMode === 'unsupported_static'
+          ? 'Unsupported'
+          : isGenuineLiveSuccess
+          ? 'Active'
+          : 'Temporarily unavailable';
+
+      const recordedError = fetchResult.error
+        ? fetchResult.fetchMode
+          ? `[${fetchResult.fetchMode}] ${fetchResult.error}`
+          : fetchResult.error
+        : isGenuineLiveSuccess
+        ? null
+        : fetchResult.fetchMode === 'fallback_curated'
+        ? '[fallback_curated] Served curated fallback events because live fetch did not complete.'
+        : null;
+
       execute(
         `UPDATE discovery_runs SET
            status = ?,
@@ -319,24 +359,40 @@ export class DiscoveryEngine {
           fetchResult.events.length,
           sourceCreated,
           sourceUpdated,
-          fetchResult.error || null,
+          recordedError,
           runDbId,
         ]
       );
 
       execute(
         `UPDATE opportunity_sources SET
+           integration_status = ?,
            last_successful_fetch = ?,
            last_fetch_error = ?,
            updated_at = ?
          WHERE id = ?`,
         [
-          fetchResult.status === 'success' || fetchResult.status === 'partial' ? completedIso : source.last_successful_fetch,
-          fetchResult.error || null,
+          nextIntegrationStatus,
+          isGenuineLiveSuccess ? completedIso : source.last_successful_fetch,
+          recordedError,
           completedIso,
           source.id,
         ]
       );
+
+      void SupabaseSyncService.syncDiscoveryRunAndSource({
+        source,
+        runId: runDbId,
+        status: fetchResult.status,
+        startedAt: nowIso,
+        completedAt: completedIso,
+        eventsFound: fetchResult.events.length,
+        eventsCreated: sourceCreated,
+        eventsUpdated: sourceUpdated,
+        errors: recordedError,
+        lastSuccessfulFetch: isGenuineLiveSuccess ? completedIso : source.last_successful_fetch,
+        integrationStatus: nextIntegrationStatus,
+      });
     }
 
     return {
@@ -392,12 +448,12 @@ export class DiscoveryEngine {
     const rawSources = queryAll<OpportunitySourceRecord>('SELECT * FROM opportunity_sources ORDER BY name ASC');
 
     const FETCHING_METHODS: Record<string, string> = {
-      'src-devpost': 'Permitted Public Listing Extraction & RSS / JSON endpoints',
-      'src-mycareernet': 'Public Contests Listing Inspection & Corporate Challenge Extraction',
+      'src-devpost': 'Public JSON API (https://devpost.com/api/hackathons) + Curated Fallback',
+      'src-mycareernet': 'Curated Corporate Reference Fallback (No Supported Public API)',
       'src-codeforces': 'Official Codeforces API (https://codeforces.com/api/contest.list)',
-      'src-codechef': 'Official Public Contests Page Extraction & Starters Feeds',
-      'src-leetcode': 'Official Public Contest Feed Extraction & Mentor Manual Fallback',
-      'src-codegalatta': 'Public Collegiate Challenge Listings & Mentor Manual Fallback',
+      'src-codechef': 'Public Contests JSON API (https://www.codechef.com/api/list/contests/all) + Fallback',
+      'src-leetcode': 'Public GraphQL Query (https://leetcode.com/graphql) + Schedule Fallback',
+      'src-codegalatta': 'Endpoint Probe (https://codegalatta.com/api/contests/upcoming) + Curated Fallback',
     };
 
     const SOURCE_PLATFORMS: Record<string, string> = {
@@ -441,9 +497,11 @@ export class DiscoveryEngine {
         source_type: s.source_type,
         base_url: s.base_url,
         fetching_method: FETCHING_METHODS[s.id] || 'Automated Public Adapter Extraction',
+        enabled: Boolean(s.enabled),
         integration_status: s.integration_status,
         last_fetch_attempt: srcLastRun?.started_at || null,
         last_successful_fetch: s.last_successful_fetch,
+        last_run_status: srcLastRun?.status || 'none',
         records_fetched: stats.total || srcLastRun?.events_found || 0,
         verified_records: stats.verified || 0,
         expired_records: stats.expired || 0,

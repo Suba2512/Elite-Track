@@ -26,7 +26,7 @@ import {
   User,
   AlertCircle,
 } from 'lucide-react';
-import { StudentRecord, MentorCommand, Opportunity, UserRole } from '../../types';
+import { StudentRecord, MentorCommand, Opportunity } from '../../types';
 import { EmptyState } from '../common/EmptyState';
 import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
@@ -45,7 +45,6 @@ import {
 
 interface PrincipalWorkspaceProps {
   principalName: string;
-  userRole?: UserRole;
   students: StudentRecord[];
   commands: MentorCommand[];
   opportunities: Opportunity[];
@@ -61,7 +60,6 @@ interface PrincipalWorkspaceProps {
 
 export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
   principalName,
-  userRole,
   students,
   commands,
   opportunities,
@@ -233,9 +231,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0A0A0E] text-amber-400 border border-amber-500/30">
-              {userRole === 'super_admin'
-                ? 'Institutional System Governance · Super Administrator'
-                : 'Institutional Governance · Office of the Principal'}
+              Institutional Governance · Office of the Principal
             </span>
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">National Engineering College</span>
@@ -244,15 +240,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
             Executive Performance & Placement Dashboard
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {userRole === 'super_admin' ? (
-              <>
-                Super Administrator: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Institutional System Administration & Unified Oversight across CSE, IT, and AI&DS departments.
-              </>
-            ) : (
-              <>
-                Principal: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
-              </>
-            )}
+            Principal: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
           </p>
         </div>
 
@@ -540,7 +528,9 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                           </div>
                           <div>
                             <p>{s.name}</p>
-                            <p className="text-[10px] text-slate-400 font-normal">{s.email}</p>
+                            <p className="text-[10px] text-slate-400 font-normal">
+                              {s.rollNo ? `Roll: ${s.rollNo}` : normalizeDept(s.department)}
+                            </p>
                           </div>
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">{s.rollNo || '—'}</td>
@@ -839,7 +829,9 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                           onClick={() => {
                             setMandateTargetOpp(opp);
                             setMandateDueDate(opp.deadline || '');
-                            setMandateInstructions(`Executive placement challenge mandated by Prof. Dr. K. Kalidasa Murugavel (Principal).\nRegistration link: ${opp.registrationUrl}`);
+                            setMandateInstructions(
+                              `Executive placement challenge mandated by ${principalName} (Principal).\nRegistration link: ${opp.registrationUrl}`
+                            );
                           }}
                           className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition-all shadow-sm cursor-pointer"
                         >

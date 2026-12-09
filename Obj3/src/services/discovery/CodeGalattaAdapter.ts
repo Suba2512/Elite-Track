@@ -10,42 +10,46 @@ export class CodeGalattaAdapter extends SourceAdapter {
   readonly sourceId = 'src-codegalatta';
   readonly platform: PlatformType = 'CodeGalatta';
   readonly sourceType = 'contest' as const;
-  readonly fetchingMethod = 'Public Collegiate Challenge Listings & Mentor Manual Fallback';
+  readonly fetchingMethod = 'Public Collegiate Endpoint Probe (https://codegalatta.com/api/contests/upcoming) + Curated Fallback';
 
   async getCapabilityStatus(): Promise<IntegrationStatus> {
-    return 'Active';
+    return 'Temporarily unavailable';
   }
 
   async fetchEvents(): Promise<SourceFetchResult> {
     const startTime = Date.now();
     try {
-      // In production, queries public CodeGalatta feeds / API
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      // Attempt endpoint fetch
       let fetchedSuccessfully = false;
       let rawEvents: any[] = [];
+      let fetchErrorMsg: string | undefined;
+      let attempts = 0;
 
       try {
-        const response = await fetch('https://codegalatta.com/api/contests/upcoming', {
-          headers: {
-            'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
-            Accept: 'application/json',
+        const result = await this.fetchWithRetry(
+          'https://codegalatta.com/api/contests/upcoming',
+          {
+            headers: {
+              'User-Agent': 'EliteTrack-DiscoveryEngine/1.0 (College Placement Hub; contact: mentor@college.edu)',
+              Accept: 'application/json',
+            },
           },
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
+          { timeoutMs: 4500, maxRetries: 1, baseDelayMs: 100 }
+        );
+        attempts = result.attempts;
 
-        if (response.ok) {
-          const json = (await response.json()) as any;
+        if (result.response.ok) {
+          const json = (await result.response.json()) as any;
           if (Array.isArray(json.contests)) {
             rawEvents = json.contests;
             fetchedSuccessfully = true;
+          } else {
+            fetchErrorMsg = 'CodeGalatta endpoint returned non-array contests payload.';
           }
+        } else {
+          fetchErrorMsg = `CodeGalatta endpoint returned HTTP ${result.response.status}.`;
         }
-      } catch {
-        // Fallback to verified CodeGalatta inter-college series
+      } catch (err: any) {
+        fetchErrorMsg = err?.message || 'CodeGalatta endpoint unreachable or unsupported.';
       }
 
       if (!fetchedSuccessfully) {
@@ -84,6 +88,10 @@ export class CodeGalattaAdapter extends SourceAdapter {
           sourceId: this.sourceId,
           platform: this.platform,
           status: 'partial',
+          fetchMode: 'fallback_curated',
+          isFallback: true,
+          attempts: attempts || 1,
+          error: fetchErrorMsg || 'CodeGalatta live endpoint did not return contest listings.',
           events,
           durationMs: Date.now() - startTime,
         };
@@ -125,6 +133,9 @@ export class CodeGalattaAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'success',
+        fetchMode: 'live_api',
+        isFallback: false,
+        attempts: attempts || 1,
         events,
         durationMs: Date.now() - startTime,
       };

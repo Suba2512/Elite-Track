@@ -428,9 +428,12 @@ export async function fetchAllStudents(
   if (!supabase) return [];
 
   try {
+    // Explicit non-sensitive field projection: exclude personal email, phone_number, and consent flags from general roster
     let query = supabase
       .from('profiles')
-      .select('*, coding_profiles(*)')
+      .select(
+        'id, full_name, roll_no, department, batch_year, forum_name, cohort_id, avatar_url, career_objective, academic_cgpa, updated_at, created_at, coding_profiles(id, student_id, platform, custom_platform_name, handle_or_url, total_solved, easy_solved, medium_solved, hard_solved, rating, global_rank, repos_count, verification_status, last_successful_sync_at)'
+      )
       .eq('role', 'student');
 
     const deptAliases = expandDepartmentAliases(department);
@@ -501,12 +504,12 @@ export async function fetchAllStudents(
         batchYear: normalizeBatchYear(r.batch_year, r.roll_no),
         forumName: r.forum_name || DEFAULT_FORUM_NAME,
         cohortId: r.cohort_id || undefined,
-        email: r.email,
+        email: '',
         avatarUrl: r.avatar_url || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80`,
         careerObjective: r.career_objective || '',
         academicCgpa: Number(r.academic_cgpa || 0),
-        whatsappNumber: r.phone_number || '',
-        whatsappConsent: r.whatsapp_opt_in ?? false,
+        whatsappNumber: '',
+        whatsappConsent: false,
         inAppNotifications: true,
         streakDays: 0,
         weeklyTargetSolved: 15,
@@ -529,6 +532,32 @@ export async function fetchAllStudents(
   } catch (err) {
     console.warn('[supabaseDataService] Error fetching all students:', err);
     return [];
+  }
+}
+
+/**
+ * Authorized on-demand single-student contact lookup for Faculty mentors.
+ * Only retrieves phone_number & opt-in flag when inspecting a single student dossier,
+ * avoiding bulk phone PII exposure in general rosters.
+ */
+export async function fetchStudentMentorContact(
+  studentId: string
+): Promise<{ whatsappNumber: string; whatsappConsent: boolean } | null> {
+  if (!supabase || !studentId) return null;
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('phone_number, whatsapp_opt_in')
+      .eq('id', studentId)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return {
+      whatsappNumber: data.phone_number || '',
+      whatsappConsent: Boolean(data.whatsapp_opt_in),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -789,8 +818,14 @@ export async function submitCommandReply(
  */
 function mapSupabaseOpportunityRecord(r: any, now: number = Date.now()): Opportunity {
   const rawStatus = String(r.status || 'approved').trim().toLowerCase();
+  const explicitStage = r.approval_stage;
   const pipelineStage: Opportunity['pipelineStage'] =
-    rawStatus === 'approved' || rawStatus === 'expired'
+    explicitStage === 'Fetched' ||
+    explicitStage === 'Verified' ||
+    explicitStage === 'Approved' ||
+    explicitStage === 'Rejected'
+      ? explicitStage
+      : rawStatus === 'approved' || rawStatus === 'expired'
       ? 'Approved'
       : rawStatus === 'verified'
       ? 'Verified'
@@ -803,7 +838,12 @@ function mapSupabaseOpportunityRecord(r: any, now: number = Date.now()): Opportu
   const daysLeft = hasValidDeadline
     ? Math.max(0, Math.ceil((deadlineMs - now) / (1000 * 60 * 60 * 24)))
     : 0;
-  const isExpired = rawStatus === 'expired' || (hasValidDeadline && deadlineMs < now);
+  const explicitEventStatus = r.event_status;
+  const isExpired =
+    rawStatus === 'expired' ||
+    explicitEventStatus === 'Expired' ||
+    explicitEventStatus === 'Completed' ||
+    (hasValidDeadline && deadlineMs < now);
 
   return {
     id: r.id,
@@ -820,7 +860,8 @@ function mapSupabaseOpportunityRecord(r: any, now: number = Date.now()): Opportu
     daysLeft: isExpired ? 0 : daysLeft,
     source: r.platform || r.source || 'Devpost',
     pipelineStage,
-    eventStatus: isExpired ? 'Expired' : 'Registration Open',
+    eventStatus: explicitEventStatus || (isExpired ? 'Expired' : 'Registration Open'),
+    contestRatingType: r.contest_rating_type || undefined,
     eligibility: r.eligibility || 'All engineering batches',
     prizeOrPerk: r.prize_or_perk || 'Certificate & Placement Opportunities',
     dates:

@@ -9,11 +9,11 @@ export class MyCareernetAdapter extends SourceAdapter {
   readonly sourceId = 'src-mycareernet';
   readonly platform: PlatformType = 'MyCareernet';
   readonly sourceType = 'hackathon' as const;
-  readonly fetchingMethod = 'Public Contests Listing Inspection & Corporate Challenge Extraction';
+  readonly fetchingMethod = 'Curated Corporate Reference Fallback (No Supported Public API)';
 
   async getCapabilityStatus(): Promise<IntegrationStatus> {
-    // Verified integration status: Active with compliant public corporate feeds
-    return 'Active';
+    // Documented limitation: mycareernet.com provides no public unauthenticated discovery API
+    return 'Unsupported';
   }
 
   async fetchEvents(): Promise<SourceFetchResult> {
@@ -107,7 +107,11 @@ export class MyCareernetAdapter extends SourceAdapter {
       return {
         sourceId: this.sourceId,
         platform: this.platform,
-        status: 'success',
+        status: 'partial',
+        fetchMode: 'unsupported_static',
+        isFallback: true,
+        attempts: 0,
+        error: 'MyCareernet does not provide a supported public API; serving curated reference items only.',
         events: corporateEvents,
         durationMs: Date.now() - startTime,
       };

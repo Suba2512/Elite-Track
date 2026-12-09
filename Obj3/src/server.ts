@@ -3,6 +3,7 @@ import { ENV } from './config/env.js';
 import { runMigrations } from './db/migrate.js';
 import { runSeeds } from './db/seed.js';
 import { JobScheduler } from './services/scheduler/JobScheduler.js';
+import { SupabaseSyncService } from './services/sync/SupabaseSyncService.js';
 
 async function bootstrap() {
   console.log('================================================================');
@@ -10,9 +11,10 @@ async function bootstrap() {
   console.log('================================================================');
 
   try {
-    // 1. Initialize DB and Seed baseline models
+    // 1. Initialize SQLite schema/seeds & hydrate authoritative records from Supabase PostgreSQL
     runMigrations();
     runSeeds();
+    await SupabaseSyncService.hydrateFromSupabase();
 
     // 2. Start background discovery and reminder scheduler
     JobScheduler.startAllJobs();

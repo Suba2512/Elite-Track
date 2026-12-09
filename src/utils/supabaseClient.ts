@@ -205,14 +205,29 @@ export async function resolveUserIdentity(user: User): Promise<{
 
   // 1. Query trusted database profile first (always authoritative when Supabase is configured)
   if (supabase) {
-    const { data: profile, error } = await supabase
+    let { data: profile, error } = await supabase
       .from('profiles')
-      .select('role, full_name, department, onboarding_completed')
+      .select('role, full_name, department, onboarding_completed, is_active')
       .eq('id', user.id)
       .maybeSingle();
 
+    // Compatibility fallback if column probe errors before migration
+    if (error && error.message?.toLowerCase().includes('is_active')) {
+      const fallback = await supabase
+        .from('profiles')
+        .select('role, full_name, department, onboarding_completed')
+        .eq('id', user.id)
+        .maybeSingle();
+      profile = fallback.data ? { ...fallback.data, is_active: true } : null;
+      error = fallback.error;
+    }
+
     if (error) {
       throw new Error(`Profile verification query failed: ${error.message}`);
+    }
+
+    if (profile && (profile as any).is_active === false) {
+      throw new Error('ACCOUNT_DEACTIVATED');
     }
 
     if (profile && profile.role) {

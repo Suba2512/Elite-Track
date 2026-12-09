@@ -30,6 +30,7 @@ import { isOpportunityExpired } from '../../utils/opportunitySync';
 import {
   createMentorDirective,
   fetchPendingAchievements,
+  fetchStudentMentorContact,
   PendingAchievementRecord,
   updateOpportunityApprovalInDb,
   verifyAchievementInDb,
@@ -71,6 +72,31 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
   const [selectedForum, setSelectedForum] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
+  const [selectedStudentContact, setSelectedStudentContact] = useState<{
+    whatsappNumber: string;
+    whatsappConsent: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedStudent) {
+      setSelectedStudentContact(null);
+      return;
+    }
+    if (selectedStudent.whatsappNumber) {
+      setSelectedStudentContact({
+        whatsappNumber: selectedStudent.whatsappNumber,
+        whatsappConsent: Boolean(selectedStudent.whatsappConsent),
+      });
+      return;
+    }
+    fetchStudentMentorContact(selectedStudent.id).then((contact) => {
+      if (active) setSelectedStudentContact(contact);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedStudent]);
 
   // New Directive modal / form state
   const [showNewDirectiveModal, setShowNewDirectiveModal] = useState(false);
@@ -884,9 +910,9 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                   <span>Assign Individual Directive</span>
                 </button>
 
-                {selectedStudent.whatsappNumber && (
+                {selectedStudentContact?.whatsappNumber ? (
                   <a
-                    href={`https://wa.me/91${selectedStudent.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${selectedStudent.name},\nThis is ${mentorName} from NEC Placement Cell regarding your coding progress.`)}`}
+                    href={`https://wa.me/91${selectedStudentContact.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${selectedStudent.name},\nThis is ${mentorName} from NEC Placement Cell regarding your coding progress.`)}`}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
@@ -894,6 +920,10 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>WhatsApp</span>
                   </a>
+                ) : (
+                  <span className="text-[11px] text-slate-400 italic px-2">
+                    WhatsApp number not shared / unavailable
+                  </span>
                 )}
               </div>
 
