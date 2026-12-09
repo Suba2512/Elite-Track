@@ -31,6 +31,10 @@ import {
 import {
   AchievementItem,
   ActivityNotification,
+  AssessmentParticipant,
+  AssessmentRecord,
+  AssessmentResult,
+  AssessmentScoringPolicy,
   CommandStatus,
   MentorCommand,
   Opportunity,
@@ -40,6 +44,7 @@ import {
   PersistentContest,
   UserRole,
 } from '../types';
+import { StudentAssessmentsView } from './assessments/StudentAssessmentsView';
 import { filterOpportunities } from '../utils/logic';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 import { api } from '../utils/apiClient';
@@ -71,6 +76,11 @@ interface StudentSecondaryViewsProps {
   onMandateOpportunity?: (opp: Opportunity, targetDept: string, cutoffDate: string, instructions: string) => void;
   onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
   onTriggerSystemState: (state: SystemStateScreen) => void;
+  allStudents?: StudentRecord[];
+  assessments?: AssessmentRecord[];
+  assessmentParticipants?: AssessmentParticipant[];
+  assessmentResults?: AssessmentResult[];
+  scoringPolicies?: AssessmentScoringPolicy[];
 }
 
 export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
@@ -100,6 +110,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   onLogout,
   onTriggerToast,
   onTriggerSystemState,
+  allStudents = [],
+  assessments = [],
+  assessmentParticipants = [],
+  assessmentResults = [],
+  scoringPolicies = [],
 }) => {
   // Commands state
   const [commandTab, setCommandTab] = useState<'active' | 'history'>('active');
@@ -2702,6 +2717,22 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           </div>
         </div>
       </div>
+    );
+  }
+
+  // ============================================================================
+  // 9B. ELITE SQUAD ASSESSMENTS & LEADERBOARDS
+  // ============================================================================
+  if (activeTab === 'assessments') {
+    return (
+      <StudentAssessmentsView
+        student={student}
+        allStudents={allStudents.length > 0 ? allStudents : [student]}
+        assessments={assessments}
+        participants={assessmentParticipants}
+        results={assessmentResults}
+        scoringPolicies={scoringPolicies}
+      />
     );
   }
 

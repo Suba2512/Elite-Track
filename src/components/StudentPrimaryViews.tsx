@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 import {
   AchievementItem,
+  AssessmentParticipant,
+  AssessmentRecord,
+  AssessmentResult,
   CodingPlatformProfile,
   MentorCommand,
   Opportunity,
@@ -26,6 +29,7 @@ import {
   StudentTab,
   SystemStateScreen,
 } from '../types';
+import { buildStudentAssessmentHistory } from '../utils/assessmentLogic';
 import {
   calculateProgressPercentage,
   calculateTotalSolvedAcrossPlatforms,
@@ -55,6 +59,10 @@ interface StudentPrimaryViewsProps {
   onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
   onTriggerSystemState: (state: SystemStateScreen) => void;
   isSkeletonMode: boolean;
+  allStudents?: StudentRecord[];
+  assessments?: AssessmentRecord[];
+  assessmentParticipants?: AssessmentParticipant[];
+  assessmentResults?: AssessmentResult[];
 }
 
 export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
@@ -71,6 +79,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   onTriggerToast,
   onTriggerSystemState,
   isSkeletonMode,
+  allStudents = [],
+  assessments = [],
+  assessmentParticipants = [],
+  assessmentResults = [],
 }) => {
   // Story modal state when tapping a platform story ring
   const [activeStoryPlatform, setActiveStoryPlatform] = useState<CodingPlatformProfile | null>(
@@ -810,6 +822,70 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             })
           }
         />
+
+        {/* Chronological Assessment Performance History */}
+        {(() => {
+          const assessmentHistory = buildStudentAssessmentHistory(
+            student.id,
+            assessments,
+            assessmentParticipants,
+            assessmentResults,
+            allStudents.length > 0 ? allStudents : [student],
+            'student'
+          );
+          return (
+            <section className="glass-card rounded-[28px] p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-lg font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
+                    Elite Squad Assessment History ({assessmentHistory.length})
+                  </h2>
+                  <p className="text-xs text-[#5C7C89]">
+                    Chronological coding, aptitude, and internal test ledger from persisted records
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('assessments')}
+                  className="text-xs font-semibold text-[#C9825B] hover:underline"
+                >
+                  Open Assessments &amp; Leaderboards →
+                </button>
+              </div>
+              {assessmentHistory.length === 0 ? (
+                <p className="text-xs text-[#5C7C89] py-3">
+                  No Elite Squad assessments have been recorded for your profile yet.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {assessmentHistory.slice(0, 5).map((item) => (
+                    <div
+                      key={item.assessmentId}
+                      className="p-3.5 rounded-2xl bg-white/60 dark:bg-white/5 border border-[#1F4959]/12 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div>
+                        <p className="text-sm font-bold text-[#1F4959] dark:text-[#F6F1E9]">{item.title}</p>
+                        <p className="text-[11px] text-[#5C7C89]">
+                          {item.date} · {item.category} · {item.platform}
+                        </p>
+                      </div>
+                      <div className="text-right font-mono-num text-xs">
+                        {item.resultsPublished && item.obtainedMarks !== null ? (
+                          <span className="font-bold text-[#0D9488]">
+                            {item.obtainedMarks}/{item.maxMarks} ({item.percentage}%)
+                            {item.rank ? ` · Rank #${item.rank}` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-[#5C7C89]">{item.participationState}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* Instagram Post-Style 3-Column Achievements Grid */}
         <section className="glass-card rounded-[28px] p-6">

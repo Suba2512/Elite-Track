@@ -42,6 +42,13 @@ import {
   getStudentForumName,
   matchesBatchAndForum,
 } from '../../utils/batchUtils';
+import {
+  AssessmentParticipant,
+  AssessmentRecord,
+  AssessmentResult,
+  AssessmentScoringPolicy,
+} from '../../types';
+import { AssessmentManagementSuite } from '../assessments/AssessmentManagementSuite';
 
 interface PrincipalWorkspaceProps {
   principalName: string;
@@ -56,6 +63,11 @@ interface PrincipalWorkspaceProps {
     instructions: string
   ) => Promise<void> | void;
   onTriggerToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
+  assessments?: AssessmentRecord[];
+  assessmentParticipants?: AssessmentParticipant[];
+  assessmentResults?: AssessmentResult[];
+  scoringPolicies?: AssessmentScoringPolicy[];
+  onRefreshAssessments?: () => Promise<void> | void;
 }
 
 export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
@@ -66,9 +78,14 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
   onRefreshData,
   onMandateOpportunity,
   onTriggerToast,
+  assessments = [],
+  assessmentParticipants = [],
+  assessmentResults = [],
+  scoringPolicies = [],
+  onRefreshAssessments,
 }) => {
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'leaderboard' | 'students' | 'departments' | 'placement' | 'governance' | 'opportunities' | 'reports'
+    'overview' | 'leaderboard' | 'students' | 'departments' | 'placement' | 'governance' | 'opportunities' | 'reports' | 'assessments'
   >('overview');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('All');
   const [selectedBatch, setSelectedBatch] = useState<string>('All');
@@ -290,6 +307,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           { id: 'governance' as const, label: `Directives (${commands.length})` },
           { id: 'opportunities' as const, label: `Opportunities (${opportunities.filter((o) => !isOpportunityExpired(o)).length})` },
           { id: 'reports' as const, label: 'Executive Reports' },
+          { id: 'assessments' as const, label: `Assessments (${assessments.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -929,6 +947,22 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB 9: INSTITUTIONAL ASSESSMENT GOVERNANCE */}
+      {activeTab === 'assessments' && (
+        <AssessmentManagementSuite
+          userRole={userRole || 'principal'}
+          students={students}
+          assessments={assessments}
+          participants={assessmentParticipants}
+          results={assessmentResults}
+          scoringPolicies={scoringPolicies}
+          onRefreshAssessments={onRefreshAssessments || onRefreshData || (() => {})}
+          onTriggerToast={(msg, t) =>
+            onTriggerToast(t === 'warning' ? 'error' : t || 'info', msg)
+          }
+        />
       )}
 
       {/* STUDENT DETAIL DOSSIER MODAL */}

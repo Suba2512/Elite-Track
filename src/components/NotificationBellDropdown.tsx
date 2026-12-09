@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, CheckCheck, Briefcase, Zap, Trophy, MessageSquare, ExternalLink, ShieldCheck, X } from 'lucide-react';
+import { Bell, CheckCheck, Briefcase, Zap, Trophy, MessageSquare, ExternalLink, ShieldCheck, X, ClipboardList } from 'lucide-react';
 import { ActivityNotification, StudentTab, AdminTab, UserRole } from '../types';
 
 interface NotificationBellDropdownProps {
@@ -69,6 +69,8 @@ export const NotificationBellDropdown: React.FC<NotificationBellDropdownProps> =
         return <Briefcase className="w-4 h-4 text-[#C9825B]" />;
       case 'whatsapp':
         return <MessageSquare className="w-4 h-4 text-[#2E6F5E]" />;
+      case 'assessment':
+        return <ClipboardList className="w-4 h-4 text-amber-500" />;
       default:
         return <Trophy className="w-4 h-4 text-[#D9A441]" />;
     }
