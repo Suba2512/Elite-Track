@@ -284,3 +284,42 @@ test('Migration 20261208_obj3_postgres_sync.sql and rollback are non-destructive
   assert.equal(rbSql.includes('DROP TABLE IF EXISTS public.obj3_notification_logs'), true);
   assert.equal(rbSql.includes('DROP COLUMN IF EXISTS external_key'), true);
 });
+
+test('Step 5 & 6: Unsupported/unavailable discovery sources default disabled and App.tsx lazy-loads role workspaces', () => {
+  const seedSrc = fs.readFileSync(path.join(REPO_ROOT, 'Obj3/src/db/seed.ts'), 'utf8');
+  assert.equal(seedSrc.includes("integration_status: 'Unsupported'"), true);
+  assert.equal(seedSrc.includes("integration_status: 'Temporarily unavailable'"), true);
+
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
+  assert.equal(appSrc.includes('const SuperAdminWorkspace = lazy('), true);
+  assert.equal(appSrc.includes('const PrincipalWorkspace = lazy('), true);
+  assert.equal(appSrc.includes('const MentorWorkspace = lazy('), true);
+  assert.equal(appSrc.includes('const HodWorkspace = lazy('), true);
+});
+
+test('Quality & UX upgrades: dynamic Excel weekly data, live HOD faculty lookup, heatmap badge, read persistence, and role-specific tour', () => {
+  const exporterSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/excelExporter.ts'), 'utf8');
+  assert.equal(exporterSrc.includes("['Monday', 6"), false);
+  assert.equal(exporterSrc.includes('dailySubmissions'), true);
+  assert.equal(exporterSrc.includes("'No Recorded Sync'"), true);
+
+  const hodSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/HodWorkspace.tsx'), 'utf8');
+  assert.equal(hodSrc.includes('fetchDepartmentFaculty(department)'), true);
+  assert.equal(hodSrc.includes('Placement Cell Lead Mentor'), false);
+
+  const heatmapSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/common/CodingActivityHeatmap.tsx'), 'utf8');
+  assert.equal(heatmapSrc.includes('Live Calendar Sync'), true);
+  assert.equal(heatmapSrc.includes('Estimated Offline Pattern (Sync profile for daily logs)'), true);
+
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
+  assert.equal(appSrc.includes('markAllNotificationsReadInDb(loadedUserIdRef.current)'), true);
+  assert.equal(appSrc.includes('<RoleGuidedTour'), true);
+
+  const tourSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/common/RoleGuidedTour.tsx'), 'utf8');
+  assert.equal(tourSrc.includes('Student Workspace Guide'), true);
+  assert.equal(tourSrc.includes('Faculty Mentor Guide'), true);
+  assert.equal(tourSrc.includes('HOD Oversight Guide'), true);
+  assert.equal(tourSrc.includes('Principal Executive Guide'), true);
+  assert.equal(tourSrc.includes('Super Admin Control Guide'), true);
+  assert.equal(tourSrc.includes('10:00 PM IST Automated Daily Coding Report'), true);
+});

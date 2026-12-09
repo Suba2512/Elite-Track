@@ -2,6 +2,7 @@ import { execute } from '../../db/database.js';
 import { ENV } from '../../config/env.js';
 import { DiscoveryEngine } from '../discovery/DiscoveryEngine.js';
 import { ReminderScheduler } from '../reminders/ReminderScheduler.js';
+import { NightlyCodingReportService } from './NightlyCodingReportService.js';
 
 export class JobScheduler {
   private static discoveryEngine = new DiscoveryEngine();
@@ -51,8 +52,16 @@ export class JobScheduler {
     }, reminderIntervalMs);
     this.timers.push(reminderTimer);
 
+    // 4. Nightly coding refresh & 10:00 PM IST faculty daily report monitor (checks IST clock every 60s)
+    const nightlyTimer = setInterval(() => {
+      void NightlyCodingReportService.runIfDueAt10PmIst().catch((err) => {
+        console.error('[JobScheduler] Nightly 10PM IST report monitor error:', err);
+      });
+    }, 60 * 1000);
+    this.timers.push(nightlyTimer);
+
     console.log(
-      `[JobScheduler] Scheduled: Startup sync + Hackathons (${ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES}m), Contests (${ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES}m), Reminders (${ENV.REMINDERS_INTERVAL_MINUTES}m)`
+      `[JobScheduler] Scheduled: Startup sync + Hackathons (${ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES}m), Contests (${ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES}m), Reminders (${ENV.REMINDERS_INTERVAL_MINUTES}m), Nightly Coding Report (22:00 IST)`
     );
   }
 
@@ -129,6 +138,7 @@ export class JobScheduler {
       lastDiscoveryDurationMs: this.lastDiscoveryDurationMs,
       lastDiscoveryError: this.lastDiscoveryError,
       lastReminderRunAt: this.lastReminderRunAt,
+      nightlyReport: NightlyCodingReportService.getStatus(),
       intervalsMinutes: {
         hackathons: ENV.DISCOVERY_INTERVAL_HACKATHONS_MINUTES,
         contests: ENV.DISCOVERY_INTERVAL_CONTESTS_MINUTES,

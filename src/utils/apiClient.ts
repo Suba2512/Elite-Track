@@ -558,4 +558,11 @@ export const api = {
   adminGetSystemHealth() {
     return this.adminRequest<any>('/system-health');
   },
+
+  adminTriggerDailyCodingReport(skipRemoteSync = false) {
+    return this.adminRequest<any>('/coding/daily-report', {
+      method: 'POST',
+      body: { skipRemoteSync },
+    });
+  },
 };

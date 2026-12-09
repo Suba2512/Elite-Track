@@ -25,6 +25,10 @@ import { LeetCodeAdapter } from '../services/discovery/LeetCodeAdapter.js';
 import { MyCareernetAdapter } from '../services/discovery/MyCareernetAdapter.js';
 import { SourceAdapter } from '../services/discovery/SourceAdapter.js';
 import { SupabaseSyncService } from '../services/sync/SupabaseSyncService.js';
+import {
+  NightlyCodingReportService,
+  getIstClockParts,
+} from '../services/scheduler/NightlyCodingReportService.js';
 import { WhatsAppService } from '../services/notifications/WhatsAppService.js';
 import { OpportunityRecord, StudentRecordDB } from '../models/types.js';
 
@@ -1193,6 +1197,92 @@ async function runSecurityTests() {
         "SELECT * FROM opportunities WHERE external_id = 'hydrated-hack-2026'"
       );
       assert.strictEqual(restored?.approval_status, 'Approved');
+    });
+
+    await test('NightlyCodingReportService: computes IST 22:00 clock, syncs LC/CF handles, notifies ONLY faculty recipients idempotently', async () => {
+      // 16:30 UTC == 22:00 IST (UTC+5:30)
+      const ist10PmUtc = new Date('2026-12-10T16:30:00.000Z');
+      const istParts = getIstClockParts(ist10PmUtc);
+      assert.strictEqual(istParts.dateKey, '2026-12-10');
+      assert.strictEqual(istParts.hour, 22);
+      assert.strictEqual(istParts.minute, 0);
+
+      let persistedCalls = 0;
+      let dispatchedRows: Array<any> = [];
+      let sentAlready = false;
+
+      const summary = await NightlyCodingReportService.executeNightlyCodingReport({
+        mode: 'scheduled_10pm_ist',
+        now: ist10PmUtc,
+        force: false,
+        deps: {
+          fetchProfiles: async () => [
+            { id: 'stu-1', full_name: 'Aarav', role: 'student', department: 'CSE', is_active: true },
+            { id: 'stu-2', full_name: 'Diya', role: 'student', department: 'IT', is_active: true },
+            { id: 'fac-1', full_name: 'Prof. Karthik', role: 'faculty', department: 'CSE', is_active: true },
+            { id: 'fac-2', full_name: 'Prof. Meera', role: 'faculty', department: 'IT', is_active: true },
+            { id: 'hod-1', full_name: 'Dr. Ramesh', role: 'hod', department: 'CSE', is_active: true },
+          ],
+          fetchCodingProfiles: async () => [
+            { student_id: 'stu-1', platform: 'leetcode', handle_or_url: 'aarav_lc', total_solved: 100 },
+            { student_id: 'stu-1', platform: 'codeforces', handle_or_url: 'aarav_cf', total_solved: 40 },
+            { student_id: 'stu-2', platform: 'leetcode', handle_or_url: 'diya_lc', total_solved: 85 },
+          ],
+          fetchStats: async (platform, handle) => ({
+            success: true,
+            platform,
+            handle,
+            solvedCount: handle === 'aarav_lc' ? 120 : handle === 'aarav_cf' ? 55 : 90,
+          }),
+          persistStats: async () => {
+            persistedCalls += 1;
+          },
+          hasNotificationForDate: async () => sentAlready,
+          insertNotifications: async (rows) => {
+            dispatchedRows = rows;
+            sentAlready = true;
+            return rows.length;
+          },
+        },
+      });
+
+      assert.strictEqual(persistedCalls, 3);
+      assert.strictEqual(summary.profilesRefreshed, 3);
+      assert.strictEqual(summary.studentCount, 2);
+      assert.strictEqual(summary.facultyRecipients, 2);
+      assert.strictEqual(summary.notificationsSent, 2);
+      assert.strictEqual(summary.totals.leetcodeSolved, 210);
+      assert.strictEqual(summary.totals.codeforcesSolved, 55);
+      assert.deepStrictEqual(
+        dispatchedRows.map((r) => r.recipient_id).sort(),
+        ['fac-1', 'fac-2']
+      );
+      assert.strictEqual(dispatchedRows[0].type, 'announcement');
+      assert.strictEqual(dispatchedRows[0].reference_id, 'daily-coding-report-2026-12-10');
+
+      // Second call same IST day with force:false must skip idempotently
+      const dupRun = await NightlyCodingReportService.executeNightlyCodingReport({
+        mode: 'scheduled_10pm_ist',
+        now: ist10PmUtc,
+        force: false,
+        deps: {
+          hasNotificationForDate: async () => sentAlready,
+        },
+      });
+      assert.strictEqual(dupRun.skippedReason, 'ALREADY_DISPATCHED_TODAY');
+      assert.strictEqual(dupRun.notificationsSent, 0);
+
+      // Verify POST /api/admin/coding/daily-report blocks non-super_admin roles
+      const facultyDeny = await dispatchApp(app, {
+        method: 'POST',
+        path: '/api/admin/coding/daily-report',
+        headers: {
+          Authorization: 'Bearer valid-faculty-cse-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ skipRemoteSync: true }),
+      });
+      assert.strictEqual(facultyDeny.status, 403);
     });
   } finally {
     ENV.WHATSAPP_APP_SECRET = prevSecret;

@@ -952,7 +952,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
       {/* TAB 9: INSTITUTIONAL ASSESSMENT GOVERNANCE */}
       {activeTab === 'assessments' && (
         <AssessmentManagementSuite
-          userRole={userRole || 'principal'}
+          userRole="principal"
           students={students}
           assessments={assessments}
           participants={assessmentParticipants}

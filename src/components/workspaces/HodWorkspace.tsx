@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   Users,
@@ -20,6 +20,10 @@ import { BatchScopeBar } from '../common/BatchScopeBar';
 import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
 import { BrandLogo } from '../common/BrandLogo';
 import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
+import {
+  DepartmentFacultyMentor,
+  fetchDepartmentFaculty,
+} from '../../utils/supabaseDataService';
 import {
   formatBatchShortLabel,
   getStudentForumName,
@@ -65,6 +69,23 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
   const [selectedForum, setSelectedForum] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
+  const [facultyMentors, setFacultyMentors] = useState<DepartmentFacultyMentor[]>([]);
+  const [loadingFaculty, setLoadingFaculty] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingFaculty(true);
+    fetchDepartmentFaculty(department)
+      .then((rows) => {
+        if (!cancelled) setFacultyMentors(rows);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingFaculty(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [department]);
 
   const normalizeDept = (dept?: string): string => {
     if (!dept) return 'Other';
@@ -339,25 +360,47 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
       {/* TAB 3: FACULTY OVERSIGHT */}
       {activeTab === 'faculty' && (
         <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-          <h2 className="text-base font-bold font-serif-display text-[#0A192F] dark:text-white">
-            Department Placement Mentors & Faculty
-          </h2>
-          <p className="text-xs text-slate-500 leading-relaxed mb-4">
-            Authorized faculty members managing problem-solving directives and placement training for {department}.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold font-serif-display text-[#0A192F] dark:text-white">
+                Department Placement Mentors & Faculty
+              </h2>
+              <p className="text-xs text-slate-500 leading-relaxed mt-1">
+                Authorized faculty accounts provisioned in {department} managing directives, assessments, and student oversight.
+              </p>
+            </div>
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 self-start">
+              {loadingFaculty ? 'Syncing mentors…' : `${facultyMentors.length} Active Faculty`}
+            </span>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-              <strong className="text-xs text-slate-900 dark:text-white">Placement Cell Lead Mentor</strong>
-              <p className="text-xs text-slate-500">Placement Cell Lead · Placement & Training Cell</p>
-              <span className="text-[10px] font-semibold text-emerald-600 block mt-1">Full Batch Oversight</span>
+            <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-1">
+              <strong className="text-xs text-slate-900 dark:text-white">{hodName}</strong>
+              <p className="text-xs text-slate-500">Head of Department · {department}</p>
+              <span className="text-[10px] font-semibold text-emerald-600 block mt-1">
+                Branch Administrative Scope ({branchStudents.length} Students · {deptCommands.length} Directives)
+              </span>
             </div>
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
-              <strong className="text-xs text-slate-900 dark:text-white">Department Coordinator</strong>
-              <p className="text-xs text-slate-500">{hodName} · Head of Department</p>
-              <span className="text-[10px] font-semibold text-emerald-600 block mt-1">Branch Administrative Scope</span>
-            </div>
+
+            {facultyMentors.map((mentor) => (
+              <div key={mentor.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+                <strong className="text-xs text-slate-900 dark:text-white">{mentor.fullName}</strong>
+                <p className="text-xs text-slate-500">Faculty Mentor · {mentor.department}</p>
+                <span className="text-[10px] font-semibold text-emerald-600 block mt-1">
+                  Active Mentor Profile{mentor.createdAt ? ` · Joined ${new Date(mentor.createdAt).toLocaleDateString()}` : ''}
+                </span>
+              </div>
+            ))}
           </div>
+
+          {!loadingFaculty && facultyMentors.length === 0 && (
+            <EmptyState
+              icon={Users}
+              title="No Department Faculty Accounts Synced"
+              description={`No faculty profiles under ${department} were returned yet. Super Admin can provision or assign faculty mentors to ${department} in User Management.`}
+            />
+          )}
         </div>
       )}
 

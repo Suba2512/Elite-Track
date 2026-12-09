@@ -76,16 +76,51 @@ export function exportIndividualStudentDossier(
   const wsCommands = XLSX.utils.aoa_to_sheet(commandRows);
   XLSX.utils.book_append_sheet(wb, wsCommands, 'Command Submissions');
 
-  // Tab 4: Weekly Problem Growth
-  const weeklyData = [
+  // Tab 4: Weekly Problem Growth (computed strictly from verified student activity logs — zero hardcoded fallback numbers)
+  const dayDescriptors = [
+    { full: 'Monday', aliases: ['mon', 'monday'], weekdayIndex: 1 },
+    { full: 'Tuesday', aliases: ['tue', 'tuesday'], weekdayIndex: 2 },
+    { full: 'Wednesday', aliases: ['wed', 'wednesday'], weekdayIndex: 3 },
+    { full: 'Thursday', aliases: ['thu', 'thursday'], weekdayIndex: 4 },
+    { full: 'Friday', aliases: ['fri', 'friday'], weekdayIndex: 5 },
+    { full: 'Saturday', aliases: ['sat', 'saturday'], weekdayIndex: 6 },
+    { full: 'Sunday', aliases: ['sun', 'sunday'], weekdayIndex: 0 },
+  ];
+  const dailyThreshold = Math.max(1, Math.round((student.weeklyTargetSolved || 21) / 7));
+
+  // Build lookup of the most recent 7-day window from dailySubmissions (if synced)
+  const dailyByWeekday = new Map<number, number>();
+  if (student.dailySubmissions && typeof student.dailySubmissions === 'object') {
+    const recentEntries = Object.values(student.dailySubmissions)
+      .filter((entry) => entry && entry.date)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 7);
+    for (const entry of recentEntries) {
+      const parsed = new Date(`${entry.date}T00:00:00Z`);
+      if (!Number.isNaN(parsed.getTime())) {
+        const solved = Math.max(0, Number(entry.leetcode || 0) + Number(entry.codeforces || 0));
+        dailyByWeekday.set(parsed.getUTCDay(), solved);
+      }
+    }
+  }
+
+  const weeklyData: (string | number)[][] = [
     ['Day of Week', 'Problems Solved', 'Target Threshold', 'Status'],
-    ['Monday', 6, 3, 'Target Achieved'],
-    ['Tuesday', 4, 3, 'Target Achieved'],
-    ['Wednesday', 8, 3, 'Target Achieved'],
-    ['Thursday', 5, 3, 'Target Achieved'],
-    ['Friday', 7, 3, 'Target Achieved'],
-    ['Saturday', 9, 3, 'Target Achieved'],
-    ['Sunday', 5, 3, 'Target Achieved'],
+    ...dayDescriptors.map(({ full, aliases, weekdayIndex }) => {
+      const activityEntry = (student.weeklyActivity || []).find((w) =>
+        aliases.includes(String(w.day || '').trim().toLowerCase())
+      );
+      const solved = dailyByWeekday.has(weekdayIndex)
+        ? dailyByWeekday.get(weekdayIndex)!
+        : Math.max(0, Number(activityEntry?.problems || 0));
+      const status =
+        solved >= dailyThreshold
+          ? 'Target Achieved'
+          : solved > 0
+          ? 'In Progress'
+          : 'No Recorded Sync';
+      return [full, solved, dailyThreshold, status];
+    }),
   ];
   const wsWeekly = XLSX.utils.aoa_to_sheet(weeklyData);
   XLSX.utils.book_append_sheet(wb, wsWeekly, 'Weekly Distribution');

@@ -3,7 +3,7 @@
  * Production Application Shell
  */
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useCallback, useRef } from 'react';
 import {
   Award,
   BarChart3,
@@ -64,12 +64,24 @@ import {
 import { AuthAndOnboarding } from './components/AuthAndOnboarding';
 import { DesignSystemDrawer } from './components/DesignSystemDrawer';
 import { SystemStatesView } from './components/SystemStatesView';
-import { StudentPrimaryViews } from './components/StudentPrimaryViews';
-import { StudentSecondaryViews } from './components/StudentSecondaryViews';
-import { MentorWorkspace } from './components/workspaces/MentorWorkspace';
-import { HodWorkspace } from './components/workspaces/HodWorkspace';
-import { PrincipalWorkspace } from './components/workspaces/PrincipalWorkspace';
-import { SuperAdminWorkspace } from './components/workspaces/SuperAdminWorkspace';
+const StudentPrimaryViews = lazy(() =>
+  import('./components/StudentPrimaryViews').then((m) => ({ default: m.StudentPrimaryViews }))
+);
+const StudentSecondaryViews = lazy(() =>
+  import('./components/StudentSecondaryViews').then((m) => ({ default: m.StudentSecondaryViews }))
+);
+const MentorWorkspace = lazy(() =>
+  import('./components/workspaces/MentorWorkspace').then((m) => ({ default: m.MentorWorkspace }))
+);
+const HodWorkspace = lazy(() =>
+  import('./components/workspaces/HodWorkspace').then((m) => ({ default: m.HodWorkspace }))
+);
+const PrincipalWorkspace = lazy(() =>
+  import('./components/workspaces/PrincipalWorkspace').then((m) => ({ default: m.PrincipalWorkspace }))
+);
+const SuperAdminWorkspace = lazy(() =>
+  import('./components/workspaces/SuperAdminWorkspace').then((m) => ({ default: m.SuperAdminWorkspace }))
+);
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { CompanyMonogram } from './components/Illustrations';
 import { NotificationBellDropdown } from './components/NotificationBellDropdown';
@@ -86,6 +98,7 @@ import {
   fetchLiveOpportunitiesDetailed,
   fetchLiveNotifications,
   createMentorDirective,
+  markAllNotificationsReadInDb,
 } from './utils/supabaseDataService';
 import { loadUnifiedOpportunities } from './utils/opportunitySync';
 import { syncContests, scheduleContestReminder, getInstantContestsSnapshot } from './utils/contestSyncService';
@@ -99,6 +112,10 @@ import {
   LiquidOfflineBanner,
   LiquidLoadingOverlay,
 } from './components/common/LiquidNetworkAndLoading';
+import {
+  RoleGuidedTour,
+  getTourStorageKey,
+} from './components/common/RoleGuidedTour';
 
 export default function App() {
   const getInitialAuth = (): AuthScreen => {
@@ -157,6 +174,20 @@ export default function App() {
   const [showProfileEditModal, setShowProfileEditModal] = useState(false);
   const [tempName, setTempName] = useState('');
   const [tempDesignation, setTempDesignation] = useState('');
+  const [showGuidedTour, setShowGuidedTour] = useState(false);
+
+  // Gently auto-show role-specific onboarding tour once per role after signing in
+  useEffect(() => {
+    if (authScreen !== 'authenticated' || typeof window === 'undefined') {
+      setShowGuidedTour(false);
+      return;
+    }
+    const key = getTourStorageKey(role);
+    if (!localStorage.getItem(key)) {
+      const timer = setTimeout(() => setShowGuidedTour(true), 650);
+      return () => clearTimeout(timer);
+    }
+  }, [authScreen, role]);
 
   const handleSelectStudentTab = useCallback((tab: StudentTab) => {
     setStudentTab(tab);
@@ -977,12 +1008,25 @@ export default function App() {
 
             {/* Right: User Profile, Role Badge, Notification Bell & Sign Out */}
             <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+              {/* Role-Specific Guided Tour Replay Trigger */}
+              <button
+                type="button"
+                onClick={() => setShowGuidedTour(true)}
+                title="Open role-specific platform guide"
+                aria-label="Open guided tour"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Guide</span>
+              </button>
+
               {/* Notification Bell Dropdown */}
               <NotificationBellDropdown
                 role={role}
                 notifications={notifications}
                 onMarkAllRead={() => {
                   setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                  void markAllNotificationsReadInDb(loadedUserIdRef.current);
                   triggerToast('info', 'All Notifications Read');
                 }}
                 onNavigateStudentTab={(tab) => handleSelectStudentTab(tab)}
@@ -1250,7 +1294,14 @@ export default function App() {
 
                 {/* Main Student Canvas */}
                 <main className="lg:col-span-9 min-w-0">
-                  {studentTab === 'home' ||
+                  <Suspense
+                    fallback={
+                      <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                        Loading student workspace...
+                      </div>
+                    }
+                  >
+                    {studentTab === 'home' ||
                     studentTab === 'profile' ||
                     studentTab === 'coding-profiles' ||
                     studentTab === 'analytics' ? (
@@ -1317,13 +1368,21 @@ export default function App() {
                       scoringPolicies={scoringPolicies}
                     />
                   )}
+                  </Suspense>
                 </main>
               </div>
             )}
 
             {/* Mentor / Faculty Workspace */}
             {role === 'faculty' && (
-              <MentorWorkspace
+              <Suspense
+                fallback={
+                  <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                    Loading faculty workspace...
+                  </div>
+                }
+              >
+                <MentorWorkspace
                 students={students}
                 commands={commands}
                 opportunities={opportunities}
@@ -1342,12 +1401,20 @@ export default function App() {
                   setTempDesignation(userDesignation || 'Faculty Mentor');
                   setShowProfileEditModal(true);
                 }}
-              />
+                />
+              </Suspense>
             )}
 
             {/* HOD Workspace */}
             {role === 'hod' && (
-              <HodWorkspace
+              <Suspense
+                fallback={
+                  <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                    Loading HOD workspace...
+                  </div>
+                }
+              >
+                <HodWorkspace
                 department={userDept}
                 hodName={userName}
                 students={students}
@@ -1359,38 +1426,55 @@ export default function App() {
                 assessmentResults={assessmentResults}
                 scoringPolicies={scoringPolicies}
                 onRefreshAssessments={refreshAssessments}
-              />
+                />
+              </Suspense>
             )}
 
             {/* Dedicated Super Admin Governance Workspace */}
             {role === 'super_admin' && (
-              <SuperAdminWorkspace
-                adminName={userName}
-                adminEmail={
-                  verifiedAdminUserRef.current?.email ||
-                  localStorage.getItem('elite_track_email') ||
-                  'super_admin@nec.edu.in'
+              <Suspense
+                fallback={
+                  <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                    Loading Super Admin governance console...
+                  </div>
                 }
-                onTriggerToast={triggerToast}
-              />
+              >
+                <SuperAdminWorkspace
+                  adminName={userName}
+                  adminEmail={
+                    verifiedAdminUserRef.current?.email ||
+                    localStorage.getItem('elite_track_email') ||
+                    'super_admin@nec.edu.in'
+                  }
+                  onTriggerToast={triggerToast}
+                />
+              </Suspense>
             )}
 
             {/* Principal Institutional Oversight Workspace */}
             {role === 'principal' && (
-              <PrincipalWorkspace
-                principalName={userName}
-                students={students}
-                commands={commands}
-                opportunities={opportunities}
-                onRefreshData={() => loadWorkspaceData('principal', undefined, userDept)}
-                onMandateOpportunity={handleMandateOpportunity}
-                onTriggerToast={triggerToast}
-                assessments={assessments}
-                assessmentParticipants={assessmentParticipants}
-                assessmentResults={assessmentResults}
-                scoringPolicies={scoringPolicies}
-                onRefreshAssessments={refreshAssessments}
-              />
+              <Suspense
+                fallback={
+                  <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                    Loading Principal oversight workspace...
+                  </div>
+                }
+              >
+                <PrincipalWorkspace
+                  principalName={userName}
+                  students={students}
+                  commands={commands}
+                  opportunities={opportunities}
+                  onRefreshData={() => loadWorkspaceData('principal', undefined, userDept)}
+                  onMandateOpportunity={handleMandateOpportunity}
+                  onTriggerToast={triggerToast}
+                  assessments={assessments}
+                  assessmentParticipants={assessmentParticipants}
+                  assessmentResults={assessmentResults}
+                  scoringPolicies={scoringPolicies}
+                  onRefreshAssessments={refreshAssessments}
+                />
+              </Suspense>
             )}
           </div>
 
@@ -1672,6 +1756,25 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Role-Specific Floating Guided Tour ("Smoke Message" Onboarding Overlay) */}
+      <RoleGuidedTour
+        role={role}
+        isOpen={showGuidedTour}
+        onClose={(markCompleted = true) => {
+          setShowGuidedTour(false);
+          if (markCompleted && typeof window !== 'undefined') {
+            localStorage.setItem(getTourStorageKey(role), '1');
+          }
+        }}
+        onNavigateStudentTab={(tab) => {
+          handleSelectStudentTab(tab);
+          setShowGuidedTour(false);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(getTourStorageKey(role), '1');
+          }
+        }}
+      />
 
       {/* Toast Notification Stack (Liquid Glass Floating Badges) */}
       <div

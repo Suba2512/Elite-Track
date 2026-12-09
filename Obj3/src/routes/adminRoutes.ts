@@ -17,6 +17,7 @@ import { DiscoveryEngine } from '../services/discovery/DiscoveryEngine.js';
 import { NotificationService } from '../services/notifications/NotificationService.js';
 import { JobScheduler } from '../services/scheduler/JobScheduler.js';
 import { SupabaseSyncService } from '../services/sync/SupabaseSyncService.js';
+import { NightlyCodingReportService } from '../services/scheduler/NightlyCodingReportService.js';
 
 export interface AdminUserSummary {
   id: string;
@@ -126,6 +127,13 @@ export interface AdminDataStore {
     isActive: boolean;
   }): Promise<{ ok: boolean; error?: string }>;
   listAuditLogs(limit?: number): Promise<{ logs: AuditLogEntry[]; error?: string }>;
+  recordAuditEvent?(input: {
+    adminId: string;
+    action: string;
+    targetType: string;
+    targetId?: string;
+    details?: Record<string, unknown>;
+  }): Promise<void>;
   listCodingAggregates(): Promise<{ rows: AdminCodingAggregate[]; error?: string }>;
 }
 
@@ -1147,6 +1155,55 @@ export function createAdminRouter(deps?: { store?: AdminDataStore; discoveryEngi
           ? 'WhatsApp automation remains disabled; delivery blocked by safety flag'
           : 'Retry failed or record not eligible',
       });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/coding/daily-report', async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const skipRemoteSync = Boolean(req.body?.skipRemoteSync);
+      const summary = await NightlyCodingReportService.executeNightlyCodingReport({
+        mode: 'manual_admin',
+        force: true,
+        skipRemoteSync,
+      });
+
+      if (typeof store.recordAuditEvent === 'function') {
+        await store.recordAuditEvent({
+          adminId: req.userId || 'system',
+          action: 'nightly_coding_report.triggered',
+          targetType: 'notifications',
+          targetId: summary.reportDateIst,
+          details: {
+            mode: summary.mode,
+            profilesRefreshed: summary.profilesRefreshed,
+            facultyRecipients: summary.facultyRecipients,
+            notificationsSent: summary.notificationsSent,
+            totals: summary.totals,
+          },
+        });
+      } else if (ENV.SUPABASE_URL && ENV.SUPABASE_SERVICE_ROLE_KEY) {
+        await supabaseRestFetch('super_admin_audit_logs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            admin_id: req.userId || null,
+            action: 'nightly_coding_report.triggered',
+            target_type: 'notifications',
+            target_id: summary.reportDateIst,
+            details: {
+              mode: summary.mode,
+              profilesRefreshed: summary.profilesRefreshed,
+              facultyRecipients: summary.facultyRecipients,
+              notificationsSent: summary.notificationsSent,
+              totals: summary.totals,
+            },
+          }),
+        }).catch(() => {});
+      }
+
+      res.json({ success: true, summary });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

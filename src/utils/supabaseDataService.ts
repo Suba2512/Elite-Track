@@ -1164,6 +1164,78 @@ export async function fetchLiveNotifications(userId: string): Promise<ActivityNo
   }
 }
 
+export interface DepartmentFacultyMentor {
+  id: string;
+  fullName: string;
+  department: string;
+  avatarUrl?: string;
+  createdAt?: string;
+}
+
+/**
+ * Fetches real faculty mentors assigned to the given department from public.profiles.
+ * Uses explicit non-phone column projection only (id, full_name, department, avatar_url, created_at).
+ */
+export async function fetchDepartmentFaculty(department: string): Promise<DepartmentFacultyMentor[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, department, avatar_url, created_at')
+      .eq('role', 'faculty')
+      .order('full_name', { ascending: true });
+
+    if (error || !data) return [];
+
+    const normalize = (value?: string | null): string => {
+      const clean = String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (clean.includes('cse') || clean.includes('computerscience')) return 'cse';
+      if (clean === 'it' || clean.includes('informationtechnology')) return 'it';
+      if (clean.includes('aids') || clean.includes('artificialintelligence')) return 'aids';
+      return clean;
+    };
+
+    const targetDept = normalize(department);
+    return data
+      .filter((row: any) => !targetDept || normalize(row.department) === targetDept)
+      .map((row: any) => ({
+        id: row.id,
+        fullName: row.full_name || 'Faculty Mentor',
+        department: row.department || department,
+        avatarUrl: row.avatar_url || '',
+        createdAt: row.created_at,
+      }));
+  } catch (err) {
+    console.warn('[supabaseDataService] Error fetching department faculty:', err);
+    return [];
+  }
+}
+
+/**
+ * Marks all unread notifications for the authenticated user as read in Supabase.
+ */
+export async function markAllNotificationsReadInDb(userId?: string | null): Promise<boolean> {
+  if (!supabase || !userId || !isUuid(userId)) return false;
+
+  try {
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('recipient_id', userId)
+      .eq('is_read', false);
+
+    if (error) {
+      console.warn('[supabaseDataService] Failed to persist mark-all-read:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[supabaseDataService] Error persisting mark-all-read:', err);
+    return false;
+  }
+}
+
 function capitalize(s: string): string {
   if (!s) return '';
   return s.charAt(0).toUpperCase() + s.slice(1);

@@ -1348,6 +1348,35 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
               <p className="text-slate-500">
                 Last Sync: {formatTimestamp(systemHealth.scheduler?.lastDiscoveryRunAt || systemHealth.lastDiscoveryExecution)}
               </p>
+              <p className="text-[11px] text-slate-500">
+                10:00 PM IST Coding Cron:{' '}
+                <strong className="text-slate-700 dark:text-slate-200">
+                  {systemHealth.scheduler?.nightlyReport?.lastDispatchedDateKey
+                    ? `Sent (${systemHealth.scheduler.nightlyReport.lastDispatchedDateKey})`
+                    : 'Scheduled (22:00 IST)'}
+                </strong>
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  onTriggerToast('info', 'Running 10 PM Coding Report', 'Syncing coding handles and compiling faculty summary...');
+                  const res = await api.adminTriggerDailyCodingReport();
+                  if (res.ok && res.data?.summary) {
+                    const s = res.data.summary;
+                    onTriggerToast(
+                      'success',
+                      'Faculty Daily Report Dispatched',
+                      `Refreshed ${s.profilesRefreshed} handles · Notified ${s.notificationsSent} faculty mentors (LC ${s.totals?.leetcodeSolved ?? 0}, CF ${s.totals?.codeforcesSolved ?? 0})`
+                    );
+                    await loadAllAdminData();
+                  } else {
+                    onTriggerToast('error', 'Daily Report Failed', res.error || 'Could not dispatch daily report');
+                  }
+                }}
+                className="mt-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold text-[11px] cursor-pointer"
+              >
+                Run 10 PM Faculty Report Now
+              </button>
             </div>
           </div>
 

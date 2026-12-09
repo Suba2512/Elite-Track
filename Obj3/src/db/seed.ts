@@ -9,6 +9,7 @@ export function runSeeds(): void {
       name: 'Devpost',
       source_type: 'hackathon',
       base_url: 'https://devpost.com',
+      enabled: 1,
       integration_status: 'Active',
     },
     {
@@ -16,13 +17,15 @@ export function runSeeds(): void {
       name: 'MyCareernet',
       source_type: 'hackathon',
       base_url: 'https://mycareernet.com',
-      integration_status: 'Active',
+      enabled: 0,
+      integration_status: 'Unsupported',
     },
     {
       id: 'src-codeforces',
       name: 'Codeforces',
       source_type: 'contest',
       base_url: 'https://codeforces.com',
+      enabled: 1,
       integration_status: 'Active',
     },
     {
@@ -30,6 +33,7 @@ export function runSeeds(): void {
       name: 'CodeChef',
       source_type: 'contest',
       base_url: 'https://www.codechef.com',
+      enabled: 1,
       integration_status: 'Active',
     },
     {
@@ -37,6 +41,7 @@ export function runSeeds(): void {
       name: 'LeetCode',
       source_type: 'contest',
       base_url: 'https://leetcode.com',
+      enabled: 1,
       integration_status: 'Active',
     },
     {
@@ -44,7 +49,8 @@ export function runSeeds(): void {
       name: 'CodeGalatta',
       source_type: 'contest',
       base_url: 'https://codegalatta.com',
-      integration_status: 'Active',
+      enabled: 0,
+      integration_status: 'Temporarily unavailable',
     },
   ];
 
@@ -55,8 +61,8 @@ export function runSeeds(): void {
     if (!existing) {
       execute(
         `INSERT INTO opportunity_sources (id, name, source_type, base_url, enabled, integration_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 1, ?, ?, ?)`,
-        [s.id, s.name, s.source_type, s.base_url, s.integration_status, now, now]
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [s.id, s.name, s.source_type, s.base_url, s.enabled, s.integration_status, now, now]
       );
     }
   }

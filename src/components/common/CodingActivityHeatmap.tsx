@@ -231,12 +231,20 @@ export const CodingActivityHeatmap: React.FC<CodingActivityHeatmapProps> = ({
               title={
                 isLiveSynced
                   ? 'Daily counts synced from LeetCode & Codeforces submission history'
-                  : 'Baseline estimated from linked platform totals · Click Sync to query live daily logs'
+                  : 'Estimated offline pattern from linked platform totals · Click Sync to query live daily logs'
               }
-              className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25"
+              className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                isLiveSynced
+                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                  : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+              }`}
             >
               <Info className="w-3 h-3" />
-              <span>{isLiveSynced ? 'LC + CF Live' : 'Estimated'}</span>
+              <span>
+                {isLiveSynced
+                  ? 'Live Calendar Sync'
+                  : 'Estimated Offline Pattern (Sync profile for daily logs)'}
+              </span>
             </span>
           </div>
 
