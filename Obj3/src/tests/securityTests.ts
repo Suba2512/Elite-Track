@@ -16,10 +16,11 @@ import {
   verifySupabaseJwt,
 } from '../middleware/authMiddleware.js';
 import { AdminDataStore } from '../routes/adminRoutes.js';
+import { parseHackerRankContestSlug } from '../routes/assessmentRoutes.js';
 import { CodeChefAdapter } from '../services/discovery/CodeChefAdapter.js';
 import { CodeforcesAdapter } from '../services/discovery/CodeforcesAdapter.js';
 import { CodeGalattaAdapter } from '../services/discovery/CodeGalattaAdapter.js';
-import { DevpostAdapter } from '../services/discovery/DevpostAdapter.js';
+import { DevpostAdapter, parseDevpostSubmissionDates } from '../services/discovery/DevpostAdapter.js';
 import { DiscoveryEngine } from '../services/discovery/DiscoveryEngine.js';
 import { LeetCodeAdapter } from '../services/discovery/LeetCodeAdapter.js';
 import { MyCareernetAdapter } from '../services/discovery/MyCareernetAdapter.js';
@@ -161,6 +162,14 @@ async function runSecurityTests() {
         email: 'smslgr2512@gmail.com',
         role: 'super_admin',
         department: 'Administration',
+      };
+    }
+    if (token === 'valid-placement-oversight-jwt') {
+      return {
+        userId: 'ganesh-1',
+        email: 'ganesh@uniqshift.com',
+        role: 'hod',
+        department: 'Elite Squad Overview',
       };
     }
     return null;
@@ -983,6 +992,19 @@ async function runSecurityTests() {
         assert.strictEqual(detailForbidden.status, 403, 'HOD must get 403 on cross-department student detail');
       }
 
+      // General Placement & Training oversight (ganesh@uniqshift.com) views all departments without email/WhatsApp PII
+      const placementRes = await dispatchApp(isolatedApp, {
+        path: '/api/auth/students',
+        headers: { Authorization: 'Bearer valid-placement-oversight-jwt' },
+      });
+      assert.strictEqual(placementRes.status, 200);
+      const placementStudents = placementRes.json().students as any[];
+      assert(placementStudents.length > hodStudents.length, 'Placement oversight should span all departments');
+      for (const s of placementStudents) {
+        assert.strictEqual(s.email, undefined);
+        assert.strictEqual(s.whatsapp_number, undefined);
+      }
+
       // Admin user directory never leaks phone numbers and protects super_admin role
       const adminUsersRes = await dispatchApp(isolatedApp, {
         path: '/api/admin/users',
@@ -1055,6 +1077,61 @@ async function runSecurityTests() {
       )!;
       assert.strictEqual(mcnRow.integration_status, 'Unsupported');
       assert.strictEqual(mcnRow.last_successful_fetch, null, 'Fallback/unsupported runs must NEVER overwrite last_successful_fetch');
+
+      // Verify Devpost parses real submission_period_dates, strips HTML from prizes, and filters for reputed organizers
+      const crossYear = parseDevpostSubmissionDates('Nov 11, 2026 - Jan 11, 2027', Date.UTC(2026, 11, 10));
+      assert(crossYear && crossYear.startIso.startsWith('2026-11-11') && crossYear.deadlineIso.startsWith('2027-01-11'));
+      const sameYear = parseDevpostSubmissionDates('Oct 27 - Dec 22, 2026', Date.UTC(2026, 11, 10));
+      assert(sameYear && sameYear.startIso.startsWith('2026-10-27') && sameYear.deadlineIso.startsWith('2026-12-22'));
+
+      const origFetchLive = globalThis.fetch;
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            hackathons: [
+              {
+                id: 31572,
+                title: 'Codegeist 2026',
+                url: 'https://codegeist2026.devpost.com/',
+                open_state: 'open',
+                submission_period_dates: 'Oct 27 - Dec 22, 2026',
+                prize_amount: '$<span data-currency-value>120,000</span>',
+                displayed_location: { location: 'Online' },
+                organization_name: 'Atlassian',
+                featured: true,
+                managed_by_devpost_badge: true,
+                invite_only: false,
+                registrations_count: 9197,
+              },
+              {
+                id: 99999,
+                title: 'Tiny Private Local Event',
+                url: 'https://tiny-local.devpost.com/',
+                open_state: 'open',
+                submission_period_dates: 'Dec 01 - 30, 2026',
+                prize_amount: '$0',
+                displayed_location: { location: 'Online' },
+                organization_name: 'RandomGroup',
+                featured: false,
+                managed_by_devpost_badge: false,
+                invite_only: false,
+                registrations_count: 12,
+              },
+            ],
+          }),
+          { status: 200 }
+        )) as typeof fetch;
+      try {
+        const liveDevpost = await new DevpostAdapter().fetchEvents();
+        assert.strictEqual(liveDevpost.status, 'success');
+        assert.strictEqual(liveDevpost.isFallback, false);
+        assert.strictEqual(liveDevpost.events.length, 1, 'Low-traction unknown events must be filtered out');
+        assert.strictEqual(liveDevpost.events[0].company, 'Atlassian');
+        assert.strictEqual(liveDevpost.events[0].prizeOrPerk, '$120,000 Prize Pool');
+        assert(liveDevpost.events[0].registrationDeadline.startsWith('2026-12-22'));
+      } finally {
+        globalThis.fetch = origFetchLive;
+      }
 
       // Ensure live fallback adapters record partial + error
       const origFetch = globalThis.fetch;
@@ -1283,6 +1360,105 @@ async function runSecurityTests() {
         body: JSON.stringify({ skipRemoteSync: true }),
       });
       assert.strictEqual(facultyDeny.status, 403);
+    });
+
+    await test('Assessment import helpers: staff-only screenshot OCR & HackerRank URL SSRF validation', async () => {
+      assert.strictEqual(
+        parseHackerRankContestSlug('https://www.hackerrank.com/contests/nec-dsa-round-1/leaderboard'),
+        'nec-dsa-round-1'
+      );
+      assert.strictEqual(parseHackerRankContestSlug('https://evil.example.com/contests/hack/leaderboard'), null);
+
+      const assessApp = createApp({
+        tokenVerifier: mockVerifier,
+        assessmentDeps: {
+          geminiApiKeyOverride: 'test-key-present',
+          screenshotExtractor: async () => [
+            { rank: 1, identifier: '22cs001_hr', score: 94, status: 'Submitted' },
+          ],
+          hackerRankFetcher: async (slug) => ({
+            ok: true,
+            statusCode: 200,
+            rows: [{ rank: 1, identifier: `${slug}_top`, score: 100, status: 'Submitted' }],
+          }),
+        },
+      });
+
+      // Students, HOD, and Principal must receive 403 Forbidden (only Faculty may import/upload assessment results)
+      const stuShotDeny = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/extract-screenshot',
+        headers: { Authorization: 'Bearer valid-student-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/png' }),
+      });
+      assert.strictEqual(stuShotDeny.status, 403);
+
+      const hodShotDeny = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/extract-screenshot',
+        headers: { Authorization: 'Bearer valid-hod-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/png' }),
+      });
+      assert.strictEqual(hodShotDeny.status, 403);
+
+      const principalHrDeny = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/fetch-hackerrank',
+        headers: { Authorization: 'Bearer valid-principal-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contestUrl: 'https://www.hackerrank.com/contests/nec-test/leaderboard' }),
+      });
+      assert.strictEqual(principalHrDeny.status, 403);
+
+      // Non-HackerRank URL rejected cleanly with 400
+      const badUrlRes = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/fetch-hackerrank',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contestUrl: 'https://internal.local/admin' }),
+      });
+      assert.strictEqual(badUrlRes.status, 400);
+
+      // Faculty screenshot extraction succeeds with structured rows
+      const okShot = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/extract-screenshot',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/png', maxMarks: 100 }),
+      });
+      assert.strictEqual(okShot.status, 200);
+      assert.strictEqual(okShot.json().rows[0].score, 94);
+
+      // Super Admin previewing Faculty Workspace also succeeds cleanly (200)
+      const adminPreviewShot = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/extract-screenshot',
+        headers: { Authorization: 'Bearer valid-admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/png', maxMarks: 100 }),
+      });
+      assert.strictEqual(adminPreviewShot.status, 200);
+
+      // Faculty public HackerRank fetch succeeds
+      const okHr = await dispatchApp(assessApp, {
+        method: 'POST',
+        path: '/api/assessments/fetch-hackerrank',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contestUrl: 'https://www.hackerrank.com/contests/nec-test/leaderboard' }),
+      });
+      assert.strictEqual(okHr.status, 200);
+      assert.strictEqual(okHr.json().rows[0].identifier, 'nec-test_top');
+
+      // Missing Gemini API key fails closed cleanly with 503
+      const noKeyApp = createApp({
+        tokenVerifier: mockVerifier,
+        assessmentDeps: { geminiApiKeyOverride: '' },
+      });
+      const unconfRes = await dispatchApp(noKeyApp, {
+        method: 'POST',
+        path: '/api/assessments/extract-screenshot',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'AAAA', mimeType: 'image/png' }),
+      });
+      assert.strictEqual(unconfRes.status, 503);
     });
   } finally {
     ENV.WHATSAPP_APP_SECRET = prevSecret;

@@ -267,8 +267,12 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
               Placement Faculty Workspace
             </span>
-            <span className="text-xs text-slate-400">·</span>
-            <span className="text-xs text-slate-500">{mentorDept}</span>
+            {mentorDept && !/^(research\s*&?\s*development|dean|none|general)$/i.test(mentorDept.trim()) && (
+              <>
+                <span className="text-xs text-slate-400">·</span>
+                <span className="text-xs text-slate-500">{mentorDept}</span>
+              </>
+            )}
           </div>
           <div className="flex items-center gap-2 mt-1">
             <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white">

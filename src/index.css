@@ -418,8 +418,51 @@ button:not(:disabled),
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, filter 0.16s ease;
 }
 
-/* Primary Jet-Black & Amber Gold Tactile Keys */
-button.bg-\[\#0A192F\],
+/* Light Mode: stronger font weights & crisper contrast for readability across white/cream surfaces */
+html:not(.dark) body {
+  font-weight: 500;
+  color: #0F172A;
+}
+
+html:not(.dark) .font-normal:not(header):not(header *):not(nav[aria-label="Mobile Navigation"]):not(nav[aria-label="Mobile Navigation"] *) {
+  font-weight: 500;
+}
+
+html:not(.dark) .font-medium:not(header):not(header *):not(nav[aria-label="Mobile Navigation"]):not(nav[aria-label="Mobile Navigation"] *) {
+  font-weight: 600;
+}
+
+html:not(.dark) .font-semibold:not(header):not(header *):not(nav[aria-label="Mobile Navigation"]):not(nav[aria-label="Mobile Navigation"] *) {
+  font-weight: 700;
+}
+
+html:not(.dark) .font-bold:not(header):not(header *):not(nav[aria-label="Mobile Navigation"]):not(nav[aria-label="Mobile Navigation"] *) {
+  font-weight: 800;
+}
+
+html:not(.dark) main .text-\[\#5C7C89\],
+html:not(.dark) aside .text-\[\#5C7C89\],
+html:not(.dark) [role="dialog"] .text-\[\#5C7C89\] {
+  color: #365461;
+  font-weight: 600;
+}
+
+html:not(.dark) main .text-slate-400,
+html:not(.dark) aside .text-slate-400,
+html:not(.dark) [role="dialog"] .text-slate-400 {
+  color: #475569;
+  font-weight: 600;
+}
+
+html:not(.dark) main .text-slate-500,
+html:not(.dark) aside .text-slate-500,
+html:not(.dark) [role="dialog"] .text-slate-500 {
+  color: #334155;
+  font-weight: 500;
+}
+
+/* Primary Jet-Black & Amber Gold Tactile Keys (preserve explicit dark:bg-amber-* buttons in dark mode) */
+button.bg-\[\#0A192F\]:not(.dark\:bg-amber-500):not(.dark\:bg-amber-400),
 button.bg-\[\#0A0A0E\],
 button.bg-indigo-600,
 button.bg-emerald-600,
@@ -432,7 +475,25 @@ button.bg-emerald-700 {
     inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.6) !important;
 }
 
-button.bg-\[\#0A192F\]:hover,
+html:not(.dark) button.bg-\[\#0A192F\].dark\:bg-amber-500 {
+  background: linear-gradient(135deg, #18181E 0%, #0A0A0D 100%) !important;
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
+  box-shadow:
+    0 4px 14px -2px rgba(0, 0, 0, 0.6),
+    inset 0 1.5px 1px 0 rgba(245, 158, 11, 0.45),
+    inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.6) !important;
+}
+
+.dark button.bg-\[\#0A192F\].dark\:bg-amber-500 {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
+  color: #09090B !important;
+  border: 1px solid rgba(251, 191, 36, 0.7) !important;
+  box-shadow:
+    0 4px 14px -2px rgba(245, 158, 11, 0.45),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+button.bg-\[\#0A192F\]:not(.dark\:bg-amber-500):not(.dark\:bg-amber-400):hover,
 button.bg-\[\#0A0A0E\]:hover,
 button.bg-indigo-600:hover,
 button.bg-emerald-600:hover,
@@ -444,7 +505,7 @@ button.bg-emerald-700:hover {
     inset 0 -1.5px 1px 0 rgba(0, 0, 0, 0.6) !important;
 }
 
-button.bg-\[\#0A192F\]:active,
+button.bg-\[\#0A192F\]:not(.dark\:bg-amber-500):not(.dark\:bg-amber-400):active,
 button.bg-\[\#0A0A0E\]:active,
 button.bg-indigo-600:active,
 button.bg-emerald-600:active,
@@ -468,6 +529,9 @@ button.border-slate-300 {
 
 .dark button.bg-slate-800,
 .dark button.border-slate-700 {
+  background-color: #16161D !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+  color: #F8FAFC;
   box-shadow:
     0 4px 12px 0 rgba(0, 0, 0, 0.6),
     inset 0 1.2px 1px 0 rgba(245, 158, 11, 0.2),

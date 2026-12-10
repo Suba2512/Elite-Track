@@ -134,8 +134,8 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                   onClick={() => setTimeWindow(tw.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     timeWindow === tw.id
-                      ? 'bg-[#0A192F] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[#0A192F] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold shadow-sm'
+                      : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
                   {tw.label}
@@ -403,10 +403,10 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                 key={dept}
                 type="button"
                 onClick={() => setDepartment(dept)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 border ${
                   department === dept
-                    ? 'bg-[#0A192F] text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'bg-[#0A192F] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#0A192F] dark:border-amber-400 shadow-sm'
+                    : 'bg-slate-100 dark:bg-white/10 border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-white/20'
                 }`}
               >
                 {dept === 'All' ? 'All Eligible Depts' : dept.split(' ')[0]}

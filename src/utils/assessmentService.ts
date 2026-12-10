@@ -596,12 +596,25 @@ export async function dispatchAssessmentNotifications(params: {
     title,
     message,
     type: 'assessment',
-    unread: true,
+    is_read: false,
     action_tab: 'assessments',
     reference_id: refId,
   }));
 
   const { error } = await supabase.from('notifications').insert(rows);
-  if (error) return { sentCount: 0 };
+  if (error) {
+    // Compatibility fallback for older schemas that use `read` instead of `is_read`
+    const fallbackRows = pendingRecipients.map((recipientId) => ({
+      recipient_id: recipientId,
+      title,
+      message,
+      type: 'assessment',
+      read: false,
+      action_tab: 'assessments',
+      reference_id: refId,
+    }));
+    const fallback = await supabase.from('notifications').insert(fallbackRows);
+    if (fallback.error) return { sentCount: 0 };
+  }
   return { sentCount: pendingRecipients.length };
 }

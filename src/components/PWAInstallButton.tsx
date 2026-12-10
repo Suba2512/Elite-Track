@@ -82,7 +82,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         type="button"
         onClick={handleClick}
         aria-label="Install Elite Track PWA"
-        className={`inline-flex items-center gap-1.5 rounded-xl border border-[#1F4959]/20 dark:border-[#CFE0E3]/20 bg-white/40 dark:bg-[#0b2b3c]/50 text-[#1F4959] dark:text-[#CFE0E3] hover:bg-[#1F4959] hover:text-white dark:hover:bg-[#C9825B] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center gap-1.5 rounded-xl border border-[#1F4959]/25 dark:border-amber-500/40 bg-white/75 dark:bg-white/10 text-[#1F4959] dark:text-amber-200 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 transition-colors whitespace-nowrap shrink-0 ${
           compact ? 'px-2.5 py-1.5 text-xs font-medium min-h-[38px]' : 'px-3.5 py-2 text-xs font-semibold min-h-[42px]'
         }`}
       >
@@ -140,7 +140,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="px-5 py-2.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[42px]"
+                className="px-5 py-2.5 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors min-h-[42px]"
               >
                 Got it
               </button>

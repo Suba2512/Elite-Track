@@ -184,7 +184,7 @@ export const SystemStatesView: React.FC<SystemStatesViewProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 px-5 rounded-2xl bg-[#0A192F] hover:bg-[#163359] text-white text-xs font-bold transition-all inline-flex items-center justify-center gap-2 min-h-[46px] shadow-lg shadow-[#0A192F]/20 active:scale-[0.98]"
+            className="flex-1 py-3 px-5 rounded-2xl bg-[#0A192F] dark:bg-amber-500 hover:bg-[#163359] dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold transition-all inline-flex items-center justify-center gap-2 min-h-[46px] shadow-lg shadow-[#0A192F]/20 active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{cfg.primaryAction}</span>

@@ -13,6 +13,7 @@ import { notificationRouter } from './routes/notificationRoutes.js';
 import { opportunityRouter } from './routes/opportunityRoutes.js';
 import { studentRouter } from './routes/studentRoutes.js';
 import { whatsappRouter } from './routes/whatsappRoutes.js';
+import { assessmentRouter, createAssessmentRouter, HackerRankFetcherFn, ScreenshotExtractorFn } from './routes/assessmentRoutes.js';
 import { DiscoveryEngine } from './services/discovery/DiscoveryEngine.js';
 
 export interface AppSecurityOptions {
@@ -23,6 +24,11 @@ export interface AppSecurityOptions {
   codingTargetResolver?: TargetStudentResolver;
   adminStore?: AdminDataStore;
   discoveryEngine?: DiscoveryEngine;
+  assessmentDeps?: {
+    screenshotExtractor?: ScreenshotExtractorFn;
+    hackerRankFetcher?: HackerRankFetcherFn;
+    geminiApiKeyOverride?: string;
+  };
 }
 
 export interface RawBodyRequest extends Request {
@@ -67,10 +73,10 @@ export function createApp(options: AppSecurityOptions = {}) {
     next(err);
   });
 
-  // Preserve exact raw bytes for Meta X-Hub-Signature-256 verification
+  // Preserve exact raw bytes for Meta X-Hub-Signature-256 verification (allow larger payloads for screenshot uploads)
   application.use(
     express.json({
-      limit: '1mb',
+      limit: '8mb',
       verify: (req, _res, buf) => {
         (req as RawBodyRequest).rawBody = buf;
       },
@@ -122,6 +128,10 @@ export function createApp(options: AppSecurityOptions = {}) {
       store: options.adminStore,
       discoveryEngine: options.discoveryEngine,
     })
+  );
+  application.use(
+    '/api/assessments',
+    options.assessmentDeps ? createAssessmentRouter(options.assessmentDeps) : assessmentRouter
   );
   application.use(
     '/api/coding',

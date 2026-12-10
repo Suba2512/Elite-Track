@@ -43,6 +43,9 @@ export const ENV = {
   SUPABASE_SERVICE_ROLE_KEY: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
   SUPABASE_JWT_SECRET: (process.env.SUPABASE_JWT_SECRET || '').trim(),
 
+  // Optional Gemini Vision key for reading leaderboard screenshots (server-side only)
+  GEMINI_API_KEY: (process.env.GEMINI_API_KEY || '').trim(),
+
   // Discovery schedules
   DISCOVERY_INTERVAL_HACKATHONS_MINUTES: parseInt(process.env.DISCOVERY_INTERVAL_HACKATHONS_MINUTES || '360', 10),
   DISCOVERY_INTERVAL_CONTESTS_MINUTES: parseInt(process.env.DISCOVERY_INTERVAL_CONTESTS_MINUTES || '120', 10),

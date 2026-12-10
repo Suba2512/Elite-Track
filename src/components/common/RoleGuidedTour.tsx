@@ -3,7 +3,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Sparkles,
   X,
   ArrowUpRight,
 } from 'lucide-react';
@@ -19,186 +18,186 @@ export interface GuidedTourStep {
 }
 
 export const ROLE_TOUR_LABELS: Record<UserRole, string> = {
-  student: 'Student Workspace Guide',
-  faculty: 'Faculty Mentor Guide',
-  hod: 'HOD Oversight Guide',
-  principal: 'Principal Executive Guide',
-  super_admin: 'Super Admin Control Guide',
+  student: 'Quick Start for Students',
+  faculty: 'Quick Guide for Faculty Mentors',
+  hod: 'Quick Guide for Department HODs',
+  principal: 'Quick Guide for the Principal',
+  super_admin: 'Quick Guide for Super Admin',
 };
 
 export const ROLE_TOUR_STEPS: Record<UserRole, GuidedTourStep[]> = {
   student: [
     {
       id: 'student-home',
-      title: 'Dashboard & Live Submission Heatmap',
-      areaLabel: 'Home · Analytics',
+      title: 'Your Daily Coding Progress',
+      areaLabel: 'Home · Daily Progress',
       description:
-        'Track your verified coding total, active streak, and daily submission calendar. Use the top period filter to inspect a single month or full rolling year.',
-      tip: 'Notice the pill beside your total: "Live Calendar Sync" means real LeetCode/Codeforces daily logs are loaded.',
+        'See how many problems you solved, your active streak, and which days you practiced. Use the month menu on the top right to check any month or the full year.',
+      tip: 'Green "Live Calendar Sync" means your real daily counts from LeetCode and Codeforces are loaded.',
       studentTab: 'home',
     },
     {
       id: 'student-coding-profiles',
-      title: 'Link & Verify Coding Handles',
+      title: 'Connect Your Coding Accounts',
       areaLabel: 'Coding Profiles',
       description:
-        'Connect your LeetCode, Codeforces, CodeChef, and GitHub handles and click Sync to pull official verified problem counts directly from platform APIs.',
-      tip: 'Verified scores automatically update your rank in the Department Leaderboard and nightly institutional sync.',
+        'Add your LeetCode, Codeforces, CodeChef, or GitHub username and click Sync so your real solved numbers update here automatically.',
+      tip: 'Once synced, your department leaderboard position updates too.',
       studentTab: 'coding-profiles',
     },
     {
       id: 'student-opportunities',
-      title: 'Upcoming Opportunities & Contest Calendar',
+      title: 'Find Hackathons & Live Contests',
       areaLabel: 'Opportunities · Calendar',
       description:
-        'Browse approved hackathons and live programming contests automatically filtered to active and upcoming deadlines—never outdated events.',
-      tip: 'Mark Interested or Participating and set contest reminders before registration closes.',
+        'Browse upcoming hackathons and coding contests that are still open—past events are hidden automatically so you only see active ones.',
+      tip: 'Tap Remind Me or mark Participating so you do not miss registration.',
       studentTab: 'opportunities',
     },
     {
       id: 'student-assessments',
-      title: 'Mentor Directives & Elite Squad Assessments',
+      title: 'Teacher Tasks & Test Results',
       areaLabel: 'Commands · Assessments · Bell',
       description:
-        'Reply to faculty commands with submission proofs, view your published Elite Squad assessment ranks, and track alerts in the notification bell.',
-      tip: 'Keep your profile WhatsApp number and Skills updated so placement shortlists reflect your latest work.',
+        'Check tasks given by your mentors, reply with your proof links, and view your test ranks once your teachers publish them.',
+      tip: 'Keep your skills and phone number updated and watch the top bell for new alerts.',
       studentTab: 'assessments',
     },
   ],
   faculty: [
     {
       id: 'faculty-students',
-      title: 'Mentee Coding Progress & Profiles',
-      areaLabel: 'Dashboard · Students · Leaderboards',
+      title: 'Track Your Students’ Coding Work',
+      areaLabel: 'Students · Leaderboard',
       description:
-        'Monitor verified LeetCode, Codeforces, and streak totals for your assigned students. Filter by batch or search individual student dossiers.',
-      tip: 'Export clean student dossiers anytime for placement cell check-ins without exposing private phone data across roles.',
+        'Check how many problems each student solved on LeetCode and Codeforces, compare batch progress, and download clean student Excel sheets.',
+      tip: 'Use the batch and search boxes to quickly spot students who need a check-in.',
     },
     {
       id: 'faculty-commands',
-      title: 'Issue Directives & Verify Submissions',
-      areaLabel: 'Issue Command · Command Tracking',
+      title: 'Send Tasks & Review Submissions',
+      areaLabel: 'Issue Command · Tracking',
       description:
-        'Assign weekly problem targets or hackathon deliverables to individual students or entire batches and verify their submitted proof links.',
-      tip: 'Students receive instant in-app alerts when you publish a new directive.',
+        'Send weekly coding goals or hackathon tasks to one student or your whole batch, then check the proof links they submit back.',
+      tip: 'Students get a notification right away on their dashboard when you send a task.',
     },
     {
       id: 'faculty-daily-report',
-      title: '10:00 PM IST Automated Daily Coding Report',
-      areaLabel: 'Header Notification Bell',
+      title: 'Daily 10:00 PM Report in Your Bell',
+      areaLabel: 'Top Notification Bell',
       description:
-        'Every night at 10:00 PM IST, Elite Track refreshes verified coding handles and sends a consolidated LeetCode & Codeforces count summary straight to your bell.',
-      tip: 'Click "Mark all read" in the bell dropdown once reviewed—read status now saves directly to Supabase.',
+        'Every night at 10:00 PM, Elite Track updates student coding numbers and sends you a neat LeetCode and Codeforces summary right inside your notification bell.',
+      tip: 'Click "Mark all read" in the bell menu once checked so old alerts stay cleared.',
     },
     {
       id: 'faculty-assessments-opps',
-      title: 'Assessments & Opportunity Approval Pipeline',
+      title: 'Approve Events & Upload Test Marks',
       areaLabel: 'Opportunities · Assessments',
       description:
-        'Approve discovered opportunities for students, create Elite Squad tests, and upload HackerRank/external Excel or CSV score sheets via the Import Wizard.',
-      tip: 'Rows match automatically by Student Email, Roll No, or HackerRank Handle.',
+        'Check and approve upcoming hackathons for students, create class tests, and upload HackerRank Excel or CSV score sheets easily.',
+      tip: 'Uploaded sheets match students automatically using Email, Roll No, or HackerRank ID.',
     },
   ],
   hod: [
     {
       id: 'hod-overview',
-      title: 'Department Cohort & Batch Scope',
+      title: 'See Your Department at a Glance',
       areaLabel: 'Overview · Cohort',
       description:
-        'Monitor placement readiness strictly within your department, sliced dynamically by Academic Batch (e.g., 2024-2028) and Forum/Section.',
-      tip: 'Department isolation prevents cross-department student leakage while keeping your entire branch visible.',
+        'Check coding practice and readiness for students in your own branch, filtered neatly by Year Batch and Class Section.',
+      tip: 'Only students from your department appear here so your view stays clean and focused.',
     },
     {
       id: 'hod-faculty',
-      title: 'Live Department Faculty & Directives',
+      title: 'Department Teachers & Common Tasks',
       areaLabel: 'Faculty Oversight · Directives',
       description:
-        'View active faculty mentors assigned to your branch synced straight from Supabase profiles alongside department-wide mentor commands.',
-      tip: 'Check the active mentor count to verify all placement advisors in your branch are provisioned.',
+        'See the active faculty mentors assigned to your branch alongside the tasks given to students in your department.',
+      tip: 'Check the mentor count here whenever a new faculty member is added to your branch.',
     },
     {
       id: 'hod-assessments',
-      title: 'Department Leaderboard & Assessments',
+      title: 'All-Department Test Results & Top Coders',
       areaLabel: 'Leaderboard · Assessments',
       description:
-        'Evaluate top coders, department-level Elite Squad assessment analytics, and tie-break rankings across batches.',
-      tip: 'Only verified platform metrics contribute to branch leaderboard standings.',
+        'View conducted tests, test dates, and student leaderboards across all departments (read-only view — faculty handle creating tests and uploading marks).',
+      tip: 'Use the Department filter in Assessments to switch between All Departments and your own branch.',
     },
     {
       id: 'hod-reports',
-      title: 'NAAC / NBA Departmental Workbooks',
-      areaLabel: 'Accreditation & Reports',
+      title: 'Download Branch Excel Reports',
+      areaLabel: 'Reports',
       description:
-        'Download audit-ready multi-sheet Excel reports covering your department cohorts, directives, and platform activity.',
-      tip: 'Exports compute metrics directly from verified student logs with zero placeholder numbers.',
+        'Save ready-to-use Excel files of student progress, tasks, and test scores for department meetings or NAAC/NBA reviews.',
+      tip: 'Every exported sheet uses real student activity numbers with no placeholder data.',
     },
   ],
   principal: [
     {
       id: 'principal-overview',
-      title: 'Institution-Wide Executive KPIs',
-      areaLabel: 'Institutional Overview',
+      title: 'Whole-College Coding Snapshot',
+      areaLabel: 'Overview',
       description:
-        'View aggregated placement readiness, overall coding volume, and active cohort participation across every engineering department.',
-      tip: 'Designed for college leadership oversight—read-only executive visibility separated cleanly from operational admin controls.',
+        'See total students practicing, overall problems solved, and active participation across every department on one screen.',
+      tip: 'Gives you the big college picture clearly without everyday setup clutter.',
     },
     {
       id: 'principal-departments',
-      title: 'Cross-Department Performance Comparison',
-      areaLabel: 'Departments · Placement Readiness',
+      title: 'Compare Every Department',
+      areaLabel: 'Departments · Readiness',
       description:
-        'Compare coding averages, assessment participation, and command completion percentages across CSE, IT, AI&DS, and other branches.',
-      tip: 'Spot departments needing placement intervention early in the semester.',
+        'Compare coding averages, test scores, and task completion side by side across CSE, IT, AI&DS, and other branches.',
+      tip: 'Spot branches or batches that need extra placement training early.',
     },
     {
       id: 'principal-assessments',
-      title: 'Campus Contests, Hackathons & Assessments',
-      areaLabel: 'Contests & Hackathons · Assessments',
+      title: 'Campus Hackathons & Test Leaderboards',
+      areaLabel: 'Contests · Assessments',
       description:
-        'Track institution-wide hackathon momentum and Elite Squad assessment benchmarks across all academic years.',
-      tip: 'Data aggregates only verified coding syncs and faculty-verified records.',
+        'View which assessments happened, when they were conducted, and student leaderboards across all branches in read-only mode while faculty handle score uploads.',
+      tip: 'Switch between Individual Test Podiums and the Overall Cumulative Leaderboard anytime.',
     },
     {
       id: 'principal-reports',
-      title: 'Consolidated Institutional Reports',
-      areaLabel: 'Institutional Reports',
+      title: 'Download Full College Excel Sheets',
+      areaLabel: 'Reports',
       description:
-        'Export whole-college readiness sheets for governing body meetings, accreditation audits, and placement cell reviews.',
-      tip: 'Need user provisioning or system configuration? Request your Super Admin for governance actions.',
+        'Download full college placement readiness reports in one click for management meetings or accreditation visits.',
+      tip: 'Need to add new staff accounts or update roles? Your Super Admin can handle that.',
     },
   ],
   super_admin: [
     {
       id: 'admin-overview',
-      title: 'Platform Governance & Role Metrics',
+      title: 'Campus Numbers & System Status',
       areaLabel: 'Overview',
       description:
-        'Monitor institution-wide user counts across Students, Faculty, HODs, and Principal along with live Supabase and Obj3 backend status.',
-      tip: 'All Super Admin endpoints require server-verified Supabase JWT and Super Admin database role.',
+        'Check total Students, Faculty, HODs, and Principal accounts along with live database and backend server health.',
+      tip: 'Only your Super Admin account has access to manage staff roles and system tools.',
     },
     {
       id: 'admin-users',
-      title: 'Users, Allowlist & Account Status',
-      areaLabel: 'Users · Allowlist · Cohorts',
+      title: 'Manage Staff Approvals & Accounts',
+      areaLabel: 'Users · Allowlist · Batches',
       description:
-        'Pre-approve faculty/HOD emails, inspect user profiles, manage batch cohorts, adjust roles with audit logs, or safely deactivate/reactivate accounts.',
-      tip: 'Deactivated accounts are immediately blocked at JWT verification in the backend.',
+        'Approve faculty or HOD emails before signup, manage student batches, update roles, or turn off inactive accounts safely.',
+      tip: 'Turning off an account blocks that person from signing in right away.',
     },
     {
       id: 'admin-discovery-cron',
-      title: 'Discovery APIs & Nightly 10 PM Report',
+      title: 'Event Websites & 10:00 PM Daily Report',
       areaLabel: 'Opportunities · System Health',
       description:
-        'Enable or trigger Devpost/Codeforces/CodeChef/LeetCode discovery runs and run or verify the 10:00 PM IST automated faculty coding summary.',
-      tip: 'Use "Run 10 PM Faculty Report Now" inside System Health to test faculty daily notifications anytime.',
+        'Turn contest websites on or off and check or run the 10:00 PM student coding summary sent to teachers.',
+      tip: 'Use "Run 10 PM Faculty Report Now" inside System Health anytime you want to send a summary right away.',
     },
     {
       id: 'admin-security-notifs',
-      title: 'Audit Trail & Notification Delivery',
+      title: 'Change Log & Notification Status',
       areaLabel: 'Security & Audit · Notifications',
       description:
-        'Review immutable admin audit logs and notification status. Automated WhatsApp sending remains safely disabled by server guardrails.',
-      tip: 'No secret keys, passwords, or unrecorded metrics are exposed in the console.',
+        'Look through recent admin changes and check which bell or message alerts succeeded or failed.',
+      tip: 'Automatic WhatsApp sending stays off until college message templates are approved.',
     },
   ],
 };
@@ -298,10 +297,9 @@ export const RoleGuidedTour: React.FC<RoleGuidedTourProps> = ({
           <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
             {currentStep.description}
           </p>
-          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25">
             <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
-              {currentStep.tip}
+              <strong className="font-bold">Tip:</strong> {currentStep.tip}
             </p>
           </div>
         </div>

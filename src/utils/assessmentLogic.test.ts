@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import {
   buildAssessmentReportCsvString,
+  buildRawRowsFromExtracted,
   buildStudentAssessmentHistory,
   calculateNormalizedPoints,
   computeAssessmentReportSummary,
   computeIndividualAssessmentLeaderboard,
   computeOverallAssessmentLeaderboard,
   DEFAULT_SCORING_POLICY,
+  parsePastedLeaderboardText,
   parseSpreadsheetBuffer,
   validateAssessmentImportRows,
   validateScoreInput,
@@ -300,4 +302,41 @@ test('buildStudentAssessmentHistory hides unpublished scores while preserving as
   assert.equal(pubItem.rank, 1);
   assert.equal(unpubItem.obtainedMarks, null);
   assert.equal(unpubItem.rank, null);
+});
+
+test('parsePastedLeaderboardText and screenshot/URL extractor normalizer match handles, roll numbers, and full names cleanly', () => {
+  const assessment = makeAssessment({ maxMarks: 100 });
+
+  // 1. Tab-separated paste with header (HackerRank / LMS / Excel copy)
+  const tabbedPaste = [
+    'Rank\tHacker\tScore\tTime',
+    '1\t@25cse01_hr\t96.5\t00:24:10',
+    '2\tDiya Nair\t88\t00:32:00',
+    '3\t25CSE03\t79',
+  ].join('\n');
+
+  const parsedTabbed = parsePastedLeaderboardText(tabbedPaste);
+  assert.equal(parsedTabbed.length, 3);
+  const previewTabbed = validateAssessmentImportRows(parsedTabbed, assessment, students, [], []);
+  assert.equal(previewTabbed.matchedValid.length, 3);
+  assert.equal(previewTabbed.matchedValid[0].student.id, 'stu-1');
+  assert.equal(previewTabbed.matchedValid[1].student.id, 'stu-2');
+  assert.equal(previewTabbed.matchedValid[2].student.id, 'stu-3');
+
+  // 2. Vertical multi-line HackerRank card copy
+  const verticalPaste = ['1', '@25cse02_hr', '91.5', '00:18:10', '2', '25CSE01', '84', '00:25:00'].join('\n');
+  const parsedVertical = parsePastedLeaderboardText(verticalPaste);
+  assert.equal(parsedVertical.length, 2);
+  const previewVertical = validateAssessmentImportRows(parsedVertical, assessment, students, [], []);
+  assert.equal(previewVertical.matchedValid.length, 2);
+  assert.equal(previewVertical.matchedValid[0].student.id, 'stu-2');
+  assert.equal(previewVertical.matchedValid[0].obtainedMarks, 91.5);
+
+  // 3. Screenshot / URL normalized rows flow directly into validation & match cleanly
+  const fromShot = buildRawRowsFromExtracted([
+    { rank: 1, identifier: 'Aarav Rao', score: 98 },
+    { rank: 2, identifier: '25cse02_hr', score: 90 },
+  ]);
+  const previewShot = validateAssessmentImportRows(fromShot, assessment, students, [], []);
+  assert.equal(previewShot.matchedValid.length, 2);
 });

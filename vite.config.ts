@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'brand/*.{svg,png}'],
         manifest: {
           id: '/',
-          name: 'Elite Track — Batch Placement Prep',
+          name: 'Elite Track — Placement Prep & Coding Analytics',
           short_name: 'EliteTrack',
-          description: 'Placement-prep tracking platform for a college batch of 17 students, mentors, and HODs.',
+          description: 'Institutional multi-batch placement preparation, assessments, coding sync, and opportunity discovery.',
           theme_color: '#F6F1E9',
           background_color: '#F6F1E9',
           display: 'standalone',
@@ -91,8 +91,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -102,7 +102,20 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
+      },
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-supabase', test: /node_modules[\\/]@supabase/ },
+              { name: 'vendor-xlsx', test: /node_modules[\\/]xlsx/ },
+              { name: 'vendor-icons', test: /node_modules[\\/]lucide-react/ },
+            ],
+          },
+        },
       },
     },
     server: {

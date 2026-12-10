@@ -262,7 +262,7 @@ test('Step 2 cleanup: legacy AdminViews.tsx removed, Faculty uses on-demand cont
 test('Step 3 cleanup: HOD scopes leaderboard & directives to own department, Principal uses clean non-PII roster', () => {
   const hodSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/HodWorkspace.tsx'), 'utf8');
   assert.equal(hodSrc.includes('students={branchStudents}'), true);
-  assert.equal(hodSrc.includes('const deptCommands = commands.filter'), true);
+  assert.equal(hodSrc.includes('normalizeDept(c.targetDepartment) === targetDeptNorm'), true);
 
   const principalSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/PrincipalWorkspace.tsx'), 'utf8');
   assert.equal(principalSrc.includes('{s.email}'), false);
@@ -316,10 +316,66 @@ test('Quality & UX upgrades: dynamic Excel weekly data, live HOD faculty lookup,
   assert.equal(appSrc.includes('<RoleGuidedTour'), true);
 
   const tourSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/common/RoleGuidedTour.tsx'), 'utf8');
-  assert.equal(tourSrc.includes('Student Workspace Guide'), true);
-  assert.equal(tourSrc.includes('Faculty Mentor Guide'), true);
-  assert.equal(tourSrc.includes('HOD Oversight Guide'), true);
-  assert.equal(tourSrc.includes('Principal Executive Guide'), true);
-  assert.equal(tourSrc.includes('Super Admin Control Guide'), true);
-  assert.equal(tourSrc.includes('10:00 PM IST Automated Daily Coding Report'), true);
+  assert.equal(tourSrc.includes('Quick Start for Students'), true);
+  assert.equal(tourSrc.includes('Quick Guide for Faculty Mentors'), true);
+  assert.equal(tourSrc.includes('Quick Guide for Department HODs'), true);
+  assert.equal(tourSrc.includes('Quick Guide for the Principal'), true);
+  assert.equal(tourSrc.includes('Quick Guide for Super Admin'), true);
+  assert.equal(tourSrc.includes('Daily 10:00 PM Report in Your Bell'), true);
+  assert.equal(tourSrc.includes('Sparkles'), false);
+});
+
+test('Assessments permission split: Faculty only writes, HOD sees all departments read-only alongside Principal, SQL migration non-destructive', () => {
+  const suiteSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/assessments/AssessmentManagementSuite.tsx'),
+    'utf8'
+  );
+  assert.equal(suiteSrc.includes("const canManageAssessments = userRole === 'faculty';"), true);
+  assert.equal(suiteSrc.includes('Read-Only Oversight · Managed by Faculty'), true);
+  assert.equal(suiteSrc.includes('fetchOverallLeaderboardRpc'), true);
+
+  const hodSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/HodWorkspace.tsx'), 'utf8');
+  // In HOD Assessments tab, departmentScope lock is removed so HODs can inspect all departments
+  const assessBlock = hodSrc.slice(hodSrc.indexOf("activeTab === 'assessments'"));
+  assert.equal(assessBlock.includes('departmentScope={department}'), false);
+
+  const migSql = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase/migrations/20261210_assessments_faculty_only_writes.sql'),
+    'utf8'
+  );
+  const rbSql = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase/rollback_20261210_assessments_faculty_only_writes.sql'),
+    'utf8'
+  );
+  assert.equal(/DROP\s+TABLE/i.test(migSql.replace(/--.*$/gm, '')), false);
+  assert.equal(migSql.includes("public.get_auth_role() IN ('faculty', 'super_admin')"), true);
+  assert.equal(migSql.includes("IF v_role NOT IN ('faculty', 'super_admin') THEN"), true);
+  assert.equal(rbSql.includes('Staff manage assessments'), true);
+});
+
+test('Ganesh Sir Elite Squad Overview, Dean clean display, and universal profile edit persistence work cleanly', () => {
+  const supaClientSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/supabaseClient.ts'), 'utf8');
+  assert.equal(supaClientSrc.includes("'ganesh@uniqshift.com'"), true);
+  assert.equal(supaClientSrc.includes("department: 'Elite Squad Overview'"), true);
+  assert.equal(supaClientSrc.includes("designation: 'Dean'"), true);
+
+  const hodSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/HodWorkspace.tsx'), 'utf8');
+  assert.equal(hodSrc.includes("'Elite Squad Overview'"), true);
+  assert.equal(hodSrc.includes('const branchStudents = isGeneralOversight'), true);
+
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
+  assert.equal(appSrc.includes('updateOwnProfileDisplay(loadedUserIdRef.current'), true);
+
+  const migSql = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase/migrations/20261210_ganesh_placement_oversight.sql'),
+    'utf8'
+  );
+  const rbSql = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase/rollback_20261210_ganesh_placement_oversight.sql'),
+    'utf8'
+  );
+  assert.equal(migSql.includes("'ganesh@uniqshift.com'"), true);
+  assert.equal(migSql.includes("'elitesquadoverview'"), true);
+  assert.equal(migSql.includes("('deanrd@nec.edu.in', 'faculty', '', 'Dean')"), true);
+  assert.equal(rbSql.includes("DELETE FROM public.approved_users WHERE LOWER(email) = 'ganesh@uniqshift.com';"), true);
 });

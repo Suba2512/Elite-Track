@@ -20,6 +20,106 @@ interface DevpostHackathonItem {
   organization_name?: string;
   sponsors?: string[];
   description?: string;
+  featured?: boolean;
+  managed_by_devpost_badge?: boolean;
+  invite_only?: boolean;
+  registrations_count?: number;
+}
+
+const COLLEGE_OR_UNIVERSITY_PATTERN =
+  /\b(university|college|institute of technology|iit|nit|iiit|bits|mit|stanford|harvard|berkeley|cmu|ucl|oxford|cambridge|polytechnic|academy)\b/i;
+
+const MONTH_INDEX: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+function stripHtml(raw?: string): string {
+  return String(raw || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Parses real Devpost submission_period_dates strings:
+ * - "Oct 27 - Dec 22, 2026"
+ * - "Nov 11, 2026 - Jan 11, 2027"
+ * - "Dec 01 - 31, 2026"
+ */
+export function parseDevpostSubmissionDates(
+  periodStr?: string,
+  referenceNow: number = Date.now()
+): { startIso: string; endIso: string; deadlineIso: string } | null {
+  const clean = String(periodStr || '').trim();
+  if (!clean) return null;
+
+  const fallbackYear = new Date(referenceNow).getUTCFullYear();
+  const buildIso = (year: number, monthName: string, dayStr: string, endOfDay: boolean): string | null => {
+    const mIdx = MONTH_INDEX[monthName.slice(0, 3).toLowerCase()];
+    const day = parseInt(dayStr, 10);
+    if (mIdx === undefined || Number.isNaN(day) || day < 1 || day > 31) return null;
+    const mm = String(mIdx + 1).padStart(2, '0');
+    const dd = String(day).padStart(2, '0');
+    // End of day IST (+05:30)
+    const time = endOfDay ? '23:59:59+05:30' : '09:00:00+05:30';
+    const d = new Date(`${year}-${mm}-${dd}T${time}`);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  };
+
+  // Case 1: "Nov 11, 2026 - Jan 11, 2027"
+  let m = clean.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s*-\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  if (m) {
+    const startIso = buildIso(parseInt(m[3], 10), m[1], m[2], false);
+    const endIso = buildIso(parseInt(m[6], 10), m[4], m[5], true);
+    if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
+  }
+
+  // Case 2: "Oct 27 - Dec 22, 2026"
+  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2})\s*-\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  if (m) {
+    const endYear = parseInt(m[5], 10);
+    const sMonth = MONTH_INDEX[m[1].slice(0, 3).toLowerCase()] ?? 0;
+    const eMonth = MONTH_INDEX[m[3].slice(0, 3).toLowerCase()] ?? 0;
+    const startYear = sMonth > eMonth ? endYear - 1 : endYear;
+    const startIso = buildIso(startYear, m[1], m[2], false);
+    const endIso = buildIso(endYear, m[3], m[4], true);
+    if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
+  }
+
+  // Case 3: "Dec 01 - 31, 2026"
+  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2})\s*-\s*(\d{1,2}),\s*(\d{4})$/);
+  if (m) {
+    const year = parseInt(m[4], 10);
+    const startIso = buildIso(year, m[1], m[2], false);
+    const endIso = buildIso(year, m[1], m[3], true);
+    if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
+  }
+
+  // Case 4: Single date e.g. "Dec 22, 2026"
+  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  if (m) {
+    const year = parseInt(m[3], 10);
+    const startIso = buildIso(year, m[1], m[2], false);
+    const endIso = buildIso(year, m[1], m[2], true);
+    if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
+  }
+
+  // Generic single-date fallback parse if year included
+  const parsed = new Date(clean.includes(String(fallbackYear)) ? clean : `${clean}, ${fallbackYear}`);
+  if (!Number.isNaN(parsed.getTime())) {
+    const iso = parsed.toISOString();
+    return { startIso: iso, endIso: iso, deadlineIso: iso };
+  }
+
+  return null;
 }
 
 export class DevpostAdapter extends SourceAdapter {
@@ -35,37 +135,53 @@ export class DevpostAdapter extends SourceAdapter {
   async fetchEvents(): Promise<SourceFetchResult> {
     const startTime = Date.now();
     try {
-      let rawList: any[] = [];
+      let rawList: DevpostHackathonItem[] = [];
       let fetchSucceeded = false;
       let fetchErrorMsg: string | undefined;
       let attempts = 0;
 
-      try {
-        const result = await this.fetchWithRetry(
-          'https://devpost.com/api/hackathons?challenge_type[]=online&sort_by=Recently+Added',
-          {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 EliteTrackBot/1.0',
-              Accept: 'application/json',
-            },
-          },
-          { timeoutMs: 8000, maxRetries: 2, baseDelayMs: 120 }
-        );
-        attempts = result.attempts;
+      const endpoints = [
+        'https://devpost.com/api/hackathons?open_state[]=open&page=1',
+        'https://devpost.com/api/hackathons?open_state[]=open&page=2',
+        'https://devpost.com/api/hackathons?open_state[]=open&challenge_type[]=in-person&page=1',
+      ];
 
-        if (result.response.ok) {
-          const json = (await result.response.json()) as any;
-          if (Array.isArray(json.hackathons)) {
-            rawList = json.hackathons;
-            fetchSucceeded = true;
-          } else {
-            fetchErrorMsg = 'Devpost API response missing hackathons array';
+      const seenIds = new Set<string>();
+      for (const endpoint of endpoints) {
+        try {
+          const result = await this.fetchWithRetry(
+            endpoint,
+            {
+              headers: {
+                'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 EliteTrackBot/1.0',
+                Accept: 'application/json',
+              },
+            },
+            { timeoutMs: 8000, maxRetries: 2, baseDelayMs: 120 }
+          );
+          attempts += result.attempts;
+
+          if (result.response.ok) {
+            const json = (await result.response.json()) as any;
+            if (Array.isArray(json.hackathons)) {
+              fetchSucceeded = true;
+              for (const item of json.hackathons as DevpostHackathonItem[]) {
+                const key = String(item.id);
+                if (!seenIds.has(key)) {
+                  seenIds.add(key);
+                  rawList.push(item);
+                }
+              }
+            }
+          } else if (!fetchSucceeded) {
+            fetchErrorMsg = `Devpost API returned HTTP ${result.response.status}`;
           }
-        } else {
-          fetchErrorMsg = `Devpost API returned HTTP ${result.response.status}`;
+        } catch (err: any) {
+          if (!fetchSucceeded) {
+            fetchErrorMsg = err?.message || 'Devpost network request failed';
+          }
         }
-      } catch (err: any) {
-        fetchErrorMsg = err?.message || 'Devpost network request failed';
       }
 
       if (!fetchSucceeded || rawList.length === 0) {
@@ -163,16 +279,34 @@ export class DevpostAdapter extends SourceAdapter {
         };
       }
 
+      const now = Date.now();
       const openHackathons = rawList.filter((h: DevpostHackathonItem) => {
+        if (h.invite_only) return false;
         const state = String(h.open_state || '').trim().toLowerCase();
-        if (!state) return true;
-        return state === 'open' || state === 'upcoming';
+        if (state && state !== 'open' && state !== 'upcoming') return false;
+
+        // Require genuinely parseable official dates and ignore already-expired entries
+        const parsedDates = parseDevpostSubmissionDates(h.submission_period_dates, now);
+        if (!parsedDates) return false;
+        if (new Date(parsedDates.deadlineIso).getTime() <= now) return false;
+
+        // Prioritize higher tech companies, Devpost-managed/featured challenges, universities/colleges, or high-scale hackathons
+        const combined = `${h.title} ${h.organization_name || ''} ${h.displayed_location?.location || ''} ${(h.sponsors || []).join(' ')}`;
+        const isKnownCompany = RECOGNIZED_TECH_COMPANIES.some((c) =>
+          combined.toLowerCase().includes(c.toLowerCase())
+        );
+        const isCollege = COLLEGE_OR_UNIVERSITY_PATTERN.test(combined);
+        const isHighScale = Number(h.registrations_count || 0) >= 400;
+        return Boolean(h.featured || h.managed_by_devpost_badge || isKnownCompany || isCollege || isHighScale);
       });
 
-      const events: NormalizedDiscoveredEvent[] = openHackathons.map((h: DevpostHackathonItem) => {
-        // Detect company sponsor
+      const events: NormalizedDiscoveredEvent[] = [];
+      for (const h of openHackathons) {
+        const parsedDates = parseDevpostSubmissionDates(h.submission_period_dates, now);
+        if (!parsedDates) continue;
+
         const titleAndOrg = `${h.title} ${h.organization_name || ''} ${(h.sponsors || []).join(' ')}`;
-        let identifiedCompany = h.organization_name || 'Tech Company';
+        let identifiedCompany = String(h.organization_name || '').trim() || 'Tech Organizer';
         let oppType: OpportunityType = 'Community Organized';
 
         for (const company of RECOGNIZED_TECH_COMPANIES) {
@@ -182,38 +316,66 @@ export class DevpostAdapter extends SourceAdapter {
             break;
           }
         }
-
-        const tags = (h.themes || []).map((t) => t.name);
-        if (identifiedCompany !== 'Tech Company' && !tags.includes(identifiedCompany)) {
-          tags.unshift(identifiedCompany);
+        if (oppType === 'Community Organized' && (h.featured || h.managed_by_devpost_badge)) {
+          oppType = 'Company Organized';
         }
 
-        const deadline = new Date(Date.now() + 14 * 86400000).toISOString();
+        const cleanPrize = stripHtml(h.prize_amount);
+        const prizeText =
+          cleanPrize && cleanPrize !== '$0'
+            ? `${cleanPrize} Prize Pool`
+            : 'Verified Recognition, Certificates & Partner Perks';
 
-        return {
+        const locStr = String(h.displayed_location?.location || 'Online');
+        const locLower = locStr.toLowerCase();
+        const eventMode: 'online' | 'offline' | 'hybrid' = locLower === 'online'
+          ? 'online'
+          : locLower.includes('online')
+          ? 'hybrid'
+          : 'offline';
+
+        const tags = (h.themes || []).map((t) => t.name).filter(Boolean);
+        if (identifiedCompany !== 'Tech Organizer' && !tags.includes(identifiedCompany)) {
+          tags.unshift(identifiedCompany);
+        }
+        if (COLLEGE_OR_UNIVERSITY_PATTERN.test(`${titleAndOrg} ${locStr}`) && !tags.includes('University Hackathon')) {
+          tags.push('University Hackathon');
+        }
+
+        const cleanUrl = String(h.url || '').trim();
+        events.push({
           externalId: `dp-${h.id}`,
           title: h.title,
-          organizer: h.organization_name || identifiedCompany,
+          organizer: String(h.organization_name || identifiedCompany).trim(),
           company: identifiedCompany,
           sponsors: h.sponsors && h.sponsors.length > 0 ? h.sponsors : [identifiedCompany],
           category: 'Hackathon',
           opportunityType: oppType,
           platform: 'Devpost',
-          sourceUrl: h.url,
-          registrationUrl: h.url,
-          description: h.description || `${h.title} hosted on Devpost. Real-world development challenge for student developers.`,
-          eligibility: 'Open to college students & developer teams',
-          prizeOrPerk: h.prize_amount || 'Prizes, Mentorship & Recruiter Recognition',
-          eventStart: new Date(Date.now() + 7 * 86400000).toISOString(),
-          eventEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
-          registrationDeadline: deadline,
+          sourceUrl: cleanUrl,
+          registrationUrl: cleanUrl,
+          officialEventUrl: cleanUrl,
+          sourceListingUrl: cleanUrl,
+          description:
+            h.description ||
+            `${h.title} hosted by ${String(h.organization_name || identifiedCompany).trim()} (${locStr}). Official submission window: ${h.submission_period_dates}.`,
+          eligibility: 'Open to engineering & university students and developer teams (verify full track rules on official Devpost page).',
+          prizeOrPerk: prizeText,
+          eventStart: parsedDates.startIso,
+          eventEnd: parsedDates.endIso,
+          registrationDeadline: parsedDates.deadlineIso,
           timezone: 'Asia/Kolkata',
-          eventMode: h.displayed_location?.location?.toLowerCase().includes('online') ? 'online' : 'hybrid',
+          eventMode,
           contestRatingType: 'Unknown',
           tags,
-          rawData: { devpostId: h.id },
-        };
-      });
+          rawData: {
+            devpostId: h.id,
+            submissionPeriodDates: h.submission_period_dates,
+            registrationsCount: h.registrations_count,
+            location: locStr,
+          },
+        });
+      }
 
       return {
         sourceId: this.sourceId,

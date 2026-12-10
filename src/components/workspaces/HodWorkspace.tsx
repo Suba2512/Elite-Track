@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   BarChart3,
   BookOpen,
+  Edit3,
 } from 'lucide-react';
 import { StudentRecord, MentorCommand, Opportunity } from '../../types';
 import { EmptyState } from '../common/EmptyState';
@@ -49,6 +50,7 @@ interface HodWorkspaceProps {
   assessmentResults?: AssessmentResult[];
   scoringPolicies?: AssessmentScoringPolicy[];
   onRefreshAssessments?: () => Promise<void> | void;
+  onEditProfile?: () => void;
 }
 
 export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
@@ -63,6 +65,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
   assessmentResults = [],
   scoringPolicies = [],
   onRefreshAssessments,
+  onEditProfile,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'leaderboard' | 'cohort' | 'faculty' | 'directives' | 'reports' | 'assessments'>('overview');
   const [selectedBatch, setSelectedBatch] = useState<string>('All');
@@ -96,23 +99,30 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
     return dept.toUpperCase();
   };
 
-  // Department-scoped students (then further isolated by Batch & Forum)
+  const isGeneralOversight = /elite\s*squad|placement|training|general|administration/i.test(department || '');
+  const generalTitle = /elite\s*squad/i.test(department || '') ? 'Elite Squad Overview' : `${department} — Cohort Oversight`;
+
+  // Department-scoped students (or cross-department placement cohort when department is general Placement & Training)
   const targetDeptNorm = normalizeDept(department);
-  const branchStudents = students.filter(
-    (s) => normalizeDept(s.department) === targetDeptNorm || s.department.toLowerCase() === department.toLowerCase()
-  );
+  const branchStudents = isGeneralOversight
+    ? students
+    : students.filter(
+        (s) => normalizeDept(s.department) === targetDeptNorm || s.department.toLowerCase() === department.toLowerCase()
+      );
   const deptStudents = branchStudents.filter((s) =>
     matchesBatchAndForum(s, selectedBatch, selectedForum)
   );
 
-  // Strictly scope visible directives to institutional ('all') or this HOD's department
-  const deptCommands = commands.filter(
-    (c) =>
-      c.targetType === 'all' ||
-      !c.targetDepartment ||
-      normalizeDept(c.targetDepartment) === targetDeptNorm ||
-      c.targetDepartment.toLowerCase() === department.toLowerCase()
-  );
+  // Strictly scope visible directives to institutional ('all') or this HOD's department (all when General Placement Oversight)
+  const deptCommands = isGeneralOversight
+    ? commands
+    : commands.filter(
+        (c) =>
+          c.targetType === 'all' ||
+          !c.targetDepartment ||
+          normalizeDept(c.targetDepartment) === targetDeptNorm ||
+          c.targetDepartment.toLowerCase() === department.toLowerCase()
+      );
 
   const filteredDeptStudents = deptStudents.filter(
     (s) =>
@@ -131,16 +141,35 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              Department Governance & Academic Head
+              {isGeneralOversight ? 'Elite Squad Overview' : 'Department Governance & Academic Head'}
             </span>
-            <span className="text-xs text-slate-400">·</span>
-            <span className="text-xs font-semibold text-[#C9825B]">{department}</span>
+            {!isGeneralOversight && (
+              <>
+                <span className="text-xs text-slate-400">·</span>
+                <span className="text-xs font-semibold text-[#C9825B]">{department}</span>
+              </>
+            )}
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white mt-1">
-            {department} — Department Oversight
-          </h1>
+          <div className="flex items-center gap-2 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-[#0A192F] dark:text-white">
+              {isGeneralOversight ? generalTitle : `${department} — Department Oversight`}
+            </h1>
+            {onEditProfile && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                title="Edit your Name & Designation"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Head of Department: <strong>{hodName}</strong>. Monitoring branch-wide student performance, faculty milestones, and placement prep.
+            {isGeneralOversight ? 'Coordinator:' : 'Head of Department:'} <strong>{hodName}</strong>.{' '}
+            {isGeneralOversight
+              ? 'Monitoring cross-department student performance, faculty milestones, and placement prep.'
+              : 'Monitoring branch-wide student performance, faculty milestones, and placement prep.'}
           </p>
         </div>
 
@@ -168,11 +197,11 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
         {[
-          { id: 'overview' as const, label: 'Department Overview' },
-          { id: 'leaderboard' as const, label: 'Branch Leaderboard' },
-          { id: 'cohort' as const, label: `Branch Students (${deptStudents.length})` },
+          { id: 'overview' as const, label: isGeneralOversight ? 'Cohort Overview' : 'Department Overview' },
+          { id: 'leaderboard' as const, label: isGeneralOversight ? 'Cohort Leaderboard' : 'Branch Leaderboard' },
+          { id: 'cohort' as const, label: `${isGeneralOversight ? 'All Students' : 'Branch Students'} (${deptStudents.length})` },
           { id: 'faculty' as const, label: 'Faculty & Mentors Oversight' },
-          { id: 'directives' as const, label: `Department Directives (${deptCommands.length})` },
+          { id: 'directives' as const, label: `${isGeneralOversight ? 'Placement Directives' : 'Department Directives'} (${deptCommands.length})` },
           { id: 'reports' as const, label: 'Analytics & Placement Readiness' },
           { id: 'assessments' as const, label: `Assessments (${assessments.length})` },
         ].map((tab) => (
@@ -275,7 +304,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
         <BatchLeaderboardView
           students={branchStudents}
           commands={deptCommands}
-          defaultDepartment={department}
+          defaultDepartment={isGeneralOversight ? undefined : department}
           defaultBatchYear={selectedBatch}
           defaultForumName={selectedForum}
           onSelectStudent={(st) => setSelectedStudent(st)}
@@ -377,9 +406,11 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-1">
               <strong className="text-xs text-slate-900 dark:text-white">{hodName}</strong>
-              <p className="text-xs text-slate-500">Head of Department · {department}</p>
+              <p className="text-xs text-slate-500">
+                {isGeneralOversight ? 'Institutional Placement Lead' : 'Head of Department'} · {department}
+              </p>
               <span className="text-[10px] font-semibold text-emerald-600 block mt-1">
-                Branch Administrative Scope ({branchStudents.length} Students · {deptCommands.length} Directives)
+                {isGeneralOversight ? 'Cross-Branch Oversight' : 'Branch Administrative Scope'} ({branchStudents.length} Students · {deptCommands.length} Directives)
               </span>
             </div>
 
@@ -453,11 +484,10 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
         </div>
       )}
 
-      {/* TAB 7: BRANCH ASSESSMENT REPORTS & PERFORMANCE */}
+      {/* TAB 7: INSTITUTIONAL & BRANCH ASSESSMENT PERFORMANCE (READ-ONLY OVERSIGHT) */}
       {activeTab === 'assessments' && (
         <AssessmentManagementSuite
           userRole="hod"
-          departmentScope={department}
           students={students}
           assessments={assessments}
           participants={assessmentParticipants}

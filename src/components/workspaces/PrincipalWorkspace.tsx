@@ -25,6 +25,7 @@ import {
   Flame,
   User,
   AlertCircle,
+  Edit3,
 } from 'lucide-react';
 import { StudentRecord, MentorCommand, Opportunity } from '../../types';
 import { EmptyState } from '../common/EmptyState';
@@ -68,6 +69,7 @@ interface PrincipalWorkspaceProps {
   assessmentResults?: AssessmentResult[];
   scoringPolicies?: AssessmentScoringPolicy[];
   onRefreshAssessments?: () => Promise<void> | void;
+  onEditProfile?: () => void;
 }
 
 export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
@@ -83,6 +85,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
   assessmentResults = [],
   scoringPolicies = [],
   onRefreshAssessments,
+  onEditProfile,
 }) => {
   const [activeTab, setActiveTab] = useState<
     'overview' | 'leaderboard' | 'students' | 'departments' | 'placement' | 'governance' | 'opportunities' | 'reports' | 'assessments'
@@ -253,9 +256,21 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">National Engineering College</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-slate-900 dark:text-white mt-1">
-            Executive Performance & Placement Dashboard
-          </h1>
+          <div className="flex items-center gap-2 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-slate-900 dark:text-white">
+              Executive Performance & Placement Dashboard
+            </h1>
+            {onEditProfile && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                title="Edit your Name & Designation"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Principal: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
           </p>

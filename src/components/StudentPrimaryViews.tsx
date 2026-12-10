@@ -295,14 +295,14 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('coding-profiles')}
-                className="px-3.5 py-2 rounded-2xl bg-white/65 dark:bg-white/10 border border-[#1F4959]/15 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] hover:bg-[#1F4959] hover:text-white transition-colors min-h-[42px]"
+                className="px-3.5 py-2 rounded-2xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/40 text-xs font-semibold text-[#1F4959] dark:text-amber-200 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 transition-colors min-h-[42px]"
               >
                 Sync All Profiles
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('commands')}
-                className="px-4 py-2 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[42px]"
+                className="px-4 py-2 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 border border-[#1F4959] dark:border-amber-400 transition-colors min-h-[42px] shadow-sm"
               >
                 Mentor Commands ({activeCommands.length})
               </button>
@@ -356,11 +356,11 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 }}
                 className="flex flex-col items-center gap-1.5 shrink-0 group"
               >
-                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full border-2 border-dashed border-[#5C7C89]/50 flex items-center justify-center group-hover:border-[#C9825B] transition-colors">
-                  <Plus className="w-5 h-5 text-[#5C7C89] group-hover:text-[#C9825B]" />
+                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full border-2 border-dashed border-[#5C7C89]/60 dark:border-amber-500/50 bg-white/40 dark:bg-white/5 flex items-center justify-center group-hover:border-[#C9825B] dark:group-hover:border-amber-400 transition-colors">
+                  <Plus className="w-5 h-5 text-[#5C7C89] dark:text-amber-300 group-hover:text-[#C9825B] dark:group-hover:text-amber-200" />
                 </div>
-                <span className="text-xs font-medium text-[#5C7C89]">Add Platform</span>
-                <span className="text-[10px] text-[#5C7C89]/70">Custom</span>
+                <span className="text-xs font-medium text-[#1F4959] dark:text-slate-200">Add Platform</span>
+                <span className="text-[10px] text-[#5C7C89] dark:text-amber-300/80">Custom</span>
               </button>
             </div>
           </div>
@@ -427,7 +427,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             </div>
 
             <div className="pt-3 border-t border-[#1F4959]/10 dark:border-white/10 flex items-center justify-between text-xs">
-              <span className="text-[#5C7C89]">4 problems left for 100%</span>
+              <span className="text-[#5C7C89] dark:text-slate-300">4 problems left for 100%</span>
               <button
                 type="button"
                 onClick={() => {
@@ -449,7 +449,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     )}%.`
                   );
                 }}
-                className="font-semibold text-[#C9825B] hover:underline"
+                className="font-semibold text-[#B45309] dark:text-amber-400 hover:underline"
               >
                 + Log Today’s Problem
               </button>
@@ -513,7 +513,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenCommandReply(cmd)}
-                      className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shrink-0 min-h-[40px]"
+                      className="px-4 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 border border-[#1F4959] dark:border-amber-400 transition-colors shrink-0 min-h-[40px] shadow-sm"
                     >
                       Reply / Status
                     </button>
@@ -531,7 +531,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab('analytics')}
-                  className="text-xs text-[#5C7C89] hover:text-[#1F4959] underline"
+                  className="text-xs font-semibold text-[#1F4959] dark:text-amber-300 hover:text-[#B45309] dark:hover:text-amber-200 underline"
                 >
                   Full Analytics →
                 </button>
@@ -632,7 +632,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 type="button"
                 onClick={() => setActiveStoryPlatform(null)}
                 aria-label="Close platform snapshot"
-                className="absolute top-6 right-5 p-2 rounded-xl hover:bg-black/5 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                className="absolute top-6 right-5 p-2 rounded-xl text-[#1F4959] dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/15 min-h-[40px] min-w-[40px] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -672,7 +672,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     handleRefreshPlatform(activeStoryPlatform);
                     setActiveStoryPlatform(null);
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[42px]"
+                  className="flex-1 py-2.5 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors min-h-[42px]"
                 >
                   Sync Latest Stats
                 </button>
@@ -682,7 +682,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     setActiveStoryPlatform(null);
                     onNavigateTab('coding-profiles');
                   }}
-                  className="px-4 py-2.5 rounded-xl border border-[#1F4959]/20 text-xs font-semibold min-h-[42px]"
+                  className="px-4 py-2.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/20 text-xs font-semibold min-h-[42px]"
                 >
                   Manage
                 </button>
@@ -735,14 +735,14 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('settings')}
-                    className="px-4 py-2 rounded-xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959] hover:text-white transition-colors min-h-[40px]"
+                    className="px-4 py-2 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/40 text-xs font-semibold text-[#1F4959] dark:text-amber-200 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 transition-colors min-h-[40px]"
                   >
                     Edit Profile
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigateTab('coding-profiles')}
-                    className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[40px]"
+                    className="px-4 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 border border-[#1F4959] dark:border-amber-400 transition-colors min-h-[40px] shadow-sm"
                   >
                     Coding Handles
                   </button>
@@ -986,7 +986,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddPlatformSheet(true)}
-                className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[40px]"
+                className="px-4 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 border border-[#1F4959] dark:border-amber-400 transition-colors inline-flex items-center gap-1.5 min-h-[40px] shadow-sm"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Other Platform</span>
@@ -1008,7 +1008,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewEmptyProfiles(false)}
-                className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[44px]"
+                className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold min-h-[44px]"
               >
                 Restore My Linked Platforms
               </button>
@@ -1119,7 +1119,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                               : `Updated ${plat.platform} URL.`
                           );
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold"
+                        className="px-3 py-1.5 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold"
                       >
                         Save
                       </button>
@@ -1132,7 +1132,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRefreshPlatform(plat)}
-                      className="px-3 py-1.5 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
+                      className="px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-amber-500/35 text-[#1F4959] dark:text-slate-100 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
                     >
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${syncingPlatformId === plat.id ? 'animate-spin' : ''}`}
@@ -1145,7 +1145,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                         setEditingPlatformId(editingPlatformId === plat.id ? null : plat.id);
                         setEditingUrlValue(plat.url);
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-[#1F4959] hover:text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
+                      className="px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-[#1F4959] hover:text-white dark:hover:bg-white/20 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit Link</span>
@@ -1156,7 +1156,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     href={plat.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] hover:underline inline-flex items-center gap-1"
+                    className="text-xs font-semibold text-[#1F4959] dark:text-amber-300 hover:underline inline-flex items-center gap-1"
                   >
                     <span>Profile</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1185,7 +1185,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   type="button"
                   onClick={() => setShowAddPlatformSheet(false)}
                   aria-label="Close add platform sheet"
-                  className="p-2 rounded-xl hover:bg-black/5 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                  className="p-2 rounded-xl text-[#1F4959] dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/15 min-h-[40px] min-w-[40px] flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1235,7 +1235,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[46px]"
+                  className="w-full py-3 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors min-h-[46px]"
                 >
                   Save Self-Reported Platform
                 </button>
@@ -1267,7 +1267,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
         {/* Interactive Date Range Filter */}
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-[#0b2b3c] self-start sm:self-center"
+          className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-white/10 border border-[#1F4959]/15 dark:border-white/15 self-start sm:self-center"
           role="group"
           aria-label="Filter analytics by date range"
         >
@@ -1281,8 +1281,8 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               type="button"
               onClick={() => setDateRange(item.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap min-h-[38px] ${dateRange === item.id
-                ? 'bg-[#1F4959] text-white shadow-sm'
-                : 'text-[#242424] dark:text-[#CFE0E3] hover:bg-white/40'
+                ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold shadow-sm'
+                : 'text-[#242424] dark:text-slate-100 hover:bg-white/70 dark:hover:bg-white/15'
                 }`}
             >
               {item.label}

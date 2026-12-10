@@ -1,10 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
+  ClipboardPaste,
   Download,
   FileSpreadsheet,
   History,
+  Image as ImageIcon,
+  Link2,
+  Loader2,
+  Send,
   ShieldAlert,
   Upload,
   UserCheck,
@@ -19,7 +25,9 @@ import {
   StudentRecord,
 } from '../../types';
 import {
+  buildRawRowsFromExtracted,
   downloadAssessmentImportTemplate,
+  parsePastedLeaderboardText,
   parseSpreadsheetBuffer,
   RawImportRow,
   validateAssessmentImportRows,
@@ -28,6 +36,7 @@ import {
   fetchImportHistoryAndAudit,
   importAssessmentResultsTx,
 } from '../../utils/assessmentService';
+import { api } from '../../utils/apiClient';
 import { EmptyState } from '../common/EmptyState';
 
 interface AssessmentImportWizardProps {
@@ -36,6 +45,7 @@ interface AssessmentImportWizardProps {
   participants: AssessmentParticipant[];
   existingResults: AssessmentResult[];
   onImportComplete: () => Promise<void> | void;
+  onPublishLeaderboard?: () => Promise<void> | void;
   onTriggerToast: (msg: string, type?: 'success' | 'info' | 'warning') => void;
 }
 
@@ -45,13 +55,29 @@ export const AssessmentImportWizard: React.FC<AssessmentImportWizardProps> = ({
   participants,
   existingResults,
   onImportComplete,
+  onPublishLeaderboard,
   onTriggerToast,
 }) => {
+  const [importMode, setImportMode] = useState<'file' | 'paste' | 'screenshot'>('file');
   const [fileName, setFileName] = useState<string>('');
   const [rawRows, setRawRows] = useState<RawImportRow[]>([]);
   const [manualResolutionMap, setManualResolutionMap] = useState<Record<number, string>>({});
   const [activeBucket, setActiveBucket] = useState<'valid' | 'unmatched' | 'duplicates' | 'invalid'>('valid');
   const [importing, setImporting] = useState(false);
+  const [lastImportedBanner, setLastImportedBanner] = useState<{ count: number } | null>(null);
+
+  // Copy-Paste & Public URL states
+  const [pastedText, setPastedText] = useState('');
+  const [contestUrlInput, setContestUrlInput] = useState(assessment.externalUrl || '');
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+
+  // Multi-Screenshot OCR Queue states (handles 17+ students across multiple scrolled screenshots)
+  const [screenshotQueue, setScreenshotQueue] = useState<
+    Array<{ id: string; name: string; mimeType: string; dataUrl: string }>
+  >([]);
+  const [extractingShot, setExtractingShot] = useState(false);
+  const [extractProgress, setExtractProgress] = useState<string>('');
+  const [screenshotWarning, setScreenshotWarning] = useState<string | null>(null);
 
   const [batches, setBatches] = useState<AssessmentImportBatch[]>([]);
   const [auditLogs, setAuditLogs] = useState<AssessmentResultAuditLog[]>([]);
@@ -117,6 +143,194 @@ export const AssessmentImportWizard: React.FC<AssessmentImportWizardProps> = ({
     }
   };
 
+  const handleParsePastedText = () => {
+    const parsed = parsePastedLeaderboardText(pastedText);
+    if (parsed.length === 0) {
+      onTriggerToast(
+        'Could not detect student & score rows from pasted text. Paste table rows with student name/roll/handle and marks.',
+        'warning'
+      );
+      return;
+    }
+    setManualResolutionMap({});
+    setFileName(`Pasted_${assessment.externalPlatformName || assessment.platform}_${new Date().toISOString().slice(0, 10)}`);
+    setRawRows(parsed);
+    setLastImportedBanner(null);
+    setActiveBucket('valid');
+    onTriggerToast(`Detected ${parsed.length} row(s) from pasted results. Review matches before saving.`, 'info');
+  };
+
+  const handleFetchPublicHackerRank = async () => {
+    if (!contestUrlInput.trim()) {
+      onTriggerToast('Paste a HackerRank contest leaderboard URL first.', 'warning');
+      return;
+    }
+    setFetchingUrl(true);
+    try {
+      const res = await api.fetchPublicHackerRankLeaderboard(contestUrlInput.trim());
+      if (!res.ok || !res.rows) {
+        onTriggerToast(res.message || 'Could not pull HackerRank leaderboard automatically.', 'warning');
+        return;
+      }
+      if (res.rows.length === 0) {
+        onTriggerToast('The HackerRank leaderboard returned 0 entries.', 'info');
+        return;
+      }
+      const normalized = buildRawRowsFromExtracted(res.rows);
+      setManualResolutionMap({});
+      setFileName(`HackerRank_URL_${new Date().toISOString().slice(0, 10)}`);
+      setRawRows(normalized);
+      setLastImportedBanner(null);
+      setActiveBucket('valid');
+      onTriggerToast(`Fetched ${normalized.length} HackerRank row(s)! Review matches below.`, 'success');
+    } finally {
+      setFetchingUrl(false);
+    }
+  };
+
+  const appendImagesToScreenshotQueue = (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
+
+    const validFiles = fileArray.filter((file) =>
+      ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'].includes(file.type)
+    );
+    if (validFiles.length < fileArray.length) {
+      onTriggerToast('Some files were skipped. Please use PNG, JPG, or WebP screenshots.', 'warning');
+    }
+    if (validFiles.length === 0) return;
+
+    setScreenshotWarning(null);
+    validFiles.forEach((file, idx) => {
+      const normalizedMime = file.type === 'image/jpg' ? 'image/jpeg' : file.type;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          const dataUrl = reader.result;
+          setScreenshotQueue((prev) => {
+            if (prev.length >= 10) return prev;
+            const nextNum = prev.length + 1;
+            const displayName =
+              file.name && file.name !== 'image.png'
+                ? file.name
+                : `screenshot-${nextNum}.png`;
+            return [
+              ...prev,
+              {
+                id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+                name: displayName,
+                mimeType: normalizedMime,
+                dataUrl,
+              },
+            ];
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleScreenshotClipboardPaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const pastedFiles: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const blob = items[i].getAsFile();
+        if (blob) pastedFiles.push(blob);
+      }
+    }
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      appendImagesToScreenshotQueue(pastedFiles);
+    }
+  };
+
+  const handleExtractScreenshots = async () => {
+    if (screenshotQueue.length === 0) {
+      onTriggerToast('Paste (Ctrl+V) or upload at least one result screenshot first.', 'warning');
+      return;
+    }
+    setExtractingShot(true);
+    setScreenshotWarning(null);
+    const combinedRows: Array<{
+      rank?: number;
+      identifier: string;
+      email?: string;
+      rollNo?: string;
+      score: number;
+      status?: string;
+    }> = [];
+    const seenOverlapKeys = new Set<string>();
+
+    try {
+      for (let i = 0; i < screenshotQueue.length; i++) {
+        const item = screenshotQueue[i];
+        setExtractProgress(`Reading screenshot ${i + 1} of ${screenshotQueue.length}...`);
+
+        const res = await api.extractAssessmentScreenshot({
+          imageBase64: item.dataUrl,
+          mimeType: item.mimeType,
+          maxMarks: assessment.maxMarks,
+          platformName: assessment.externalPlatformName || assessment.platform,
+        });
+
+        if (!res.ok) {
+          const msg = res.message || `Could not extract scores from screenshot #${i + 1}.`;
+          setScreenshotWarning(msg);
+          onTriggerToast(msg, 'warning');
+          if (
+            res.status === 401 ||
+            res.status === 403 ||
+            res.status === 503 ||
+            res.error === 'SCREENSHOT_AI_UNCONFIGURED'
+          ) {
+            return;
+          }
+          continue;
+        }
+
+        for (const row of res.rows || []) {
+          const key = (row.email || row.rollNo || row.identifier || '')
+            .trim()
+            .replace(/^@+/, '')
+            .toLowerCase();
+          if (key && seenOverlapKeys.has(key)) {
+            continue; // Skip repeated boundary student across scrolled screenshots
+          }
+          if (key) seenOverlapKeys.add(key);
+          combinedRows.push(row);
+        }
+      }
+
+      if (combinedRows.length === 0) {
+        setScreenshotWarning(
+          'No readable score rows were spotted across the uploaded screenshot(s). Try zooming or cropping closely to the leaderboard table.'
+        );
+        onTriggerToast('No score rows detected in screenshots.', 'warning');
+        return;
+      }
+
+      const normalized = buildRawRowsFromExtracted(combinedRows);
+      setManualResolutionMap({});
+      setFileName(
+        screenshotQueue.length === 1
+          ? `Screenshot_${screenshotQueue[0].name}`
+          : `Screenshots_Batch_${screenshotQueue.length}imgs_${new Date().toISOString().slice(0, 10)}`
+      );
+      setRawRows(normalized);
+      setLastImportedBanner(null);
+      setActiveBucket('valid');
+      onTriggerToast(
+        `Extracted ${normalized.length} unique row(s) from ${screenshotQueue.length} screenshot(s)! Review matches carefully before saving.`,
+        'success'
+      );
+    } finally {
+      setExtractingShot(false);
+      setExtractProgress('');
+    }
+  };
+
   const handleCommitImport = async () => {
     if (!preview || preview.matchedValid.length === 0) {
       onTriggerToast('No valid matched records ready to import.', 'warning');
@@ -124,10 +338,11 @@ export const AssessmentImportWizard: React.FC<AssessmentImportWizardProps> = ({
     }
     setImporting(true);
     try {
+      const sourceLabel = assessment.externalPlatformName || assessment.platform;
       const res = await importAssessmentResultsTx(
         assessment.id,
         fileName || 'upload.xlsx',
-        assessment.platform,
+        sourceLabel,
         preview.matchedValid.map((row) => ({
           student_id: row.student.id,
           obtained_marks: row.obtainedMarks,
@@ -154,12 +369,14 @@ export const AssessmentImportWizard: React.FC<AssessmentImportWizardProps> = ({
       }
 
       onTriggerToast(
-        `Imported ${res.importedCount} result(s) safely${
+        `Saved ${res.importedCount} result(s) permanently${
           res.skippedDuplicateCount > 0 ? ` (${res.skippedDuplicateCount} duplicate skipped)` : ''
         }.`,
         'success'
       );
+      setLastImportedBanner({ count: res.importedCount });
       setRawRows([]);
+      setPastedText('');
       setFileName('');
       setManualResolutionMap({});
       await loadHistory();
@@ -177,11 +394,11 @@ export const AssessmentImportWizard: React.FC<AssessmentImportWizardProps> = ({
           <div>
             <h4 className="text-sm font-bold text-[#0A192F] dark:text-white flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4 text-[#0D9488]" />
-              CSV / Excel Results Import — {assessment.title}
+              Multi-Mode Results Importer — {assessment.title}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Supports HackerRank or external platform exports. Max Marks:{' '}
-              <strong className="text-slate-800 dark:text-slate-200">{assessment.maxMarks}</strong>. Existing results are never silently overwritten.
+              Platform: <strong className="text-slate-700 dark:text-slate-200">{assessment.externalPlatformName || assessment.platform}</strong> · Max Marks:{' '}
+              <strong className="text-slate-800 dark:text-slate-200">{assessment.maxMarks}</strong> · Upload Excel/CSV, paste copied HackerRank/LMS rows, or read a screenshot.
             </p>
           </div>
           <button
@@ -194,21 +411,254 @@ export const AssessmentImportWizard: React.FC<AssessmentImportWizardProps> = ({
           </button>
         </div>
 
-        <label className="block border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500/70 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/60 dark:bg-[#081524]">
-          <input
-            type="file"
-            accept=".csv,.xlsx,.xls"
-            className="hidden"
-            onChange={(e) => handleFileSelected(e.target.files?.[0])}
-          />
-          <Upload className="w-7 h-7 text-amber-500 mx-auto mb-2" />
-          <p className="text-xs font-semibold text-[#0A192F] dark:text-white">
-            {fileName ? `Loaded: ${fileName}` : 'Click to upload CSV or Excel (.xlsx / .xls) result sheet'}
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Matches students by Email, Roll Number, or platform handle. You will review unmatched, duplicate, and invalid rows before saving.
-          </p>
-        </label>
+        {/* Mode Switcher */}
+        <div className="flex flex-wrap gap-2 p-1.5 rounded-xl bg-slate-100 dark:bg-[#081524] border border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setImportMode('file')}
+            className={`flex-1 min-w-[150px] px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              importMode === 'file'
+                ? 'bg-white dark:bg-[#0E2033] text-[#0A192F] dark:text-amber-300 shadow-sm border border-amber-500/30'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>CSV / Excel Upload</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setImportMode('paste')}
+            className={`flex-1 min-w-[170px] px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              importMode === 'paste'
+                ? 'bg-white dark:bg-[#0E2033] text-[#0A192F] dark:text-amber-300 shadow-sm border border-amber-500/30'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <ClipboardPaste className="w-3.5 h-3.5" />
+            <span>Copy-Paste / HackerRank URL</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setImportMode('screenshot')}
+            className={`flex-1 min-w-[160px] px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              importMode === 'screenshot'
+                ? 'bg-white dark:bg-[#0E2033] text-[#0A192F] dark:text-amber-300 shadow-sm border border-amber-500/30'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Screenshot Paste / Upload</span>
+          </button>
+        </div>
+
+        {/* Post-Import Publish Shortcut */}
+        {lastImportedBanner && (
+          <div className="p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="text-teal-700 dark:text-teal-300">
+              <strong>Saved {lastImportedBanner.count} score(s) permanently!</strong>
+              {!assessment.resultsPublished
+                ? ' Publish now so students can see rankings and who came 1st on the Leaderboard.'
+                : ' Leaderboard has been updated automatically.'}
+            </div>
+            {onPublishLeaderboard && !assessment.resultsPublished && (
+              <button
+                type="button"
+                onClick={onPublishLeaderboard}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold shrink-0 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Publish &amp; View Leaderboard</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* MODE 1: FILE UPLOAD */}
+        {importMode === 'file' && (
+          <label className="block border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500/70 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/60 dark:bg-[#081524]">
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              className="hidden"
+              onChange={(e) => {
+                setLastImportedBanner(null);
+                void handleFileSelected(e.target.files?.[0]);
+              }}
+            />
+            <Upload className="w-7 h-7 text-amber-500 mx-auto mb-2" />
+            <p className="text-xs font-semibold text-[#0A192F] dark:text-white">
+              {fileName ? `Loaded: ${fileName}` : 'Click to upload CSV or Excel (.xlsx / .xls) result sheet'}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Matches students by Email, Roll Number, Name, or platform handle. You will review matches before saving.
+            </p>
+          </label>
+        )}
+
+        {/* MODE 2: COPY-PASTE OR PUBLIC HACKERRANK URL */}
+        {importMode === 'paste' && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#081524] border border-slate-200 dark:border-slate-800 space-y-2">
+              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-amber-500" />
+                <span>Option A — Fetch Public HackerRank Contest Leaderboard URL</span>
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="url"
+                  value={contestUrlInput}
+                  onChange={(e) => setContestUrlInput(e.target.value)}
+                  placeholder="https://www.hackerrank.com/contests/my-contest/leaderboard"
+                  className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#0E2033] border border-slate-200 dark:border-slate-700 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={fetchingUrl}
+                  onClick={() => void handleFetchPublicHackerRank()}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-bold shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {fetchingUrl && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{fetchingUrl ? 'Fetching...' : 'Fetch URL'}</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Works for public/open HackerRank contests. For private college contests, open the leaderboard in Chrome, select rows (Ctrl+C), and paste below.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <ClipboardPaste className="w-3.5 h-3.5 text-[#0D9488]" />
+                <span>Option B — Paste Table Rows Directly (HackerRank, College LMS Quiz, Google Forms, or Excel)</span>
+              </label>
+              <textarea
+                rows={6}
+                value={pastedText}
+                onChange={(e) => setPastedText(e.target.value)}
+                placeholder={`Paste copied leaderboard rows here, for example:\n1\taarav_cs\t95.5\t00:31:10\n2\t22CSE012\t88\t00:40:05\nOR\nKarthik Raja M\t92`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#081524] border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400">
+                  Zero Excel file needed — highlights any unmatched handle/name for 1-click assignment.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleParsePastedText}
+                  disabled={!pastedText.trim()}
+                  className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-teal-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                >
+                  Parse Pasted Results
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODE 3: MULTI-SCREENSHOT PASTE / UPLOAD */}
+        {importMode === 'screenshot' && (
+          <div
+            onPaste={handleScreenshotClipboardPaste}
+            tabIndex={0}
+            className="space-y-3 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 focus:border-amber-500 p-5 bg-slate-50/60 dark:bg-[#081524] outline-none"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-[#0A192F] dark:text-white flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-amber-500" />
+                  <span>Paste Multiple Screenshots (Ctrl+V) or Upload Images</span>
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Need 2–3 screenshots to cover all 17 students? Click here and press Ctrl+V one by one, or select multiple PNG/JPG files at once. Overlapping students are automatically deduplicated.
+                </p>
+              </div>
+              <label className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0E2033] text-xs font-semibold text-[#0A192F] dark:text-white hover:border-amber-500 cursor-pointer shrink-0 text-center">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files) appendImagesToScreenshotQueue(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                Add Screenshot Files
+              </label>
+            </div>
+
+            {screenshotQueue.length > 0 && (
+              <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-mono text-slate-600 dark:text-slate-300 font-semibold">
+                    {screenshotQueue.length} screenshot(s) queued (up to 10)
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScreenshotQueue([]);
+                        setScreenshotWarning(null);
+                      }}
+                      className="text-slate-400 hover:text-rose-500 font-semibold cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                    <button
+                      type="button"
+                      disabled={extractingShot}
+                      onClick={() => void handleExtractScreenshots()}
+                      className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {extractingShot && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>
+                        {extractingShot
+                          ? extractProgress || 'Reading Screenshots...'
+                          : `Read Scores from ${screenshotQueue.length} Screenshot${screenshotQueue.length > 1 ? 's' : ''}`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {screenshotQueue.map((shot, idx) => (
+                    <div
+                      key={shot.id}
+                      className="relative rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0E2033] p-2 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400 truncate">
+                          #{idx + 1} · {shot.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScreenshotQueue((prev) => prev.filter((item) => item.id !== shot.id))
+                          }
+                          className="text-slate-400 hover:text-rose-500 font-bold px-1 cursor-pointer"
+                          aria-label={`Remove screenshot ${idx + 1}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <img
+                        src={shot.dataUrl}
+                        alt={`Result screenshot ${idx + 1}`}
+                        className="h-32 w-full rounded-lg object-contain bg-slate-50 dark:bg-[#081524]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {screenshotWarning && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200">
+                {screenshotWarning}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Preview Matrix */}
         {preview && (

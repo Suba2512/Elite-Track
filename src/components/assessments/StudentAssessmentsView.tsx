@@ -148,10 +148,10 @@ export const StudentAssessmentsView: React.FC<StudentAssessmentsViewProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => setSubTab(t.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border ${
                     subTab === t.id
-                      ? 'bg-[#0A192F] dark:bg-amber-500 text-white dark:text-black'
-                      : 'bg-slate-100 dark:bg-[#081524] text-slate-500 dark:text-slate-300'
+                      ? 'bg-[#0A192F] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#0A192F] dark:border-amber-400 shadow-sm'
+                      : 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-100 border-slate-300 dark:border-white/20 hover:bg-slate-200 dark:hover:bg-white/15'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />

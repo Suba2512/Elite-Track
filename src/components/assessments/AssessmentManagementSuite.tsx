@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
   BookOpen,
+  Building2,
   Calendar,
   CheckCircle2,
   ClipboardList,
   Clock,
   Edit3,
+  Eye,
   ExternalLink,
   FileSpreadsheet,
   Filter,
@@ -29,6 +31,8 @@ import {
   AssessmentResult,
   AssessmentScoringPolicy,
   AssessmentStatus,
+  IndividualLeaderboardRow,
+  OverallLeaderboardRow,
   ParticipantState,
   ResultCompletionStatus,
   StudentRecord,
@@ -37,6 +41,7 @@ import {
 import {
   ASSESSMENT_CATEGORIES,
   ASSESSMENT_PLATFORMS,
+  EXTERNAL_PLATFORM_PRESETS,
   computeAssessmentReportSummary,
   computeIndividualAssessmentLeaderboard,
   computeOverallAssessmentLeaderboard,
@@ -50,10 +55,13 @@ import {
   createNewScoringPolicyVersion,
   createOrUpdateAssessment,
   dispatchAssessmentNotifications,
+  fetchOverallLeaderboardRpc,
+  fetchPublishedLeaderboardRpc,
   recordAssessmentResultTx,
   updateParticipantState,
   UpsertAssessmentInput,
 } from '../../utils/assessmentService';
+import { isSupabaseConfigured } from '../../utils/supabaseClient';
 import {
   getAvailableBatches,
   getAvailableForums,
@@ -125,9 +133,13 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
   onRefreshAssessments,
   onTriggerToast,
 }) => {
+  const canManageAssessments = userRole === 'faculty';
   const [activeSubTab, setActiveSubTab] = useState<AssessmentSuiteTab>('overview');
+  const [selectedDepartment, setSelectedDepartment] = useState<string>(departmentScope || 'All');
   const [selectedBatch, setSelectedBatch] = useState<string>('All');
   const [selectedForum, setSelectedForum] = useState<string>('All');
+  const [rpcIndividualRows, setRpcIndividualRows] = useState<IndividualLeaderboardRow[]>([]);
+  const [rpcOverallRows, setRpcOverallRows] = useState<OverallLeaderboardRow[]>([]);
 
   // Create/Edit Assessment State
   const [showFormModal, setShowFormModal] = useState(false);
@@ -146,6 +158,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
     Record<string, { marks: string; status: ResultCompletionStatus; reason: string; comment: string }>
   >({});
   const [savingStudentId, setSavingStudentId] = useState<string | null>(null);
+  const [savingBulkManual, setSavingBulkManual] = useState(false);
 
   // Overall Leaderboard Filters + Policy Editor
   const [overallCategory, setOverallCategory] = useState<string>('All');
@@ -165,14 +178,26 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
   const [reportDateFrom, setReportDateFrom] = useState<string>('');
   const [reportDateTo, setReportDateTo] = useState<string>('');
 
+  const availableDepartments = useMemo(() => {
+    const set = new Set<string>(['CSE', 'IT', 'AI&DS']);
+    for (const s of students) {
+      if (s.department) set.add(s.department);
+    }
+    for (const r of rpcOverallRows) {
+      if (r.department) set.add(r.department);
+    }
+    return Array.from(set);
+  }, [students, rpcOverallRows]);
+
   const scopedStudents = useMemo(() => {
+    const activeDept = departmentScope || selectedDepartment;
     return students.filter((s) => {
-      if (departmentScope && s.department.toLowerCase() !== departmentScope.toLowerCase()) {
+      if (activeDept !== 'All' && s.department.toLowerCase() !== activeDept.toLowerCase()) {
         return false;
       }
       return matchesBatchAndForum(s, selectedBatch, selectedForum);
     });
-  }, [students, departmentScope, selectedBatch, selectedForum]);
+  }, [students, departmentScope, selectedDepartment, selectedBatch, selectedForum]);
 
   const activePolicy = useMemo(() => {
     return scoringPolicies.find((p) => p.isActive) || scoringPolicies[0] || DEFAULT_SCORING_POLICY;
@@ -183,6 +208,10 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
   }, [assessments, selectedAssessmentId]);
 
   const openCreateModal = () => {
+    if (!canManageAssessments) {
+      onTriggerToast('Only faculty mentors can create or edit assessments.', 'warning');
+      return;
+    }
     setEditingId(null);
     setForm({
       ...EMPTY_FORM,
@@ -193,6 +222,10 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
   };
 
   const openEditModal = (a: AssessmentRecord) => {
+    if (!canManageAssessments) {
+      onTriggerToast('Only faculty mentors can edit assessments.', 'warning');
+      return;
+    }
     setEditingId(a.id);
     setForm({
       title: a.title,
@@ -222,6 +255,10 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
 
   const handleSaveAssessment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageAssessments) {
+      onTriggerToast('Only faculty mentors can create or modify assessments.', 'warning');
+      return;
+    }
     if (!form.title.trim()) {
       onTriggerToast('Assessment title is required.', 'warning');
       return;
@@ -261,6 +298,10 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
   };
 
   const handleQuickPublish = async (a: AssessmentRecord) => {
+    if (!canManageAssessments) {
+      onTriggerToast('Only faculty mentors can publish assessment results.', 'warning');
+      return;
+    }
     const res = await createOrUpdateAssessment(
       {
         title: a.title,
@@ -389,6 +430,67 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
     }
   };
 
+  const handleSaveAllManualScores = async (assessment: AssessmentRecord) => {
+    const entries = Object.entries(manualEdits).filter(
+      ([, edit]) => edit && String(edit.marks ?? '').trim() !== ''
+    );
+    if (entries.length === 0) {
+      onTriggerToast('Type marks for at least one student first.', 'warning');
+      return;
+    }
+
+    setSavingBulkManual(true);
+    let saved = 0;
+    let skipped = 0;
+    try {
+      for (const [studentId, edit] of entries) {
+        const marksNum = Number(edit.marks);
+        if (Number.isNaN(marksNum) || marksNum < 0 || marksNum > assessment.maxMarks) {
+          skipped += 1;
+          continue;
+        }
+        const existing = results.find(
+          (r) => r.assessmentId === assessment.id && r.studentId === studentId
+        );
+        if (existing && Number(existing.obtainedMarks) === marksNum && !edit.reason.trim()) {
+          continue;
+        }
+        if (existing && !edit.reason.trim()) {
+          skipped += 1;
+          continue;
+        }
+        const res = await recordAssessmentResultTx({
+          assessmentId: assessment.id,
+          studentId,
+          obtainedMarks: marksNum,
+          attemptNumber: existing?.attemptNumber || 1,
+          completionStatus: edit.status || 'Submitted',
+          facultyComment: edit.comment || undefined,
+          correctionReason: edit.reason || 'Bulk spreadsheet entry by staff',
+          allowCorrection: Boolean(existing),
+        });
+        if (!res.error) saved += 1;
+        else skipped += 1;
+      }
+
+      if (saved > 0) {
+        onTriggerToast(
+          `Saved ${saved} student score(s) permanently${skipped > 0 ? ` (${skipped} skipped — check range/reason)` : ''}.`,
+          'success'
+        );
+        setManualEdits({});
+        await onRefreshAssessments();
+      } else {
+        onTriggerToast(
+          'No scores could be saved. Check marks are within 0 to Max Marks and provide a reason when editing existing marks.',
+          'warning'
+        );
+      }
+    } finally {
+      setSavingBulkManual(false);
+    }
+  };
+
   const handleSavePolicyVersion = async (e: React.FormEvent) => {
     e.preventDefault();
     const maxVersion = scoringPolicies.reduce((m, p) => Math.max(m, p.versionNumber), 1);
@@ -424,19 +526,81 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
     };
   }, [assessments, results, scopedStudents]);
 
+  // Cross-department SECURITY DEFINER RPC hydration for HOD & Principal oversight under live Supabase RLS
+  useEffect(() => {
+    if (!isSupabaseConfigured || canManageAssessments) return;
+    let cancelled = false;
+    if (activeAssessment?.id) {
+      fetchPublishedLeaderboardRpc(activeAssessment.id, activeAssessment.passingMarks)
+        .then((rows) => {
+          if (!cancelled) setRpcIndividualRows(rows);
+        })
+        .catch(() => {});
+    } else {
+      setRpcIndividualRows([]);
+    }
+    fetchOverallLeaderboardRpc({
+      category: overallCategory,
+      batchYear: selectedBatch,
+      dateFrom: overallDateFrom || undefined,
+      dateTo: overallDateTo || undefined,
+    })
+      .then((rows) => {
+        if (!cancelled) setRpcOverallRows(rows);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    canManageAssessments,
+    activeAssessment?.id,
+    activeAssessment?.passingMarks,
+    overallCategory,
+    selectedBatch,
+    overallDateFrom,
+    overallDateTo,
+  ]);
+
   const individualLeaderboard = useMemo(() => {
     if (!activeAssessment) return [];
-    return computeIndividualAssessmentLeaderboard(
+    const localRows = computeIndividualAssessmentLeaderboard(
       activeAssessment,
       results,
       participants,
       scopedStudents,
       userRole
     );
-  }, [activeAssessment, results, participants, scopedStudents, userRole]);
+    if (!canManageAssessments && rpcIndividualRows.length > localRows.length) {
+      const activeDept = departmentScope || selectedDepartment;
+      return rpcIndividualRows.filter((row) => {
+        if (activeDept !== 'All' && row.department.toLowerCase() !== activeDept.toLowerCase()) {
+          return false;
+        }
+        if (selectedBatch !== 'All' && row.batchYear !== selectedBatch) {
+          return false;
+        }
+        return true;
+      });
+    }
+    return localRows;
+  }, [
+    activeAssessment,
+    results,
+    participants,
+    scopedStudents,
+    userRole,
+    canManageAssessments,
+    rpcIndividualRows,
+    departmentScope,
+    selectedDepartment,
+    selectedBatch,
+  ]);
 
   const overallLeaderboard = useMemo(() => {
-    return computeOverallAssessmentLeaderboard(
+    const activeDept = departmentScope || selectedDepartment;
+    const localRows = computeOverallAssessmentLeaderboard(
       assessments,
       results,
       participants,
@@ -449,10 +613,26 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
         dateTo: overallDateTo,
         batchYear: selectedBatch,
         forumName: selectedForum,
-        department: departmentScope || 'All',
+        department: activeDept,
         searchQuery: overallSearch,
       }
     );
+    if (!canManageAssessments && rpcOverallRows.length > localRows.length) {
+      const q = overallSearch.trim().toLowerCase();
+      return rpcOverallRows.filter((row) => {
+        if (activeDept !== 'All' && row.department.toLowerCase() !== activeDept.toLowerCase()) {
+          return false;
+        }
+        if (selectedForum !== 'All' && row.forumName !== selectedForum) {
+          return false;
+        }
+        if (q && !row.studentName.toLowerCase().includes(q) && !row.rollNo.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+    }
+    return localRows;
   }, [
     assessments,
     results,
@@ -466,7 +646,10 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
     selectedBatch,
     selectedForum,
     departmentScope,
+    selectedDepartment,
     overallSearch,
+    canManageAssessments,
+    rpcOverallRows,
   ]);
 
   const filteredReports = useMemo(() => {
@@ -499,14 +682,22 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
     [assessments, participantAssessmentId]
   );
 
-  const subTabs: Array<{ id: AssessmentSuiteTab; label: string; icon: React.ElementType }> = [
-    { id: 'overview', label: 'Assessment Overview', icon: BarChart3 },
-    { id: 'manage', label: 'Manage Assessments', icon: ClipboardList },
-    { id: 'results', label: 'Assessment Results', icon: FileSpreadsheet },
-    { id: 'individual', label: 'Individual Leaderboards', icon: Award },
-    { id: 'overall', label: 'Overall Leaderboard', icon: Trophy },
-    { id: 'reports', label: 'Date-wise Reports', icon: Calendar },
-  ];
+  const subTabs: Array<{ id: AssessmentSuiteTab; label: string; icon: React.ElementType }> = canManageAssessments
+    ? [
+        { id: 'overview', label: 'Assessment Overview', icon: BarChart3 },
+        { id: 'manage', label: 'Manage Assessments', icon: ClipboardList },
+        { id: 'results', label: 'Assessment Results', icon: FileSpreadsheet },
+        { id: 'individual', label: 'Individual Leaderboards', icon: Award },
+        { id: 'overall', label: 'Overall Leaderboard', icon: Trophy },
+        { id: 'reports', label: 'Date-wise Reports', icon: Calendar },
+      ]
+    : [
+        { id: 'overview', label: 'Assessment Overview', icon: BarChart3 },
+        { id: 'manage', label: 'Assessments Conducted', icon: ClipboardList },
+        { id: 'individual', label: 'Individual Leaderboards', icon: Award },
+        { id: 'overall', label: 'Overall Leaderboard', icon: Trophy },
+        { id: 'reports', label: 'Date-wise Reports', icon: Calendar },
+      ];
 
   return (
     <div className="space-y-6">
@@ -519,20 +710,31 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
               Elite Squad Assessment Engine
             </span>
             <h2 className="text-xl font-bold font-serif-display text-[#0A192F] dark:text-white mt-0.5">
-              Assessment &amp; Performance Management
+              {canManageAssessments
+                ? 'Assessment & Performance Management'
+                : 'Institutional Assessments & Leaderboards (Read-Only Oversight)'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Permanent records, audited CSV/Excel imports, normalized multi-platform scoring, and publication-safe leaderboards.
+              {canManageAssessments
+                ? 'Permanent records, audited CSV/Excel/paste imports, normalized multi-platform scoring, and publication-safe leaderboards.'
+                : 'View all conducted assessments, test dates, cross-department student results, and rankings. Creating tests and uploading results are handled exclusively by Faculty.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold transition-colors shadow-sm shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Create Assessment
-          </button>
+          {canManageAssessments ? (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold transition-colors shadow-sm shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              Create Assessment
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold shrink-0">
+              <Eye className="w-3.5 h-3.5" />
+              Read-Only Oversight · Managed by Faculty
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -544,10 +746,10 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all border ${
                   active
-                    ? 'bg-[#0A192F] dark:bg-amber-500 text-white dark:text-black shadow-sm'
-                    : 'bg-slate-100 dark:bg-[#081524] text-slate-600 dark:text-slate-300 hover:text-amber-500'
+                    ? 'bg-[#0A192F] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#0A192F] dark:border-amber-400 shadow-sm'
+                    : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-100 border-slate-300 dark:border-white/20 hover:bg-slate-200 dark:hover:bg-white/15'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -558,16 +760,54 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
         </div>
       </div>
 
-      {/* Cohort / Batch Filter Bar */}
-      <BatchScopeBar
-        students={departmentScope ? students.filter((s) => s.department === departmentScope) : students}
-        selectedBatch={selectedBatch}
-        onChangeBatch={setSelectedBatch}
-        selectedForum={selectedForum}
-        onChangeForum={setSelectedForum}
-        scopedCount={scopedStudents.length}
-        labelPrefix="Assessment Scope"
-      />
+      {/* Cohort / Batch & Department Filter Bar */}
+      <div className="space-y-2">
+        {!departmentScope && (
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl px-4 py-3 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-amber-500" />
+              Department View:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedDepartment('All')}
+                className={`px-3 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                  selectedDepartment === 'All'
+                    ? 'bg-amber-500 text-black border-amber-500 font-bold'
+                    : 'bg-slate-50 dark:bg-[#081524] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-500/40'
+                }`}
+              >
+                All Departments
+              </button>
+              {availableDepartments.map((dept) => (
+                <button
+                  key={dept}
+                  type="button"
+                  onClick={() => setSelectedDepartment(dept)}
+                  className={`px-3 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                    selectedDepartment === dept
+                      ? 'bg-amber-500 text-black border-amber-500 font-bold'
+                      : 'bg-slate-50 dark:bg-[#081524] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-500/40'
+                  }`}
+                >
+                  {dept}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <BatchScopeBar
+          students={scopedStudents.length > 0 ? scopedStudents : students}
+          selectedBatch={selectedBatch}
+          onChangeBatch={setSelectedBatch}
+          selectedForum={selectedForum}
+          onChangeForum={setSelectedForum}
+          scopedCount={scopedStudents.length}
+          labelPrefix="Assessment Scope"
+        />
+      </div>
 
       {/* 1. ASSESSMENT OVERVIEW */}
       {activeSubTab === 'overview' && (
@@ -599,9 +839,13 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
             <EmptyState
               icon={ClipboardList}
               title="No Assessments Created Yet"
-              description="Elite Track enforces zero fabricated or demo assessments. Create your first assessment to assign Elite Squad students, import HackerRank/external scores or record internal results, and generate cumulative leaderboards."
-              actionText="Create First Assessment"
-              onAction={openCreateModal}
+              description={
+                canManageAssessments
+                  ? 'Elite Track enforces zero fabricated or demo assessments. Create your first assessment to assign Elite Squad students, import HackerRank/external scores or record internal results, and generate cumulative leaderboards.'
+                  : 'No assessments have been conducted by faculty yet. Once faculty create tests and upload scores, schedules and leaderboards will appear here automatically.'
+              }
+              actionText={canManageAssessments ? 'Create First Assessment' : undefined}
+              onAction={canManageAssessments ? openCreateModal : undefined}
             />
           ) : (
             <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
@@ -618,7 +862,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                         <div>
                           <h4 className="text-sm font-bold text-[#0A192F] dark:text-white">{a.title}</h4>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            {a.category} · {a.platform} · {a.scheduledDate}
+                            {a.category} · {a.externalPlatformName || a.platform} · {a.scheduledDate}
                           </p>
                         </div>
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${STATUS_BADGE[a.status]}`}>
@@ -634,11 +878,11 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                           type="button"
                           onClick={() => {
                             setSelectedAssessmentId(a.id);
-                            setActiveSubTab('results');
+                            setActiveSubTab(canManageAssessments ? 'results' : 'individual');
                           }}
-                          className="text-amber-500 font-semibold hover:underline"
+                          className="text-amber-500 font-semibold hover:underline cursor-pointer"
                         >
-                          Manage Results →
+                          {canManageAssessments ? 'Manage Results →' : 'View Leaderboard →'}
                         </button>
                       </div>
                     </div>
@@ -650,16 +894,20 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
         </div>
       )}
 
-      {/* 2. MANAGE ASSESSMENTS & PARTICIPANTS */}
+      {/* 2. ASSESSMENTS CONDUCTED / MANAGE ASSESSMENTS */}
       {activeSubTab === 'manage' && (
         <div className="space-y-4">
           {assessments.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
               title="No Assessments Scheduled"
-              description="Create a coding, technical, aptitude, or internal Elite Track quiz assessment to manage lifecycle and participants."
-              actionText="Create Assessment"
-              onAction={openCreateModal}
+              description={
+                canManageAssessments
+                  ? 'Create a coding, technical, aptitude, or internal Elite Track quiz assessment to manage lifecycle and participants.'
+                  : 'No assessments have been scheduled or conducted by faculty yet.'
+              }
+              actionText={canManageAssessments ? 'Create Assessment' : undefined}
+              onAction={canManageAssessments ? openCreateModal : undefined}
             />
           ) : (
             <div className="space-y-3">
@@ -679,7 +927,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                           {a.category}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                          {a.platform}
+                          {a.externalPlatformName || a.platform}
                         </span>
                         <span className="text-[11px] font-mono text-slate-400">
                           Max {a.maxMarks} marks · Weight {a.scoringWeight}×
@@ -717,37 +965,52 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(a)}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-amber-500 flex items-center gap-1.5"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setParticipantAssessmentId(a.id)}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-teal-500 flex items-center gap-1.5"
-                      >
-                        <UserPlus className="w-3.5 h-3.5 text-teal-500" /> Participants
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedAssessmentId(a.id);
-                          setActiveSubTab('results');
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:text-amber-500 flex items-center gap-1.5"
-                      >
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-amber-500" /> Results
-                      </button>
-                      {!a.resultsPublished && (
+                      {canManageAssessments ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(a)}
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-amber-500 flex items-center gap-1.5"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setParticipantAssessmentId(a.id)}
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-teal-500 flex items-center gap-1.5"
+                          >
+                            <UserPlus className="w-3.5 h-3.5 text-teal-500" /> Participants
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedAssessmentId(a.id);
+                              setActiveSubTab('results');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:text-amber-500 flex items-center gap-1.5"
+                          >
+                            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-500" /> Results
+                          </button>
+                          {!a.resultsPublished && (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickPublish(a)}
+                              className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5"
+                            >
+                              <Send className="w-3.5 h-3.5" /> Publish
+                            </button>
+                          )}
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => handleQuickPublish(a)}
-                          className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5"
+                          onClick={() => {
+                            setSelectedAssessmentId(a.id);
+                            setActiveSubTab('individual');
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Send className="w-3.5 h-3.5" /> Publish
+                          <Award className="w-3.5 h-3.5" /> View Results Leaderboard
                         </button>
                       )}
                     </div>
@@ -759,8 +1022,8 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
         </div>
       )}
 
-      {/* 3. ASSESSMENT RESULTS (IMPORT + MANUAL / CORRECTION) */}
-      {activeSubTab === 'results' && (
+      {/* 3. ASSESSMENT RESULTS (IMPORT + MANUAL / CORRECTION — FACULTY ONLY) */}
+      {activeSubTab === 'results' && canManageAssessments && (
         <div className="space-y-5">
           {!activeAssessment ? (
             <EmptyState
@@ -799,7 +1062,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                         : 'bg-slate-100 dark:bg-[#081524] text-slate-500'
                     }`}
                   >
-                    CSV / Excel Import
+                    Import (Excel / Paste / Screenshot)
                   </button>
                   <button
                     type="button"
@@ -810,7 +1073,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                         : 'bg-slate-100 dark:bg-[#081524] text-slate-500'
                     }`}
                   >
-                    Manual Score Entry &amp; Corrections
+                    Excel-Like Sheet Entry
                   </button>
                 </div>
               </div>
@@ -822,18 +1085,45 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                   participants={participants}
                   existingResults={results}
                   onImportComplete={onRefreshAssessments}
+                  onPublishLeaderboard={async () => {
+                    await handleQuickPublish(activeAssessment);
+                    setActiveSubTab('individual');
+                  }}
                   onTriggerToast={onTriggerToast}
                 />
               ) : (
                 <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                  <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-bold text-[#0A192F] dark:text-white">
-                        Manual Entry &amp; Audited Corrections — Max {activeAssessment.maxMarks} Marks
+                        Excel-Like Score Sheet — Max {activeAssessment.maxMarks} Marks
                       </h4>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Existing scores require an explicit correction reason and append directly to the permanent audit log. Unattempted students are never assigned 0 automatically.
+                        Type marks and press Enter or ↓/↑ to move cleanly between students, then click Save All Entered Scores. Existing marks stay protected by audit reason.
                       </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={savingBulkManual}
+                        onClick={() => void handleSaveAllManualScores(activeAssessment)}
+                        className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-bold cursor-pointer"
+                      >
+                        {savingBulkManual ? 'Saving Sheet...' : 'Save All Entered Scores'}
+                      </button>
+                      {!activeAssessment.resultsPublished && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await handleQuickPublish(activeAssessment);
+                            setActiveSubTab('individual');
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Publish &amp; View Rank
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="overflow-x-auto">
@@ -850,7 +1140,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {scopedStudents.map((stu) => {
+                        {scopedStudents.map((stu, stuIdx) => {
                           const existingRes = results.find(
                             (r) => r.assessmentId === activeAssessment.id && r.studentId === stu.id
                           );
@@ -904,15 +1194,33 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                                   min={0}
                                   max={activeAssessment.maxMarks}
                                   step="0.5"
+                                  data-sheet-row={stuIdx}
                                   placeholder={`0 - ${activeAssessment.maxMarks}`}
                                   value={draft.marks}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                                      e.preventDefault();
+                                      const nextEl = document.querySelector<HTMLInputElement>(
+                                        `input[data-sheet-row="${stuIdx + 1}"]`
+                                      );
+                                      nextEl?.focus();
+                                      nextEl?.select();
+                                    } else if (e.key === 'ArrowUp') {
+                                      e.preventDefault();
+                                      const prevEl = document.querySelector<HTMLInputElement>(
+                                        `input[data-sheet-row="${stuIdx - 1}"]`
+                                      );
+                                      prevEl?.focus();
+                                      prevEl?.select();
+                                    }
+                                  }}
                                   onChange={(e) =>
                                     setManualEdits((prev) => ({
                                       ...prev,
                                       [stu.id]: { ...draft, marks: e.target.value },
                                     }))
                                   }
-                                  className="w-24 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#081524] border border-slate-200 dark:border-slate-700 font-mono text-xs"
+                                  className="w-24 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#081524] border border-slate-200 dark:border-slate-700 font-mono text-xs focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 outline-none"
                                 />
                               </td>
                               <td className="px-4 py-3">
@@ -1022,7 +1330,44 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                   description="Only students who submitted results are ranked here. Absent, exempted, and not-attempted students are excluded cleanly."
                 />
               ) : (
-                <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+                <>
+                  {/* Clean Top-3 Podium Highlight ("Who came 1st") */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {individualLeaderboard.slice(0, 3).map((topRow, idx) => {
+                      const medal = idx === 0 ? '1st Place' : idx === 1 ? '2nd Place' : '3rd Place';
+                      const tone =
+                        idx === 0
+                          ? 'border-amber-500/50 bg-gradient-to-br from-amber-500/15 to-amber-500/5'
+                          : idx === 1
+                          ? 'border-slate-400/40 bg-white dark:bg-[#0E2033]'
+                          : 'border-orange-500/35 bg-white dark:bg-[#0E2033]';
+                      return (
+                        <div key={`podium-${topRow.studentId}-${topRow.attemptNumber}`} className={`rounded-2xl p-4 border shadow-sm flex items-center justify-between gap-3 ${tone}`}>
+                          <div className="min-w-0">
+                            <span className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1 ${
+                              idx === 0 ? 'bg-amber-500 text-black' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            }`}>
+                              #{topRow.rank} · {medal}
+                            </span>
+                            <p className="text-sm font-bold text-[#0A192F] dark:text-white truncate">{topRow.studentName}</p>
+                            <p className="text-[11px] font-mono text-slate-500 truncate">
+                              {topRow.rollNo} · {topRow.department}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-base font-black font-mono text-amber-500">
+                              {topRow.obtainedMarks} / {topRow.maxMarks}
+                            </p>
+                            <p className="text-[11px] font-mono font-bold text-teal-600 dark:text-teal-400">
+                              {topRow.percentage}%
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-[#081524] text-slate-500 dark:text-slate-400">
                       <tr>
@@ -1071,6 +1416,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </>
           )}
@@ -1092,7 +1438,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                   `Normalized 0–${activePolicy.normalizedScale} points × assessment weight. Unattempted/exempted assessments are never scored zero.`}
               </p>
             </div>
-            {(userRole === 'principal' || userRole === 'super_admin' || userRole === 'faculty') && (
+            {canManageAssessments && (
               <button
                 type="button"
                 onClick={() => setShowPolicyModal(true)}
@@ -1317,7 +1663,7 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                       <h4 className="text-sm font-bold text-[#0A192F] dark:text-white">{rep.assessment.title}</h4>
                       <p className="text-[11px] text-slate-500">
                         Date: {rep.assessment.conductedDate || rep.assessment.scheduledDate} · {rep.assessment.category} ·{' '}
-                        {rep.assessment.platform} · {rep.assessment.status}
+                        {rep.assessment.externalPlatformName || rep.assessment.platform} · {rep.assessment.status}
                       </p>
                     </div>
                     <button
@@ -1426,7 +1772,17 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                 <label className="font-semibold block mb-1">Assessment Platform *</label>
                 <select
                   value={form.platform}
-                  onChange={(e) => setForm({ ...form, platform: e.target.value as AssessmentPlatform })}
+                  onChange={(e) => {
+                    const nextPlat = e.target.value as AssessmentPlatform;
+                    setForm({
+                      ...form,
+                      platform: nextPlat,
+                      externalPlatformName:
+                        nextPlat === 'Other External Platform'
+                          ? form.externalPlatformName || 'College LMS / Moodle Quiz'
+                          : '',
+                    });
+                  }}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#081524] border border-slate-200 dark:border-slate-700"
                 >
                   {ASSESSMENT_PLATFORMS.map((p) => (
@@ -1435,6 +1791,49 @@ export const AssessmentManagementSuite: React.FC<AssessmentManagementSuiteProps>
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="md:col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-[#081524] border border-slate-200 dark:border-slate-800 space-y-2">
+                <label className="font-semibold block text-[11px] text-slate-600 dark:text-slate-300">
+                  Quick Quiz / Contest Platform Presets (or Custom Platform Name)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXTERNAL_PLATFORM_PRESETS.map((preset) => {
+                    const isHackerRank = preset === 'HackerRank';
+                    const isSelected = isHackerRank
+                      ? form.platform === 'HackerRank'
+                      : form.platform === 'Other External Platform' && form.externalPlatformName === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            platform: isHackerRank ? 'HackerRank' : 'Other External Platform',
+                            externalPlatformName: isHackerRank ? '' : preset,
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-amber-500 text-black border-amber-500 font-bold'
+                            : 'bg-white dark:bg-[#0E2033] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-500/50'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+                {form.platform === 'Other External Platform' && (
+                  <input
+                    type="text"
+                    value={form.externalPlatformName || ''}
+                    onChange={(e) => setForm({ ...form, externalPlatformName: e.target.value })}
+                    placeholder="Enter platform name (e.g., College Moodle LMS, Google Forms, Quizizz)"
+                    className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#0E2033] border border-slate-200 dark:border-slate-700 text-xs"
+                  />
+                )}
               </div>
 
               <div>

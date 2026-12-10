@@ -32,6 +32,16 @@ export const ASSESSMENT_PLATFORMS: AssessmentPlatform[] = [
   'Other External Platform',
 ];
 
+export const EXTERNAL_PLATFORM_PRESETS: string[] = [
+  'College LMS / Moodle Quiz',
+  'Google Forms Quiz',
+  'Kahoot / Quizizz',
+  'CodeChef Contest',
+  'LeetCode Contest',
+  'Codeforces Round',
+  'Offline Written / Lab Test',
+];
+
 export const DEFAULT_SCORING_POLICY: AssessmentScoringPolicy = {
   id: 'default-policy-v1',
   versionNumber: 1,
@@ -711,10 +721,28 @@ export function validateAssessmentImportRows(
       matchedStudent = rollLookup.get(row.rollNo.trim().toUpperCase());
     }
     if (!matchedStudent && row.externalIdentifier) {
-      const extLower = row.externalIdentifier.trim().toLowerCase();
+      const extLower = row.externalIdentifier.trim().replace(/^@+/, '').toLowerCase();
       matchedStudent = students.find((s) =>
-        (s.platforms || []).some((p) => p.handle.trim().toLowerCase() === extLower)
+        (s.platforms || []).some(
+          (p) => p.handle.trim().replace(/^@+/, '').toLowerCase() === extLower
+        )
       );
+
+      // Fallback: roll number typed inside handle/identifier column (e.g. "22CSE012")
+      if (!matchedStudent) {
+        matchedStudent = rollLookup.get(extLower.toUpperCase());
+      }
+
+      // Fallback: unique exact full-name match (helpful when pasting LMS/Google Forms/Screenshot names)
+      if (!matchedStudent && extLower.length >= 3) {
+        const cleanTargetName = extLower.replace(/\s+/g, ' ');
+        const nameMatches = students.filter(
+          (s) => s.name.trim().replace(/\s+/g, ' ').toLowerCase() === cleanTargetName
+        );
+        if (nameMatches.length === 1) {
+          matchedStudent = nameMatches[0];
+        }
+      }
     }
 
     if (!matchedStudent) {
@@ -944,4 +972,223 @@ export function exportAssessmentReportsWorkbook(
   const safeLabel = label.replace(/[^a-zA-Z0-9_-]/g, '_');
   const todayStr = new Date().toISOString().split('T')[0];
   XLSX.writeFile(wb, `EliteTrack_Assessments_${safeLabel}_${todayStr}.xlsx`);
+}
+
+// ============================================================================
+// COPY-PASTE LEADERBOARD & SCREENSHOT / URL EXTRACTION NORMALIZER
+// ============================================================================
+
+const DURATION_TOKEN_RE = /^\d{1,3}:\d{2}(:\d{2})?(\s*(am|pm))?$/i;
+const ROLL_TOKEN_RE = /^\d{2}[A-Za-z]{2,6}\d{2,4}$/;
+const HEADER_KEYWORDS = new Set([
+  'rank',
+  'hacker',
+  'username',
+  'handle',
+  'name',
+  'student',
+  'studentname',
+  'rollno',
+  'rollnumber',
+  'email',
+  'score',
+  'marks',
+  'points',
+  'totalscore',
+  'time',
+  'penalty',
+  'country',
+  'status',
+]);
+
+function isNumericScoreToken(token: string): boolean {
+  const clean = token.trim().replace(/%$/, '');
+  if (!clean || DURATION_TOKEN_RE.test(clean)) return false;
+  return /^-?\d+(\.\d+)?$/.test(clean);
+}
+
+function classifyIdentifier(token: string): Pick<RawImportRow, 'email' | 'rollNo' | 'externalIdentifier'> {
+  const clean = token.trim();
+  if (!clean) return {};
+  if (clean.includes('@') && clean.includes('.') && !clean.startsWith('@')) {
+    return { email: clean };
+  }
+  if (ROLL_TOKEN_RE.test(clean)) {
+    return { rollNo: clean.toUpperCase() };
+  }
+  return { externalIdentifier: clean.replace(/^@+/, '') };
+}
+
+function parseCellArrayToRawRow(cells: string[], rowIndex: number): RawImportRow | null {
+  const trimmed = cells.map((c) => c.trim()).filter(Boolean);
+  if (trimmed.length < 2) return null;
+
+  // Skip pure header rows (e.g. "Rank | Hacker | Score | Time")
+  const headerHitCount = trimmed.filter((c) => HEADER_KEYWORDS.has(normalizeHeader(c))).length;
+  if (headerHitCount >= 2 && !trimmed.some((c) => isNumericScoreToken(c))) {
+    return null;
+  }
+
+  let email: string | undefined;
+  let rollNo: string | undefined;
+  let externalIdentifier: string | undefined;
+  const numericCandidates: Array<{ idx: number; val: string }> = [];
+
+  trimmed.forEach((cell, idx) => {
+    if (DURATION_TOKEN_RE.test(cell)) return;
+    if (cell.includes('@') && cell.includes('.') && !cell.startsWith('@')) {
+      email = cell;
+      return;
+    }
+    if (ROLL_TOKEN_RE.test(cell)) {
+      rollNo = cell.toUpperCase();
+      return;
+    }
+    if (isNumericScoreToken(cell)) {
+      numericCandidates.push({ idx, val: cell.replace(/%$/, '') });
+      return;
+    }
+    // Keep non-status descriptive text as externalIdentifier (handle or student full name)
+    const lower = cell.toLowerCase();
+    if (!['submitted', 'partial', 'disqualified', 'passed', 'failed'].includes(lower)) {
+      if (!externalIdentifier) {
+        externalIdentifier = cell.replace(/^@+/, '');
+      }
+    }
+  });
+
+  if (numericCandidates.length === 0) return null;
+  // If 2+ numbers (e.g. [Rank=1, Score=95.0]), the score follows the rank column
+  const scoreToken =
+    numericCandidates.length >= 2 && numericCandidates[0].idx === 0
+      ? numericCandidates[1].val
+      : numericCandidates[numericCandidates.length - 1].val;
+
+  if (!email && !rollNo && !externalIdentifier) return null;
+
+  return {
+    rowIndex,
+    email,
+    rollNo,
+    externalIdentifier,
+    marksRaw: Number(scoreToken),
+    attemptRaw: 1,
+    statusRaw: 'Submitted',
+  };
+}
+
+/**
+ * Parses copied text/table rows from HackerRank leaderboards, College LMS quizzes,
+ * Google Sheets, or vertical web cards without requiring an uploaded Excel file.
+ */
+export function parsePastedLeaderboardText(rawText: string): RawImportRow[] {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return [];
+
+  // Check if lines carry multi-column delimiters (tabs, pipes, commas, or 2+ spaces)
+  const delimitedCount = lines.filter((l) => /[\t|,]/.test(l) || /\S\s{2,}\S/.test(l)).length;
+  const rows: RawImportRow[] = [];
+
+  if (delimitedCount >= Math.max(1, Math.floor(lines.length * 0.4))) {
+    lines.forEach((line, i) => {
+      const cells = line.includes('\t')
+        ? line.split('\t')
+        : line.includes('|')
+        ? line.split('|')
+        : line.includes(',')
+        ? line.split(',')
+        : /\s{2,}/.test(line)
+        ? line.split(/\s{2,}/)
+        : line.split(/\s+/);
+      const parsed = parseCellArrayToRawRow(cells, i + 1);
+      if (parsed) rows.push(parsed);
+    });
+    return rows;
+  }
+
+  // Handle single-line "identifier score" pairs OR vertical HackerRank copy blocks
+  // Test if most lines already contain both text + number on the same line
+  const singleLinePairs = lines.filter((l) => /\s+/.test(l) && isNumericScoreToken(l.split(/\s+/).pop() || '')).length;
+  if (singleLinePairs >= Math.max(1, Math.floor(lines.length * 0.5))) {
+    lines.forEach((line, i) => {
+      const parts = line.split(/\s+/);
+      if (parts.length < 2) return;
+      const last = parts[parts.length - 1];
+      if (!isNumericScoreToken(last)) return;
+      let startIdx = 0;
+      if (parts.length >= 3 && /^\d{1,4}\.?$/.test(parts[0])) {
+        startIdx = 1; // Strip leading rank token ("1")
+      }
+      const ident = parts.slice(startIdx, -1).join(' ');
+      if (!ident) return;
+      rows.push({
+        rowIndex: i + 1,
+        ...classifyIdentifier(ident),
+        marksRaw: Number(last.replace(/%$/, '')),
+        attemptRaw: 1,
+        statusRaw: 'Submitted',
+      });
+    });
+    return rows;
+  }
+
+  // Vertical multi-line HackerRank card blocks (e.g., Rank -> Handle -> Score -> Time)
+  let pendingIdent = '';
+  let rowCounter = 1;
+  for (const token of lines) {
+    if (HEADER_KEYWORDS.has(normalizeHeader(token)) || DURATION_TOKEN_RE.test(token)) {
+      continue;
+    }
+    if (isNumericScoreToken(token)) {
+      if (pendingIdent) {
+        rows.push({
+          rowIndex: rowCounter++,
+          ...classifyIdentifier(pendingIdent),
+          marksRaw: Number(token.replace(/%$/, '')),
+          attemptRaw: 1,
+          statusRaw: 'Submitted',
+        });
+        pendingIdent = '';
+      }
+      // Otherwise it's the leading rank number ("1", "2") right before a username — skip cleanly
+      continue;
+    }
+    pendingIdent = token;
+  }
+
+  return rows;
+}
+
+export interface ExtractedResultCandidate {
+  rank?: number;
+  identifier?: string;
+  email?: string;
+  rollNo?: string;
+  score: number | string;
+  status?: string;
+  submittedAt?: string;
+}
+
+/**
+ * Converts rows extracted by screenshot reader or URL fetcher into RawImportRow[]
+ * so they flow through the same validation, unmatched resolution, and audit-safe commit pipeline.
+ */
+export function buildRawRowsFromExtracted(items: ExtractedResultCandidate[]): RawImportRow[] {
+  return items.map((item, idx) => {
+    const cleanIdent = String(item.identifier || '').trim();
+    const classified = cleanIdent ? classifyIdentifier(cleanIdent) : {};
+    return {
+      rowIndex: idx + 1,
+      email: item.email?.trim() || classified.email,
+      rollNo: item.rollNo?.trim()?.toUpperCase() || classified.rollNo,
+      externalIdentifier: classified.externalIdentifier || cleanIdent.replace(/^@+/, '') || undefined,
+      marksRaw: item.score,
+      attemptRaw: 1,
+      statusRaw: item.status || 'Submitted',
+      submittedAtRaw: item.submittedAt,
+    };
+  });
 }

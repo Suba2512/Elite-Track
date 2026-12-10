@@ -59,8 +59,8 @@ export const INSTITUTIONAL_ALLOWLIST: ApprovedUserRecord[] = [
   {
     email: 'deanrd@nec.edu.in',
     role: 'faculty',
-    department: 'Research & Development',
-    designation: 'Dean R&D',
+    department: '',
+    designation: 'Dean',
   },
   {
     email: 'hodcse@nec.edu.in',
@@ -103,6 +103,12 @@ export const INSTITUTIONAL_ALLOWLIST: ApprovedUserRecord[] = [
     role: 'faculty',
     department: 'Artificial Intelligence & Data Science',
     designation: 'Faculty - Artificial Intelligence & Data Science',
+  },
+  {
+    email: 'ganesh@uniqshift.com',
+    role: 'hod',
+    department: 'Elite Squad Overview',
+    designation: 'Elite Squad Overview',
   },
 ];
 
@@ -231,12 +237,17 @@ export async function resolveUserIdentity(user: User): Promise<{
     }
 
     if (profile && profile.role) {
-      const resolvedName = profile.full_name || formattedGoogleName;
+      const isDeanAccount = cleanEmail === 'deanrd@nec.edu.in';
+      const defaultDept = isDeanAccount ? '' : 'Computer Science & Engineering';
+      const resolvedName =
+        isDeanAccount && (!profile.full_name || profile.full_name.trim().toLowerCase() === 'deanrd')
+          ? 'Dean'
+          : profile.full_name || (isDeanAccount ? 'Dean' : formattedGoogleName);
       return {
         role: profile.role as UserRole,
         name: resolvedName,
         fullName: resolvedName,
-        department: profile.department || 'Computer Science & Engineering',
+        department: isDeanAccount ? '' : profile.department || defaultDept,
         email: cleanEmail,
         onboardingCompleted: profile.onboarding_completed ?? false,
       };
@@ -262,8 +273,8 @@ export async function resolveUserIdentity(user: User): Promise<{
   if (allowlisted) {
     return {
       role: allowlisted.role,
-      name: formattedGoogleName,
-      fullName: formattedGoogleName,
+      name: allowlisted.email === 'deanrd@nec.edu.in' ? 'Dean' : formattedGoogleName,
+      fullName: allowlisted.email === 'deanrd@nec.edu.in' ? 'Dean' : formattedGoogleName,
       department: allowlisted.department,
       email: cleanEmail,
       onboardingCompleted: true,

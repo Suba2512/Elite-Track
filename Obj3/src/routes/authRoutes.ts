@@ -23,6 +23,16 @@ interface SafeStudentRosterRow {
 const SAFE_STUDENT_ROSTER_COLUMNS =
   'id, name, roll_no, department, avatar_url, active_status, created_at';
 
+const GENERAL_OVERSIGHT_DEPTS = new Set([
+  'elitesquad',
+  'elitesquadoverview',
+  'placement',
+  'placementtraining',
+  'placementandtraining',
+  'general',
+  'administration',
+]);
+
 /**
  * Returns current authenticated profile (verified via Supabase JWT & PostgreSQL).
  */
@@ -82,11 +92,13 @@ authRouter.get('/students', requireFacultyOrLeadership, (req: AuthenticatedReque
         res.json({ students: [] });
         return;
       }
-      const deptStudents = allRows.filter(
-        (s) => normalizeDepartmentKey(s.department) === callerDeptKey
-      );
-      res.json({ students: deptStudents });
-      return;
+      if (!GENERAL_OVERSIGHT_DEPTS.has(callerDeptKey)) {
+        const deptStudents = allRows.filter(
+          (s) => normalizeDepartmentKey(s.department) === callerDeptKey
+        );
+        res.json({ students: deptStudents });
+        return;
+      }
     }
 
     res.json({ students: allRows });
@@ -113,7 +125,10 @@ authRouter.get('/students/:id', requireFacultyOrLeadership, (req: AuthenticatedR
 
     if (req.userRole === 'hod') {
       const callerDeptKey = normalizeDepartmentKey(req.userDept);
-      if (!callerDeptKey || normalizeDepartmentKey(row.department) !== callerDeptKey) {
+      if (
+        !callerDeptKey ||
+        (!GENERAL_OVERSIGHT_DEPTS.has(callerDeptKey) && normalizeDepartmentKey(row.department) !== callerDeptKey)
+      ) {
         res.status(403).json({ error: 'Forbidden: Student belongs to a different department.' });
         return;
       }

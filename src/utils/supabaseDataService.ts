@@ -1196,9 +1196,10 @@ export async function fetchDepartmentFaculty(department: string): Promise<Depart
       return clean;
     };
 
+    const isGeneralOversight = /elite\s*squad|placement|training|general|administration/i.test(department || '');
     const targetDept = normalize(department);
     return data
-      .filter((row: any) => !targetDept || normalize(row.department) === targetDept)
+      .filter((row: any) => isGeneralOversight || !targetDept || normalize(row.department) === targetDept)
       .map((row: any) => ({
         id: row.id,
         fullName: row.full_name || 'Faculty Mentor',
@@ -1232,6 +1233,38 @@ export async function markAllNotificationsReadInDb(userId?: string | null): Prom
     return true;
   } catch (err) {
     console.warn('[supabaseDataService] Error persisting mark-all-read:', err);
+    return false;
+  }
+}
+
+/**
+ * Allows any authenticated user (student, faculty, hod, principal, super_admin) to update
+ * their own display name in Supabase public.profiles cleanly without touching protected identity fields.
+ */
+export async function updateOwnProfileDisplay(
+  userId: string | null | undefined,
+  updates: { fullName: string }
+): Promise<boolean> {
+  if (!supabase || !userId || !isUuid(userId)) return false;
+  const cleanName = String(updates.fullName || '').trim();
+  if (!cleanName) return false;
+
+  try {
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: cleanName,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+
+    if (error) {
+      console.warn('[supabaseDataService] Profile name update error:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[supabaseDataService] Failed updating own profile display:', err);
     return false;
   }
 }

@@ -178,7 +178,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
             <div className="flex items-center gap-2">
               <div
-                className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-[#0b2b3c]"
+                className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-white/10 border border-[#1F4959]/15 dark:border-white/15"
                 role="tablist"
               >
                 <button
@@ -188,8 +188,8 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   onClick={() => setCommandTab('active')}
                   className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${
                     commandTab === 'active'
-                      ? 'bg-[#1F4959] text-white shadow-sm'
-                      : 'text-[#242424] dark:text-[#CFE0E3]'
+                      ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold shadow-sm'
+                      : 'text-[#1F4959] dark:text-slate-100 hover:bg-white/60 dark:hover:bg-white/10'
                   }`}
                 >
                   Active ({commands.filter((c) => c.myStatus !== 'Done').length})
@@ -201,8 +201,8 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   onClick={() => setCommandTab('history')}
                   className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${
                     commandTab === 'history'
-                      ? 'bg-[#1F4959] text-white shadow-sm'
-                      : 'text-[#242424] dark:text-[#CFE0E3]'
+                      ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold shadow-sm'
+                      : 'text-[#1F4959] dark:text-slate-100 hover:bg-white/60 dark:hover:bg-white/10'
                   }`}
                 >
                   Completed ({commands.filter((c) => c.myStatus === 'Done').length})
@@ -255,7 +255,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                       setReplyStatus(cmd.myStatus);
                       setReplyComment(cmd.myComment);
                     }}
-                    className="px-4 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors shrink-0 self-start min-h-[42px]"
+                    className="px-4 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 border border-[#1F4959] dark:border-amber-400 transition-colors shrink-0 self-start min-h-[42px] shadow-sm"
                   >
                     Update Status / Reply
                   </button>
@@ -321,7 +321,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   type="button"
                   onClick={() => setReplyingCommand(null)}
                   aria-label="Close reply sheet"
-                  className="p-2 rounded-xl hover:bg-black/5 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                  className="p-2 rounded-xl text-[#1F4959] dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/15 min-h-[40px] min-w-[40px] flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -370,13 +370,13 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   <button
                     type="button"
                     onClick={() => setReplyingCommand(null)}
-                    className="px-4 py-2.5 rounded-xl border border-[#1F4959]/20 text-xs font-semibold min-h-[42px]"
+                    className="px-4 py-2.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/20 text-xs font-semibold min-h-[42px]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[42px]"
+                    className="px-5 py-2.5 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors inline-flex items-center gap-1.5 min-h-[42px]"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Submit Reply to Mentor</span>
@@ -545,19 +545,19 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1F4959]/10 dark:bg-white/10 text-xs font-semibold text-[#1F4959] dark:text-[#CFE0E3] mb-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#2E6F5E]" />
-                <span>Verified & Approved by Dr. B. Shanmuga Priya</span>
+                <span>Verified & Approved by Placement Faculty</span>
               </div>
               <h1 className="text-2xl font-bold font-serif-display text-[#1F4959] dark:text-[#F6F1E9]">
                 Opportunity Hub & Verified Challenges
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-0.5">
-                All opportunities are showcased here for placement preparation. Verified listings are approved by Dr. B. Shanmuga Priya and dispatched to students' WhatsApp numbers ({student.whatsappNumber}).
+                All opportunities are showcased here for placement preparation. Verified listings are approved by faculty mentors and alerts follow your preference ({student.whatsappNumber || 'in-app alerts'}).
               </p>
             </div>
 
             {/* Primary Category Switcher: Section A vs Section B */}
             <div
-              className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-[#0b2b3c] self-start"
+              className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-white/10 border border-[#1F4959]/15 dark:border-white/15 self-start"
               role="tablist"
             >
               <button
@@ -567,12 +567,12 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 onClick={() => setOppSection('hackathons')}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] inline-flex items-center gap-2 ${
                   oppSection === 'hackathons'
-                    ? 'bg-[#1F4959] text-white shadow-sm'
-                    : 'text-[#242424] dark:text-[#CFE0E3] hover:text-[#1F4959]'
+                    ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 shadow-sm'
+                    : 'text-[#1F4959] dark:text-slate-100 hover:bg-white/60 dark:hover:bg-white/10'
                 }`}
               >
                 <span>🏢 Company Hackathons</span>
-                <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">
+                <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-white/25 dark:bg-black/20">
                   {allHackathons.filter((h) => oppIncludeExpired || h.eventStatus !== 'Expired').length}
                 </span>
               </button>
@@ -583,12 +583,12 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 onClick={() => setOppSection('contests')}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] inline-flex items-center gap-2 ${
                   oppSection === 'contests'
-                    ? 'bg-[#1F4959] text-white shadow-sm'
-                    : 'text-[#242424] dark:text-[#CFE0E3] hover:text-[#1F4959]'
+                    ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 shadow-sm'
+                    : 'text-[#1F4959] dark:text-slate-100 hover:bg-white/60 dark:hover:bg-white/10'
                 }`}
               >
                 <span>⚡ Competitive Programming</span>
-                <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-white/20">
+                <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-white/25 dark:bg-black/20">
                   {allContests.filter((c) => oppIncludeExpired || c.eventStatus !== 'Expired').length}
                 </span>
               </button>
@@ -601,16 +601,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               <div className="flex flex-col gap-2">
                 {/* Portal Source Pills (Unstop, Devpost, MyCareernet) */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Portal:</span>
+                  <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300 mr-1">Portal:</span>
                   {['All', 'Unstop', 'Devpost', 'MyCareerNet'].map((portal) => (
                     <button
                       key={portal}
                       type="button"
                       onClick={() => setOppPortalSource(portal)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] border ${
                         oppPortalSource === portal
-                          ? 'bg-[#1F4959] text-white shadow-sm'
-                          : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                          ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#1F4959] dark:border-amber-400 shadow-sm'
+                          : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/20 dark:border-white/20 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                       }`}
                     >
                       {portal === 'All' ? 'All Portals' : portal}
@@ -620,16 +620,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
                 {/* Company Pills for Hackathons */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Company:</span>
+                  <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300 mr-1">Company:</span>
                   {hackathonCompanies.map((comp) => (
                     <button
                       key={comp}
                       type="button"
                       onClick={() => setOppCompany(comp)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] border ${
                         oppCompany === comp
-                          ? 'bg-[#C9825B] text-white'
-                          : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                          ? 'bg-[#B45309] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#B45309] dark:border-amber-400 shadow-sm'
+                          : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/20 dark:border-white/20 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                       }`}
                     >
                       {comp}
@@ -641,16 +641,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               /* Platform & Status Pills for Competitive Programming */
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Platform:</span>
+                  <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300 mr-1">Platform:</span>
                   {contestPlatforms.map((plat) => (
                     <button
                       key={plat}
                       type="button"
                       onClick={() => setOppPlatform(plat)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors min-h-[32px] ${
+                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors min-h-[32px] border ${
                         oppPlatform === plat
-                          ? 'bg-[#1F4959] text-white'
-                          : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                          ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#1F4959] dark:border-amber-400 shadow-sm'
+                          : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/20 dark:border-white/20 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                       }`}
                     >
                       {plat}
@@ -658,17 +658,17 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1 pl-2 border-l border-[#1F4959]/15">
-                  <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Status:</span>
+                <div className="flex flex-wrap items-center gap-1 pl-2 border-l border-[#1F4959]/15 dark:border-white/15">
+                  <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300 mr-1">Status:</span>
                   {contestStatuses.map((st) => (
                     <button
                       key={st}
                       type="button"
                       onClick={() => setOppStatus(st)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors min-h-[32px] ${
+                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors min-h-[32px] border ${
                         oppStatus === st
-                          ? 'bg-[#C9825B] text-white'
-                          : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                          ? 'bg-[#B45309] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#B45309] dark:border-amber-400 shadow-sm'
+                          : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/20 dark:border-white/20 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                       }`}
                     >
                       {st}
@@ -681,7 +681,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             {/* Search, Saved, and Expired Toggles */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1 sm:w-52">
-                <Search className="w-3.5 h-3.5 text-[#5C7C89] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#5C7C89] dark:text-amber-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   aria-label="Search opportunities"
@@ -697,11 +697,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 onClick={() => setOppSavedOnly(!oppSavedOnly)}
                 className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 min-h-[38px] ${
                   oppSavedOnly
-                    ? 'bg-[#1F4959] text-white border-[#1F4959]'
-                    : 'bg-white/60 dark:bg-white/5 border-[#1F4959]/20 text-[#242424] dark:text-[#CFE0E3]'
+                    ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#1F4959] dark:border-amber-400'
+                    : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/25 dark:border-white/25 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                 }`}
               >
-                <Heart className={`w-3.5 h-3.5 ${oppSavedOnly ? 'fill-white' : ''}`} />
+                <Heart className={`w-3.5 h-3.5 ${oppSavedOnly ? 'fill-current' : ''}`} />
                 <span>Saved</span>
               </button>
 
@@ -711,8 +711,8 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 title="Show or hide concluded/expired listings for audit purposes"
                 className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors inline-flex items-center gap-1 min-h-[38px] ${
                   oppIncludeExpired
-                    ? 'bg-[#C9825B]/20 text-[#C9825B] border-[#C9825B]'
-                    : 'bg-white/60 dark:bg-white/5 border-[#1F4959]/20 text-[#5C7C89]'
+                    ? 'bg-[#C9825B]/20 text-[#B45309] dark:text-amber-300 border-[#C9825B] dark:border-amber-400'
+                    : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                 }`}
               >
                 <span>{oppIncludeExpired ? 'Hiding History' : 'View History'}</span>
@@ -723,7 +723,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           {/* Format / Event Mode Filter Bar: Online vs Offline vs Hybrid */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#1F4959]/10 dark:border-white/10">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-[#5C7C89] mr-1">Event Mode:</span>
+              <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300 mr-1">Event Mode:</span>
               {[
                 { id: 'All', label: 'All Formats', icon: '✨' },
                 { id: 'online', label: 'Online Hackathons', icon: '🌐' },
@@ -736,10 +736,10 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => setOppMode(m.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all min-h-[34px] inline-flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all min-h-[34px] inline-flex items-center gap-1.5 border ${
                       isSelected
-                        ? 'bg-[#1F4959] text-white shadow-sm ring-2 ring-[#1F4959]/20'
-                        : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white/90 border border-[#1F4959]/12 dark:border-white/10'
+                        ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#1F4959] dark:border-amber-400 shadow-sm ring-2 ring-[#1F4959]/20 dark:ring-amber-400/25'
+                        : 'bg-white/75 dark:bg-white/10 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20 border-[#1F4959]/20 dark:border-white/20'
                     }`}
                   >
                     <span>{m.icon}</span>
@@ -789,7 +789,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   <button
                     type="button"
                     onClick={onRetryOpportunities}
-                    className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px] inline-flex items-center gap-1.5"
+                    className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold min-h-[42px] inline-flex items-center gap-1.5"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Retry Sync</span>
@@ -800,7 +800,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
                 <WarmIllustration variant="empty" className="w-32 h-32" />
                 <h2 className="text-xl font-bold font-serif-display mt-3">No matching company hackathons</h2>
-                <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
+                <p className="text-xs text-[#5C7C89] dark:text-slate-300 max-w-md mt-1.5">
                   Try clearing your company or search filter. Note that expired hackathons are hidden from the default upcoming list.
                 </p>
                 <button
@@ -814,7 +814,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     setOppSavedOnly(false);
                     setOppIncludeExpired(false);
                   }}
-                  className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px]"
+                  className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold min-h-[42px]"
                 >
                   Reset Filters
                 </button>
@@ -845,7 +845,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                               </div>
                               <div>
                                 <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                  <span>Dr. B. Shanmuga Priya Approved & Mandated</span>
+                                  <span>{opp.mandatedMentorName || 'Placement Faculty'} Approved & Mandated</span>
                                 </p>
                                 <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                                   Required placement milestone for {opp.mandatedCohort || 'CSE'} students
@@ -889,11 +889,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                               type="button"
                               onClick={() => onToggleSaveOpportunity(opp.id)}
                               aria-label={opp.saved ? `Unsave ${opp.title}` : `Save ${opp.title}`}
-                              className="p-2.5 rounded-2xl bg-white/60 dark:bg-white/10 border border-[#1F4959]/15 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
+                              className="p-2.5 rounded-2xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-white/25 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
                             >
                               <Heart
                                 className={`w-4 h-4 ${
-                                  opp.saved ? 'text-[#C9825B] fill-[#C9825B]' : 'text-[#5C7C89] dark:text-[#CFE0E3]'
+                                  opp.saved ? 'text-[#C9825B] fill-[#C9825B]' : 'text-[#475569] dark:text-slate-200'
                                 }`}
                               />
                             </button>
@@ -903,11 +903,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                               aria-label={
                                 opp.remindMe ? `Cancel reminder for ${opp.title}` : `Remind me about ${opp.title}`
                               }
-                              className="p-2.5 rounded-2xl bg-white/60 dark:bg-white/10 border border-[#1F4959]/15 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
+                              className="p-2.5 rounded-2xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-white/25 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
                             >
                               <Bell
                                 className={`w-4 h-4 ${
-                                  opp.remindMe ? 'text-[#D9A441] fill-[#D9A441]' : 'text-[#5C7C89] dark:text-[#CFE0E3]'
+                                  opp.remindMe ? 'text-[#D9A441] fill-[#D9A441]' : 'text-[#475569] dark:text-slate-200'
                                 }`}
                               />
                             </button>
@@ -1025,7 +1025,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             onClick={() => {
                               setMandateModalOpp(opp);
                               setMandateCutoffDate(opp.deadline);
-                              setMandateInstructions(`Dr. B. Shanmuga Priya has approved and mandated ${opp.title} for placement students. All students must complete their registration and submit verification link on or before ${opp.deadline}.`);
+                              setMandateInstructions(`Placement Faculty has approved and mandated ${opp.title} for placement students. All students must complete their registration and submit verification link on or before ${opp.deadline}.`);
                             }}
                             className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black hover:from-amber-400 hover:to-amber-500 shadow-sm flex items-center justify-center gap-1.5 shrink-0"
                           >
@@ -1040,7 +1040,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             href={opp.officialEventUrl}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="py-2 px-3 rounded-xl border border-[#1F4959]/20 text-[#1F4959] dark:text-[#CFE0E3] text-xs font-semibold hover:bg-[#1F4959]/5 inline-flex items-center justify-center gap-1.5 min-h-[38px]"
+                            className="py-2 px-3 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-[#1F4959] dark:text-amber-200 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 inline-flex items-center justify-center gap-1.5 min-h-[38px]"
                           >
                             <span>Official Page</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -1056,7 +1056,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             onClick={() =>
                               onTriggerToast('success', `Opening ${opp.company} Portal`, 'Remember to update your mentor directive once registered.')
                             }
-                            className="flex-1 py-2 px-4 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center justify-center gap-1.5 min-h-[38px]"
+                            className="flex-1 py-2 px-4 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors inline-flex items-center justify-center gap-1.5 min-h-[38px] shadow-sm"
                           >
                             <span>Register on Official Portal</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -1066,7 +1066,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             type="button"
                             disabled
                             title={isExpired ? 'Registration deadline has passed' : 'Registration destination could not be verified'}
-                            className="flex-1 py-2 px-4 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-500 text-xs font-semibold cursor-not-allowed inline-flex items-center justify-center gap-1.5 min-h-[38px] border border-gray-300 dark:border-gray-700"
+                            className="flex-1 py-2 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-not-allowed inline-flex items-center justify-center gap-1.5 min-h-[38px] border border-slate-300 dark:border-slate-600"
                           >
                             <Lock className="w-3.5 h-3.5" />
                             <span>Registration link unavailable</span>
@@ -1076,7 +1076,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenOpportunityDetail(opp)}
-                          className="py-2 px-3 rounded-xl bg-[#C9825B] text-white text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px]"
+                          className="py-2 px-3 rounded-xl bg-[#B45309] dark:bg-[#C9825B] text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px]"
                         >
                           Details
                         </button>
@@ -1123,7 +1123,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   <button
                     type="button"
                     onClick={onRetryOpportunities}
-                    className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px] inline-flex items-center gap-1.5"
+                    className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold min-h-[42px] inline-flex items-center gap-1.5"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Retry Sync</span>
@@ -1134,7 +1134,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
                 <WarmIllustration variant="empty" className="w-32 h-32" />
                 <h2 className="text-xl font-bold font-serif-display mt-3">No matching competitive programming contests</h2>
-                <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
+                <p className="text-xs text-[#5C7C89] dark:text-slate-300 max-w-md mt-1.5">
                   Try clearing your platform or status filter to see upcoming weekly and division contests.
                 </p>
                 <button
@@ -1146,7 +1146,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     setOppSavedOnly(false);
                     setOppIncludeExpired(false);
                   }}
-                  className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold min-h-[42px]"
+                  className="mt-5 px-5 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold min-h-[42px]"
                 >
                   Reset Contest Filters
                 </button>
@@ -1202,11 +1202,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                               type="button"
                               onClick={() => onToggleSaveOpportunity(opp.id)}
                               aria-label={opp.saved ? `Unsave ${opp.title}` : `Save ${opp.title}`}
-                              className="p-2.5 rounded-2xl bg-white/60 dark:bg-white/10 border border-[#1F4959]/15 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
+                              className="p-2.5 rounded-2xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-white/25 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
                             >
                               <Heart
                                 className={`w-4 h-4 ${
-                                  opp.saved ? 'text-[#C9825B] fill-[#C9825B]' : 'text-[#5C7C89] dark:text-[#CFE0E3]'
+                                  opp.saved ? 'text-[#C9825B] fill-[#C9825B]' : 'text-[#475569] dark:text-slate-200'
                                 }`}
                               />
                             </button>
@@ -1216,11 +1216,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                               aria-label={
                                 opp.remindMe ? `Cancel reminder for ${opp.title}` : `Remind me about ${opp.title}`
                               }
-                              className="p-2.5 rounded-2xl bg-white/60 dark:bg-white/10 border border-[#1F4959]/15 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
+                              className="p-2.5 rounded-2xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-white/25 hover:scale-105 transition-transform min-h-[42px] min-w-[42px] flex items-center justify-center"
                             >
                               <Bell
                                 className={`w-4 h-4 ${
-                                  opp.remindMe ? 'text-[#D9A441] fill-[#D9A441]' : 'text-[#5C7C89] dark:text-[#CFE0E3]'
+                                  opp.remindMe ? 'text-[#D9A441] fill-[#D9A441]' : 'text-[#475569] dark:text-slate-200'
                                 }`}
                               />
                             </button>
@@ -1314,7 +1314,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                       </div>
 
                       {/* Card Action Buttons */}
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2 border-t border-[#1F4959]/10">
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2 border-t border-[#1F4959]/10 dark:border-white/10">
                         {isRegistrationValid && opp.registrationUrl ? (
                           <a
                             href={opp.registrationUrl}
@@ -1323,7 +1323,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             onClick={() =>
                               onTriggerToast('success', `Opening ${opp.source} Contest`, 'Good luck with the round!')
                             }
-                            className="flex-1 py-2 px-4 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center justify-center gap-1.5 min-h-[38px]"
+                            className="flex-1 py-2 px-4 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors inline-flex items-center justify-center gap-1.5 min-h-[38px] shadow-sm"
                           >
                             <span>Open Official Contest</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -1332,7 +1332,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                           <button
                             type="button"
                             disabled
-                            className="flex-1 py-2 px-4 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-500 text-xs font-semibold cursor-not-allowed inline-flex items-center justify-center gap-1.5 min-h-[38px] border border-gray-300 dark:border-gray-700"
+                            className="flex-1 py-2 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-not-allowed inline-flex items-center justify-center gap-1.5 min-h-[38px] border border-slate-300 dark:border-slate-600"
                           >
                             <Lock className="w-3.5 h-3.5" />
                             <span>Registration link unavailable</span>
@@ -1343,16 +1343,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                           href={getGoogleCalendarUrl(opp)}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="py-2 px-3 rounded-xl border border-[#1F4959]/20 text-[#1F4959] dark:text-[#CFE0E3] text-xs font-semibold hover:bg-[#1F4959]/5 inline-flex items-center justify-center gap-1 min-h-[38px]"
+                          className="py-2 px-3 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-[#1F4959] dark:text-amber-200 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 inline-flex items-center justify-center gap-1 min-h-[38px]"
                         >
-                          <CalendarIcon className="w-3.5 h-3.5 text-[#C9825B]" />
+                          <CalendarIcon className="w-3.5 h-3.5 text-[#C9825B] dark:text-amber-400" />
                           <span>+ Calendar</span>
                         </a>
 
                         <button
                           type="button"
                           onClick={() => onOpenOpportunityDetail(opp)}
-                          className="py-2 px-3 rounded-xl bg-[#C9825B] text-white text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px]"
+                          className="py-2 px-3 rounded-xl bg-[#B45309] dark:bg-[#C9825B] text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px]"
                         >
                           Details
                         </button>
@@ -1378,7 +1378,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     Assign Challenge to Students
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Dr. B. Shanmuga Priya / Placement Directive
+                    Placement Faculty Directive
                   </p>
                 </div>
                 <button
@@ -1736,16 +1736,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     setIsRefreshingContests(false);
                   }
                 }}
-                className="px-3.5 py-2 rounded-xl border border-[#1F4959]/20 text-[#1F4959] dark:text-[#CFE0E3] bg-white/70 dark:bg-white/5 hover:bg-[#1F4959]/10 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors min-h-[38px]"
+                className="px-3.5 py-2 rounded-xl border border-[#1F4959]/25 dark:border-amber-500/40 text-[#1F4959] dark:text-amber-200 bg-white/80 dark:bg-white/10 hover:bg-[#1F4959]/10 dark:hover:bg-amber-500/20 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors min-h-[38px]"
                 title="Sync and discover newly announced contests from official platforms"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-[#C9825B] ${isRefreshingContests ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-[#C9825B] dark:text-amber-400 ${isRefreshingContests ? 'animate-spin' : ''}`} />
                 <span>{isRefreshingContests ? 'Syncing...' : 'Sync Contests'}</span>
               </button>
 
               {/* View Mode Switcher (Phase 5: Month, Week, Agenda, History) */}
               <div
-                className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-[#0b2b3c] self-start"
+                className="inline-flex p-1 rounded-2xl bg-[#E8D8C3]/55 dark:bg-white/10 border border-[#1F4959]/15 dark:border-white/15 self-start"
                 role="tablist"
               >
               {(['month', 'week', 'agenda', 'history'] as const).map((mode) => (
@@ -1760,8 +1760,8 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold capitalize transition-all min-h-[38px] ${
                     calendarMode === mode
-                      ? 'bg-[#1F4959] text-white shadow-sm'
-                      : 'text-[#242424] dark:text-[#CFE0E3] hover:text-[#1F4959]'
+                      ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 shadow-sm'
+                      : 'text-[#1F4959] dark:text-slate-100 hover:bg-white/60 dark:hover:bg-white/10'
                   }`}
                 >
                   {mode === 'month'
@@ -1780,7 +1780,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           {/* Filters Bar: Platform & Status */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pt-3 border-t border-[#1F4959]/10 dark:border-white/10">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#5C7C89]">Platform:</span>
+              <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300">Platform:</span>
               {contestPlatforms.map((plat) => {
                 const count = plat === 'All'
                   ? competitiveContests.length
@@ -1790,30 +1790,30 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     key={plat}
                     type="button"
                     onClick={() => setCalPlatform(plat)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] inline-flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[34px] inline-flex items-center gap-1.5 border ${
                       calPlatform === plat
-                        ? 'bg-[#1F4959] text-white'
-                        : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                        ? 'bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#1F4959] dark:border-amber-400 shadow-sm'
+                        : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/20 dark:border-white/20 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                     }`}
                   >
                     <span>{plat}</span>
-                    <span className="text-[10px] opacity-75">({count})</span>
+                    <span className="text-[10px] opacity-80">({count})</span>
                   </button>
                 );
               })}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#5C7C89]">Status:</span>
+              <span className="text-[11px] font-semibold text-[#5C7C89] dark:text-slate-300">Status:</span>
               {contestStatuses.map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setCalStatus(st)}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors min-h-[34px] ${
+                  className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors min-h-[34px] border ${
                     calStatus === st
-                      ? 'bg-[#C9825B] text-white'
-                      : 'bg-white/60 dark:bg-white/5 text-[#242424] dark:text-[#CFE0E3] hover:bg-white'
+                      ? 'bg-[#B45309] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold border-[#B45309] dark:border-amber-400 shadow-sm'
+                      : 'bg-white/75 dark:bg-white/10 border-[#1F4959]/20 dark:border-white/20 text-[#242424] dark:text-slate-100 hover:bg-white dark:hover:bg-white/20'
                   }`}
                 >
                   {st}
@@ -1845,14 +1845,14 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     type="button"
                     onClick={handlePrevMonth}
                     aria-label="Previous Month"
-                    className="p-1.5 rounded-xl border border-[#1F4959]/20 hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                    className="p-1.5 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 hover:bg-[#1F4959]/10 dark:hover:bg-white/20 text-[#1F4959] dark:text-amber-200 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={handleToday}
-                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                    className="px-2.5 py-1 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 text-[#1F4959] dark:text-amber-200 transition-colors"
                   >
                     Today
                   </button>
@@ -1860,7 +1860,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     type="button"
                     onClick={handleNextMonth}
                     aria-label="Next Month"
-                    className="p-1.5 rounded-xl border border-[#1F4959]/20 hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                    className="p-1.5 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 hover:bg-[#1F4959]/10 dark:hover:bg-white/20 text-[#1F4959] dark:text-amber-200 transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -2044,21 +2044,21 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   <button
                     type="button"
                     onClick={() => setCalWeekOffset((prev) => prev - 1)}
-                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                    className="px-2.5 py-1 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 text-[#1F4959] dark:text-amber-200 transition-colors"
                   >
                     ← Prev Week
                   </button>
                   <button
                     type="button"
                     onClick={() => setCalWeekOffset(0)}
-                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                    className="px-2.5 py-1 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 text-[#1F4959] dark:text-amber-200 transition-colors"
                   >
                     This Week
                   </button>
                   <button
                     type="button"
                     onClick={() => setCalWeekOffset((prev) => prev + 1)}
-                    className="px-2.5 py-1 rounded-xl border border-[#1F4959]/20 text-xs font-semibold hover:bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3] transition-colors"
+                    className="px-2.5 py-1 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 text-[#1F4959] dark:text-amber-200 transition-colors"
                   >
                     Next Week →
                   </button>
@@ -2208,7 +2208,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             href={c.registrationUrl}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
+                            className="px-4 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors inline-flex items-center gap-1.5 min-h-[38px] shadow-sm"
                           >
                             <span>Open Contest</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -2217,7 +2217,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                           <button
                             type="button"
                             disabled
-                            className="px-3 py-2 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-400 text-xs font-semibold cursor-not-allowed inline-flex items-center gap-1 min-h-[38px]"
+                            className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold cursor-not-allowed inline-flex items-center gap-1 min-h-[38px]"
                           >
                             <Lock className="w-3 h-3" />
                             <span>Link unavailable</span>
@@ -2228,16 +2228,16 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                           href={getGoogleCalendarUrl(c)}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="px-3 py-2 rounded-xl border border-[#1F4959]/20 text-[#1F4959] dark:text-[#CFE0E3] text-xs font-semibold hover:bg-[#1F4959]/5 inline-flex items-center gap-1 min-h-[38px]"
+                          className="px-3 py-2 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-[#1F4959] dark:text-amber-200 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 inline-flex items-center gap-1 min-h-[38px]"
                         >
-                          <CalendarIcon className="w-3.5 h-3.5 text-[#C9825B]" />
+                          <CalendarIcon className="w-3.5 h-3.5 text-[#C9825B] dark:text-amber-400" />
                           <span>Calendar</span>
                         </a>
 
                         <button
                           type="button"
                           onClick={() => setSelectedCalContest(c)}
-                          className="px-3 py-2 rounded-xl bg-[#C9825B] text-white text-xs font-semibold hover:opacity-90 min-h-[38px]"
+                          className="px-3 py-2 rounded-xl bg-[#B45309] dark:bg-[#C9825B] text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:opacity-90 min-h-[38px]"
                         >
                           Details
                         </button>
@@ -2299,7 +2299,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                           href={c.officialEventUrl}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="px-3 py-1.5 rounded-xl border border-[#1F4959]/20 text-xs font-semibold inline-flex items-center gap-1 text-[#1F4959] dark:text-[#CFE0E3] hover:bg-[#1F4959]/5 min-h-[34px]"
+                          className="px-3 py-1.5 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-xs font-semibold inline-flex items-center gap-1 text-[#1F4959] dark:text-amber-200 hover:bg-[#1F4959]/10 dark:hover:bg-white/20 min-h-[34px]"
                         >
                           <span>Editorial & Problems</span>
                           <ExternalLink className="w-3 h-3" />
@@ -2308,7 +2308,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedCalContest(c)}
-                        className="px-3 py-1.5 rounded-xl bg-[#C9825B]/20 text-[#8F4F32] dark:text-[#E8D8C3] text-xs font-semibold min-h-[34px]"
+                        className="px-3 py-1.5 rounded-xl bg-[#C9825B]/20 border border-[#C9825B]/35 text-[#8F4F32] dark:text-amber-200 text-xs font-semibold min-h-[34px]"
                       >
                         Details
                       </button>
@@ -2356,7 +2356,8 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedCalContest(null)}
-                  className="p-2 rounded-xl hover:bg-black/5 min-h-[38px] min-w-[38px] flex items-center justify-center text-[#5C7C89]"
+                  aria-label="Close contest details"
+                  className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/15 min-h-[38px] min-w-[38px] flex items-center justify-center text-[#5C7C89] dark:text-slate-200"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2406,7 +2407,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               </div>
 
               {/* Action Buttons in Modal */}
-              <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-2 border-t border-[#1F4959]/10">
+              <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-2 border-t border-[#1F4959]/10 dark:border-white/10">
                 {selectedCalContest.isRegistrationUrlValid !== false &&
                 selectedCalContest.eventStatus !== 'Expired' &&
                 selectedCalContest.registrationUrl ? (
@@ -2414,7 +2415,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     href={selectedCalContest.registrationUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors inline-flex items-center justify-center gap-1.5 min-h-[42px]"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors inline-flex items-center justify-center gap-1.5 min-h-[42px] shadow-sm"
                   >
                     <span>Open Official Contest</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -2423,7 +2424,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   <button
                     type="button"
                     disabled
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-400 text-xs font-semibold cursor-not-allowed inline-flex items-center justify-center gap-1.5 min-h-[42px]"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold cursor-not-allowed inline-flex items-center justify-center gap-1.5 min-h-[42px]"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>Registration link unavailable</span>
@@ -2434,9 +2435,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   href={getGoogleCalendarUrl(selectedCalContest)}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="py-2.5 px-3.5 rounded-xl border border-[#1F4959]/20 text-[#1F4959] dark:text-[#CFE0E3] text-xs font-semibold hover:bg-[#1F4959]/5 inline-flex items-center justify-center gap-1.5 min-h-[42px]"
+                  className="py-2.5 px-3.5 rounded-xl bg-white/75 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/35 text-[#1F4959] dark:text-amber-200 text-xs font-semibold hover:bg-[#1F4959]/10 dark:hover:bg-white/20 inline-flex items-center justify-center gap-1.5 min-h-[42px]"
                 >
-                  <CalendarIcon className="w-3.5 h-3.5 text-[#C9825B]" />
+                  <CalendarIcon className="w-3.5 h-3.5 text-[#C9825B] dark:text-amber-400" />
                   <span>Google Calendar</span>
                 </a>
 
@@ -2446,7 +2447,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     onToggleRemindOpportunity(selectedCalContest.id);
                     setSelectedCalContest(null);
                   }}
-                  className="py-2.5 px-3.5 rounded-xl border border-[#1F4959]/20 text-xs font-semibold min-h-[42px]"
+                  className="py-2.5 px-3.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/20 text-xs font-semibold min-h-[42px]"
                 >
                   Remind Me
                 </button>
@@ -2640,7 +2641,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
           <button
             type="button"
             onClick={onMarkAllNotificationsRead}
-            className="px-4 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[40px] shrink-0"
+            className="px-4 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors min-h-[40px] shrink-0 shadow-sm"
           >
             Mark All Read
           </button>
@@ -2676,7 +2677,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigateTab(n.actionTab!)}
-                      className="px-3.5 py-2 rounded-xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/15 text-xs font-semibold hover:bg-[#1F4959] hover:text-white transition-colors self-start sm:self-center shrink-0 min-h-[38px]"
+                      className="px-3.5 py-2 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/40 text-[#1F4959] dark:text-amber-200 text-xs font-semibold hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 transition-colors self-start sm:self-center shrink-0 min-h-[38px]"
                     >
                       Open →
                     </button>
@@ -2706,7 +2707,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigateTab(n.actionTab!)}
-                      className="px-3.5 py-2 rounded-xl bg-white/70 dark:bg-white/10 border border-[#1F4959]/15 text-xs font-semibold hover:bg-[#1F4959] hover:text-white transition-colors self-start sm:self-center shrink-0 min-h-[38px]"
+                      className="px-3.5 py-2 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-amber-500/40 text-[#1F4959] dark:text-amber-200 text-xs font-semibold hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 transition-colors self-start sm:self-center shrink-0 min-h-[38px]"
                     >
                       View →
                     </button>
@@ -2809,7 +2810,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-2xl bg-[#1F4959] text-white text-xs font-semibold hover:bg-[#163744] transition-colors min-h-[44px]"
+            className="px-5 py-2.5 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors min-h-[44px] shadow-sm"
           >
             Save Profile Changes
           </button>
@@ -2830,7 +2831,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               <button
                 type="button"
                 onClick={onToggleDarkMode}
-                className="px-3.5 py-2 rounded-xl bg-[#1F4959] text-white text-xs font-semibold inline-flex items-center gap-1.5 min-h-[40px]"
+                className="px-3.5 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold hover:bg-[#163744] dark:hover:bg-amber-400 text-xs font-semibold inline-flex items-center gap-1.5 min-h-[40px] shadow-sm"
               >
                 {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
@@ -2858,8 +2859,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     onTriggerToast('success', 'WhatsApp Alerts Enabled', 'You will receive deadline pings.');
                   }
                 }}
-                className={`w-12 h-7 rounded-full transition-colors p-1 flex items-center ${student.whatsappConsent ? 'bg-[#C9825B] justify-end' : 'bg-[#5C7C89]/30 justify-start'
-                  }`}
+                className={`w-12 h-7 rounded-full transition-colors p-1 flex items-center border ${
+                  student.whatsappConsent
+                    ? 'bg-[#C9825B] dark:bg-amber-500 border-transparent justify-end'
+                    : 'bg-[#5C7C89]/30 dark:bg-white/20 border-transparent dark:border-white/25 justify-start'
+                }`}
               >
                 <span className="w-5 h-5 rounded-full bg-white shadow" />
               </button>
@@ -2898,7 +2902,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLogoutConfirm(false)}
-                className="flex-1 py-2.5 rounded-xl border border-[#1F4959]/20 text-xs font-semibold min-h-[42px]"
+                className="flex-1 py-2.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/20 text-xs font-semibold min-h-[42px]"
               >
                 Stay Signed In
               </button>
@@ -2908,7 +2912,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                   setShowLogoutConfirm(false);
                   onLogout();
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-[#C9825B] text-white text-xs font-semibold min-h-[42px]"
+                className="flex-1 py-2.5 rounded-xl bg-[#B45309] dark:bg-[#C9825B] text-white dark:text-slate-950 dark:font-bold text-xs font-semibold min-h-[42px]"
               >
                 Confirm Sign Out
               </button>

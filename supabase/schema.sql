@@ -790,14 +790,15 @@ ALTER TABLE IF EXISTS public.approved_users ADD COLUMN IF NOT EXISTS department 
 INSERT INTO public.approved_users (email, role, department, notes) VALUES
   ('smslgr2512@gmail.com', 'super_admin', 'Administration', 'Lead Developer & Root Super Admin'),
   ('principal@nec.edu.in', 'principal', 'Administration', 'Principal & Institutional Head'),
-  ('deanrd@nec.edu.in', 'faculty', 'Research & Development', 'Dean R&D'),
+  ('deanrd@nec.edu.in', 'faculty', '', 'Dean'),
   ('hodcse@nec.edu.in', 'hod', 'Computer Science & Engineering', 'HOD - Computer Science & Engineering'),
   ('hodai@nec.edu.in', 'hod', 'Artificial Intelligence & Data Science', 'HOD - Artificial Intelligence & Data Science'),
   ('hodit@nec.edu.in', 'hod', 'Information Technology', 'HOD - Information Technology'),
   ('bsp@nec.edu.in', 'faculty', 'Computer Science & Engineering', 'Faculty - Computer Science & Engineering'),
   ('anithait@nec.edu.in', 'faculty', 'Information Technology', 'Faculty - Information Technology'),
   ('rampriya-aids@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science'),
-  ('naskat@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science')
+  ('naskat@nec.edu.in', 'faculty', 'Artificial Intelligence & Data Science', 'Faculty - Artificial Intelligence & Data Science'),
+  ('ganesh@uniqshift.com', 'hod', 'Elite Squad Overview', 'Elite Squad Overview')
 ON CONFLICT (email) DO UPDATE SET
   role = EXCLUDED.role,
   department = EXCLUDED.department,

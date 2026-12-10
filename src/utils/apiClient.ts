@@ -565,4 +565,89 @@ export const api = {
       body: { skipRemoteSync },
     });
   },
+
+  async extractAssessmentScreenshot(payload: {
+    imageBase64: string;
+    mimeType: string;
+    maxMarks?: number;
+    platformName?: string;
+  }): Promise<{
+    ok: boolean;
+    status: number;
+    rows?: Array<{
+      rank?: number;
+      identifier: string;
+      email?: string;
+      rollNo?: string;
+      score: number;
+      status?: string;
+    }>;
+    error?: string;
+    message?: string;
+  }> {
+    try {
+      const res = await fetch(`${API_BASE}/assessments/extract-screenshot`, {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          error: json?.error || `HTTP ${res.status}`,
+          message: json?.message || json?.error || 'Could not extract screenshot rows.',
+        };
+      }
+      return { ok: true, status: res.status, rows: json?.rows || [] };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 0,
+        error: 'NETWORK_ERROR',
+        message: err?.message || 'Backend service unreachable.',
+      };
+    }
+  },
+
+  async fetchPublicHackerRankLeaderboard(contestUrl: string): Promise<{
+    ok: boolean;
+    status: number;
+    rows?: Array<{
+      rank?: number;
+      identifier: string;
+      email?: string;
+      rollNo?: string;
+      score: number;
+      status?: string;
+    }>;
+    error?: string;
+    message?: string;
+  }> {
+    try {
+      const res = await fetch(`${API_BASE}/assessments/fetch-hackerrank`, {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ contestUrl }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          error: json?.error || `HTTP ${res.status}`,
+          message: json?.message || json?.error || 'Could not fetch HackerRank leaderboard.',
+        };
+      }
+      return { ok: true, status: res.status, rows: json?.rows || [] };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 0,
+        error: 'NETWORK_ERROR',
+        message: err?.message || 'Backend service unreachable.',
+      };
+    }
+  },
 };

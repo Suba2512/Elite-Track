@@ -99,6 +99,7 @@ import {
   fetchLiveNotifications,
   createMentorDirective,
   markAllNotificationsReadInDb,
+  updateOwnProfileDisplay,
 } from './utils/supabaseDataService';
 import { loadUnifiedOpportunities } from './utils/opportunitySync';
 import { syncContests, scheduleContestReminder, getInstantContestsSnapshot } from './utils/contestSyncService';
@@ -624,9 +625,11 @@ export default function App() {
         verifiedAdminUserRef.current = null;
       }
 
+      const effectiveDept = identity.email === 'deanrd@nec.edu.in' ? '' : (identity.department || 'CSE');
+
       setRole(identity.role);
       setUserName(identity.name);
-      setUserDept(identity.department || 'CSE');
+      setUserDept(effectiveDept);
       setIsAdminSession(isAdmin);
 
       localStorage.setItem('elite_track_role', identity.role);
@@ -642,7 +645,7 @@ export default function App() {
         localStorage.setItem('elite_track_auth', 'authenticated');
       }
 
-      await loadWorkspaceData(identity.role, user.id, identity.department || 'CSE');
+      await loadWorkspaceData(identity.role, user.id, effectiveDept);
     } catch (err: any) {
       console.warn('[App] handleAuthUser error:', err);
       loadedUserIdRef.current = null;
@@ -1052,7 +1055,22 @@ export default function App() {
                           {userName}
                         </p>
                         <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                          {userDesignation || (role === 'super_admin' ? 'Super Admin' : role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student')}
+                          {userDesignation ||
+                            (role === 'super_admin'
+                              ? 'Super Admin'
+                              : role === 'principal'
+                              ? 'Principal'
+                              : role === 'hod'
+                              ? /elite\s*squad/i.test(userDept || '')
+                                ? 'Elite Squad Overview'
+                                : /placement|training|general|administration/i.test(userDept || '')
+                                ? 'Placement Oversight'
+                                : `HOD (${userDept})`
+                              : role === 'faculty'
+                              ? userName.trim().toLowerCase() === 'dean'
+                                ? 'Dean'
+                                : 'Faculty Mentor'
+                              : 'Student')}
                         </p>
                       </div>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold ml-1 hidden md:inline">
@@ -1063,7 +1081,20 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setTempName(userName);
-                        setTempDesignation(userDesignation || (role === 'faculty' ? 'Faculty Mentor' : role === 'hod' ? `HOD (${userDept})` : role === 'principal' ? 'Principal' : role === 'super_admin' ? 'Super Admin' : 'Student'));
+                        setTempDesignation(
+                          userDesignation ||
+                            (role === 'faculty'
+                              ? 'Faculty Mentor'
+                              : role === 'hod'
+                              ? /placement|training|general|administration/i.test(userDept || '')
+                                ? 'Placement Oversight'
+                                : `HOD (${userDept})`
+                              : role === 'principal'
+                              ? 'Principal'
+                              : role === 'super_admin'
+                              ? 'Super Admin'
+                              : 'Student')
+                        );
                         setShowProfileEditModal(true);
                       }}
                       className="p-1.5 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors cursor-pointer"
@@ -1173,21 +1204,61 @@ export default function App() {
               ) : (
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/40 border border-slate-700/60 shadow-sm cursor-default select-none">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
-                    {role === 'principal' ? 'P' : role === 'hod' ? 'H' : role === 'faculty' ? 'F' : 'S'}
+                    {role === 'principal'
+                      ? 'P'
+                      : role === 'hod'
+                      ? /elite\s*squad/i.test(userDept || '')
+                        ? 'ES'
+                        : /placement|training|general|administration/i.test(userDept || '')
+                        ? 'PO'
+                        : 'H'
+                      : role === 'faculty'
+                      ? userName.trim().toLowerCase() === 'dean'
+                        ? 'D'
+                        : 'F'
+                      : 'S'}
                   </div>
                   <div className="text-left hidden sm:block">
                     <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
                       {userName}
                     </p>
                     <p className="text-[10px] text-amber-400 uppercase tracking-wider font-bold">
-                      {userDesignation || (role === 'principal' ? 'Principal' : role === 'hod' ? `HOD (${userDept})` : role === 'faculty' ? 'Faculty Mentor' : 'Student')}
+                      {userDesignation ||
+                        (role === 'principal'
+                          ? 'Principal'
+                          : role === 'hod'
+                          ? /elite\s*squad/i.test(userDept || '')
+                            ? 'Elite Squad Overview'
+                            : /placement|training|general|administration/i.test(userDept || '')
+                            ? 'Placement Oversight'
+                            : `HOD (${userDept})`
+                          : role === 'faculty'
+                          ? userName.trim().toLowerCase() === 'dean'
+                            ? 'Dean'
+                            : 'Faculty Mentor'
+                          : 'Student')}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
                       setTempName(userName);
-                      setTempDesignation(userDesignation || (role === 'faculty' ? 'Faculty Mentor' : role === 'hod' ? `HOD (${userDept})` : role === 'principal' ? 'Principal' : 'Student'));
+                      setTempDesignation(
+                        userDesignation ||
+                          (role === 'faculty'
+                            ? userName.trim().toLowerCase() === 'dean'
+                              ? 'Dean'
+                              : 'Faculty Mentor'
+                            : role === 'hod'
+                            ? /elite\s*squad/i.test(userDept || '')
+                              ? 'Elite Squad Overview'
+                              : /placement|training|general|administration/i.test(userDept || '')
+                              ? 'Placement Oversight'
+                              : `HOD (${userDept})`
+                            : role === 'principal'
+                            ? 'Principal'
+                            : 'Student')
+                      );
                       setShowProfileEditModal(true);
                     }}
                     className="p-1 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors ml-0.5"
@@ -1426,6 +1497,14 @@ export default function App() {
                 assessmentResults={assessmentResults}
                 scoringPolicies={scoringPolicies}
                 onRefreshAssessments={refreshAssessments}
+                onEditProfile={() => {
+                  setTempName(userName);
+                  setTempDesignation(
+                    userDesignation ||
+                      (/elite\s*squad/i.test(userDept || '') ? 'Elite Squad Overview' : `HOD (${userDept})`)
+                  );
+                  setShowProfileEditModal(true);
+                }}
                 />
               </Suspense>
             )}
@@ -1473,6 +1552,11 @@ export default function App() {
                   assessmentResults={assessmentResults}
                   scoringPolicies={scoringPolicies}
                   onRefreshAssessments={refreshAssessments}
+                  onEditProfile={() => {
+                    setTempName(userName);
+                    setTempDesignation(userDesignation || 'Principal');
+                    setShowProfileEditModal(true);
+                  }}
                 />
               </Suspense>
             )}
@@ -1563,7 +1647,7 @@ export default function App() {
                   href={selectedOpportunity.registrationUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#0A192F] text-white text-xs font-bold hover:bg-[#162A45] transition-all inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(10,25,47,0.3),inset_0_1px_1px_rgba(255,255,255,0.35)]"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#0A192F] dark:bg-amber-500 text-white dark:text-slate-950 text-xs font-bold hover:bg-[#162A45] dark:hover:bg-amber-400 transition-all inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(10,25,47,0.3),inset_0_1px_1px_rgba(255,255,255,0.35)]"
                 >
                   <span>Official Registration</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -1575,7 +1659,7 @@ export default function App() {
                   handleToggleRemindOpportunity(selectedOpportunity.id);
                   setSelectedOpportunity(null);
                 }}
-                className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-800/80 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-all shadow-sm"
+                className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-bold hover:bg-slate-100 dark:hover:bg-white/20 transition-all shadow-sm"
               >
                 Set Reminder
               </button>
@@ -1646,7 +1730,7 @@ export default function App() {
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-[#0A192F] text-white font-bold hover:bg-[#162A45] transition-all shadow-[0_4px_14px_rgba(10,25,47,0.3),inset_0_1px_1px_rgba(255,255,255,0.35)]"
+                className="w-full py-2.5 rounded-xl bg-[#0A192F] dark:bg-amber-500 text-white dark:text-slate-950 font-bold hover:bg-[#162A45] dark:hover:bg-amber-400 transition-all shadow-[0_4px_14px_rgba(10,25,47,0.3),inset_0_1px_1px_rgba(255,255,255,0.35)]"
               >
                 Submit Status Update
               </button>
@@ -1726,6 +1810,24 @@ export default function App() {
               </div>
             </div>
 
+            {role === 'student' && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-700 dark:text-slate-200">
+                  Want to edit Bio, WhatsApp, or Coding Handles?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileEditModal(false);
+                    handleSelectStudentTab('profile');
+                  }}
+                  className="font-bold text-amber-700 dark:text-amber-300 hover:underline shrink-0 cursor-pointer"
+                >
+                  Open Student Profile →
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
@@ -1736,19 +1838,28 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (tempName.trim()) {
-                    setUserName(tempName.trim());
-                    localStorage.setItem('elite_track_name', tempName.trim());
+                onClick={async () => {
+                  const cleanName = tempName.trim();
+                  const cleanDesig = tempDesignation.trim();
+                  if (cleanName) {
+                    setUserName(cleanName);
+                    localStorage.setItem('elite_track_name', cleanName);
+                    if (role === 'student') {
+                      setCurrentStudent((prev) => ({ ...prev, name: cleanName }));
+                      setStudents((prev) =>
+                        prev.map((s) => (s.id === currentStudent.id ? { ...s, name: cleanName } : s))
+                      );
+                    }
+                    await updateOwnProfileDisplay(loadedUserIdRef.current, { fullName: cleanName });
                   }
-                  if (tempDesignation.trim()) {
-                    setUserDesignation(tempDesignation.trim());
-                    localStorage.setItem('elite_track_designation', tempDesignation.trim());
+                  if (cleanDesig) {
+                    setUserDesignation(cleanDesig);
+                    localStorage.setItem('elite_track_designation', cleanDesig);
                   }
                   setShowProfileEditModal(false);
-                  triggerToast('success', 'Profile Updated', 'Name and designation saved.');
+                  triggerToast('success', 'Profile Updated', 'Your display profile has been saved.');
                 }}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-xs hover:from-amber-400 hover:to-amber-500 shadow-sm"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-xs hover:from-amber-400 hover:to-amber-500 shadow-sm cursor-pointer"
               >
                 Save Changes
               </button>
