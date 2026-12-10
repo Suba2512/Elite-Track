@@ -834,16 +834,22 @@ function mapSupabaseOpportunityRecord(r: any, now: number = Date.now()): Opportu
       : 'Fetched';
 
   const deadlineMs = r.registration_deadline ? new Date(r.registration_deadline).getTime() : NaN;
+  const endMs = (r.end_date || r.event_end) ? new Date(r.end_date || r.event_end).getTime() : NaN;
   const hasValidDeadline = !Number.isNaN(deadlineMs);
-  const daysLeft = hasValidDeadline
-    ? Math.max(0, Math.ceil((deadlineMs - now) / (1000 * 60 * 60 * 24)))
-    : 0;
+  const hasValidEnd = !Number.isNaN(endMs);
   const explicitEventStatus = r.event_status;
   const isExpired =
     rawStatus === 'expired' ||
     explicitEventStatus === 'Expired' ||
     explicitEventStatus === 'Completed' ||
-    (hasValidDeadline && deadlineMs < now);
+    explicitEventStatus === 'Cancelled' ||
+    (explicitEventStatus === 'Ongoing'
+      ? (hasValidEnd ? endMs < now : hasValidDeadline && deadlineMs < now)
+      : hasValidDeadline && deadlineMs < now);
+  const daysLeft =
+    hasValidDeadline && !isExpired
+      ? Math.max(0, Math.ceil((deadlineMs - now) / (1000 * 60 * 60 * 24)))
+      : 0;
 
   return {
     id: r.id,
@@ -851,16 +857,23 @@ function mapSupabaseOpportunityRecord(r: any, now: number = Date.now()): Opportu
     company: r.company || r.company_or_organizer || r.organizer || 'Industry Partner',
     category: capitalize(r.category || 'Hackathon') as any,
     deadline: hasValidDeadline
-      ? new Date(r.registration_deadline).toLocaleDateString('en-IN', {
+      ? new Date(r.registration_deadline).toLocaleDateString('en-US', {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
         })
       : 'TBD',
-    daysLeft: isExpired ? 0 : daysLeft,
+    registrationDeadline: r.registration_deadline || null,
+    eventStart: r.start_date || r.event_start || undefined,
+    eventEnd: r.end_date || r.event_end || null,
+    daysLeft,
     source: r.platform || r.source || 'Devpost',
     pipelineStage,
-    eventStatus: explicitEventStatus || (isExpired ? 'Expired' : 'Registration Open'),
+    eventStatus: isExpired
+      ? hasValidEnd && endMs < now
+        ? 'Completed'
+        : 'Expired'
+      : explicitEventStatus || 'Registration Open',
     contestRatingType: r.contest_rating_type || undefined,
     eligibility: r.eligibility || 'All engineering batches',
     prizeOrPerk: r.prize_or_perk || 'Certificate & Placement Opportunities',

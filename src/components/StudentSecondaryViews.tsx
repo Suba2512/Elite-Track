@@ -46,6 +46,7 @@ import {
 } from '../types';
 import { StudentAssessmentsView } from './assessments/StudentAssessmentsView';
 import { filterOpportunities } from '../utils/logic';
+import { computeOpportunityDaysLeft, isOpportunityExpired } from '../utils/opportunitySync';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 import { api } from '../utils/apiClient';
 
@@ -446,10 +447,15 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
     }
   };
 
-  const getCountdown = (startIso?: string | null): string => {
+  const getCountdown = (startIso?: string | null, endIso?: string | null): string => {
     if (!startIso) return '';
     try {
-      const diff = new Date(startIso).getTime() - Date.now();
+      const nowMs = Date.now();
+      const startMs = new Date(startIso).getTime();
+      if (Number.isNaN(startMs)) return '';
+      const endMs = endIso ? new Date(endIso).getTime() : NaN;
+      if (!Number.isNaN(endMs) && nowMs > endMs) return 'Completed';
+      const diff = startMs - nowMs;
       if (diff <= 0) return 'Live / Ongoing';
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -822,13 +828,10 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {visibleHackathons.map((opp) => {
-                  const isConcluded =
-                    opp.eventStatus === 'Expired' ||
-                    opp.eventStatus === 'Completed' ||
-                    opp.eventStatus === 'Cancelled' ||
-                    (opp.deadline && opp.eventStatus !== 'Ongoing' && !isNaN(new Date(opp.deadline).getTime()) && new Date(opp.deadline).getTime() < Date.now());
+                  const isConcluded = isOpportunityExpired(opp);
                   const isRegistrationValid = opp.isRegistrationUrlValid !== false && !isConcluded;
                   const isExpired = isConcluded;
+                  const liveDaysLeft = isExpired ? 0 : computeOpportunityDaysLeft(opp);
 
                   return (
                     <article
@@ -969,9 +972,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                             </span>
                           )}
 
-                          {!isExpired && opp.daysLeft !== undefined && (
+                          {!isExpired && (
                             <span className="text-[11px] font-bold text-[#C9825B]">
-                              ⏳ {opp.daysLeft} days left
+                              ⏳ {liveDaysLeft === 0 ? 'Ends today' : liveDaysLeft === 1 ? '1 day left' : `${liveDaysLeft} days left`}
                             </span>
                           )}
                         </div>
@@ -1154,16 +1157,12 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {visibleContests.map((opp) => {
-                  const isConcluded =
-                    opp.eventStatus === 'Expired' ||
-                    opp.eventStatus === 'Completed' ||
-                    opp.eventStatus === 'Cancelled' ||
-                    (opp.deadline && opp.eventStatus !== 'Ongoing' && !isNaN(new Date(opp.deadline).getTime()) && new Date(opp.deadline).getTime() < Date.now());
+                  const isConcluded = isOpportunityExpired(opp);
                   const isRegistrationValid = opp.isRegistrationUrlValid !== false && !isConcluded;
                   const isExpired = isConcluded;
-                  const istFormattedTime = formatISTDateTime(opp.eventStart || opp.deadline);
+                  const istFormattedTime = formatISTDateTime(opp.eventStart || opp.registrationDeadline || opp.deadline);
                   const duration = getContestDuration(opp.eventStart, opp.eventEnd);
-                  const countdown = getCountdown(opp.eventStart);
+                  const countdown = getCountdown(opp.eventStart, opp.eventEnd);
 
                   return (
                     <article

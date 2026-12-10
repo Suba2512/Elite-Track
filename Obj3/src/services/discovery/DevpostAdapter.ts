@@ -30,18 +30,18 @@ const COLLEGE_OR_UNIVERSITY_PATTERN =
   /\b(university|college|institute of technology|iit|nit|iiit|bits|mit|stanford|harvard|berkeley|cmu|ucl|oxford|cambridge|polytechnic|academy)\b/i;
 
 const MONTH_INDEX: Record<string, number> = {
-  jan: 0,
-  feb: 1,
-  mar: 2,
-  apr: 3,
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
   may: 4,
-  jun: 5,
-  jul: 6,
-  aug: 7,
-  sep: 8,
-  oct: 9,
-  nov: 10,
-  dec: 11,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11,
 };
 
 function stripHtml(raw?: string): string {
@@ -68,22 +68,19 @@ export function parseDevpostSubmissionDates(
     if (mIdx === undefined || Number.isNaN(day) || day < 1 || day > 31) return null;
     const mm = String(mIdx + 1).padStart(2, '0');
     const dd = String(day).padStart(2, '0');
-    // End of day IST (+05:30)
     const time = endOfDay ? '23:59:59+05:30' : '09:00:00+05:30';
     const d = new Date(`${year}-${mm}-${dd}T${time}`);
     return Number.isNaN(d.getTime()) ? null : d.toISOString();
   };
 
-  // Case 1: "Nov 11, 2026 - Jan 11, 2027"
-  let m = clean.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s*-\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  let m = clean.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s*[-–—]\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
   if (m) {
     const startIso = buildIso(parseInt(m[3], 10), m[1], m[2], false);
     const endIso = buildIso(parseInt(m[6], 10), m[4], m[5], true);
     if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
   }
 
-  // Case 2: "Oct 27 - Dec 22, 2026"
-  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2})\s*-\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2})\s*[-–—]\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
   if (m) {
     const endYear = parseInt(m[5], 10);
     const sMonth = MONTH_INDEX[m[1].slice(0, 3).toLowerCase()] ?? 0;
@@ -94,8 +91,7 @@ export function parseDevpostSubmissionDates(
     if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
   }
 
-  // Case 3: "Dec 01 - 31, 2026"
-  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2})\s*-\s*(\d{1,2}),\s*(\d{4})$/);
+  m = clean.match(/^([A-Za-z]+)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2}),\s*(\d{4})$/);
   if (m) {
     const year = parseInt(m[4], 10);
     const startIso = buildIso(year, m[1], m[2], false);
@@ -103,7 +99,6 @@ export function parseDevpostSubmissionDates(
     if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
   }
 
-  // Case 4: Single date e.g. "Dec 22, 2026"
   m = clean.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
   if (m) {
     const year = parseInt(m[3], 10);
@@ -112,11 +107,112 @@ export function parseDevpostSubmissionDates(
     if (startIso && endIso) return { startIso, endIso, deadlineIso: endIso };
   }
 
-  // Generic single-date fallback parse if year included
   const parsed = new Date(clean.includes(String(fallbackYear)) ? clean : `${clean}, ${fallbackYear}`);
   if (!Number.isNaN(parsed.getTime())) {
     const iso = parsed.toISOString();
     return { startIso: iso, endIso: iso, deadlineIso: iso };
+  }
+
+  return null;
+}
+
+function parseMonthDayYear(token: string, fallbackYear: number): Date | null {
+  const m = token.trim().match(/^([A-Za-z]+)\s+(\d{1,2})(?:,?\s*(\d{4}))?$/);
+  if (!m) return null;
+  const month = MONTH_INDEX[m[1].toLowerCase()];
+  if (month === undefined) return null;
+  const day = parseInt(m[2], 10);
+  const year = m[3] ? parseInt(m[3], 10) : fallbackYear;
+  if (!Number.isFinite(day) || day < 1 || day > 31) return null;
+  return new Date(Date.UTC(year, month, day, 23, 59, 59));
+}
+
+function parseTimeLeftMs(timeLeft?: string): number | null {
+  if (!timeLeft) return null;
+  const lower = timeLeft.toLowerCase();
+  if (lower.includes('ended') || lower.includes('closed') || lower.includes('ago')) {
+    return -1;
+  }
+  const match = lower.match(/(\d+)\s+(minute|hour|day|week|month)/);
+  if (!match) return null;
+  const count = parseInt(match[1], 10);
+  const unit = match[2];
+  const unitMs =
+    unit === 'minute' ? 60 * 1000 :
+    unit === 'hour' ? 3600 * 1000 :
+    unit === 'day' ? 86400 * 1000 :
+    unit === 'week' ? 7 * 86400 * 1000 :
+    30 * 86400 * 1000;
+  return count * unitMs;
+}
+
+function resolveDevpostDates(
+  item: DevpostHackathonItem,
+  nowMs: number = Date.now()
+): { eventStart: string; eventEnd: string; registrationDeadline: string } | null {
+  const openState = String(item.open_state || '').trim().toLowerCase();
+  if (openState === 'ended' || openState === 'closed' || openState === 'past') {
+    return null;
+  }
+
+  const remainingMs = parseTimeLeftMs(item.time_left_to_submission);
+  if (remainingMs !== null && remainingMs < 0) {
+    return null;
+  }
+
+  const currentYear = new Date(nowMs).getUTCFullYear();
+  const period = String(item.submission_period_dates || '').trim();
+  if (period) {
+    const parts = period.split(/\s*[-–—]\s*/);
+    if (parts.length === 2) {
+      const endYearMatch = parts[1].match(/\b(\d{4})\b/);
+      const endYear = endYearMatch ? parseInt(endYearMatch[1], 10) : currentYear;
+      const startYearMatch = parts[0].match(/\b(\d{4})\b/);
+      let startDate = parseMonthDayYear(parts[0], endYear);
+      let endDate = parseMonthDayYear(parts[1], endYear);
+      // Handle cross-year range like "Nov 28 - Jan 10, 2027"
+      if (startDate && endDate && !startYearMatch && startDate.getTime() > endDate.getTime()) {
+        startDate = parseMonthDayYear(parts[0], endYear - 1);
+      }
+      // Handle compact range like "Dec 10 - 22, 2026"
+      if (!endDate && startDate) {
+        const endCompact = parts[1].match(/^(\d{1,2})(?:,?\s*(\d{4}))?$/);
+        if (endCompact) {
+          endDate = new Date(
+            Date.UTC(endCompact[2] ? parseInt(endCompact[2], 10) : endYear, startDate.getUTCMonth(), parseInt(endCompact[1], 10), 23, 59, 59)
+          );
+        }
+      }
+      if (endDate && endDate.getTime() > nowMs) {
+        const startIso = startDate ? new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate(), 9, 0, 0)).toISOString() : new Date(nowMs).toISOString();
+        const endIso = endDate.toISOString();
+        return { eventStart: startIso, eventEnd: endIso, registrationDeadline: endIso };
+      }
+      if (endDate && endDate.getTime() <= nowMs) {
+        return null;
+      }
+    } else if (parts.length === 1) {
+      const single = parseMonthDayYear(parts[0], currentYear);
+      if (single && single.getTime() > nowMs) {
+        return {
+          eventStart: new Date(Date.UTC(single.getUTCFullYear(), single.getUTCMonth(), single.getUTCDate(), 9, 0, 0)).toISOString(),
+          eventEnd: single.toISOString(),
+          registrationDeadline: single.toISOString(),
+        };
+      }
+      if (single && single.getTime() <= nowMs) {
+        return null;
+      }
+    }
+  }
+
+  if (remainingMs !== null && remainingMs > 0) {
+    const deadlineIso = new Date(nowMs + remainingMs).toISOString();
+    return {
+      eventStart: new Date(nowMs).toISOString(),
+      eventEnd: deadlineIso,
+      registrationDeadline: deadlineIso,
+    };
   }
 
   return null;
@@ -285,10 +381,13 @@ export class DevpostAdapter extends SourceAdapter {
         const state = String(h.open_state || '').trim().toLowerCase();
         if (state && state !== 'open' && state !== 'upcoming') return false;
 
-        // Require genuinely parseable official dates and ignore already-expired entries
-        const parsedDates = parseDevpostSubmissionDates(h.submission_period_dates, now);
-        if (!parsedDates) return false;
-        if (new Date(parsedDates.deadlineIso).getTime() <= now) return false;
+        // Require genuine parseable upcoming dates from submission_period_dates or time_left_to_submission
+        const directDates = parseDevpostSubmissionDates(h.submission_period_dates, now);
+        const resolved = resolveDevpostDates(h, now);
+        if (!resolved) return false;
+        if (directDates && new Date(directDates.deadlineIso).getTime() <= now && !h.time_left_to_submission) {
+          return false;
+        }
 
         // Prioritize higher tech companies, Devpost-managed/featured challenges, universities/colleges, or high-scale hackathons
         const combined = `${h.title} ${h.organization_name || ''} ${h.displayed_location?.location || ''} ${(h.sponsors || []).join(' ')}`;
@@ -300,10 +399,13 @@ export class DevpostAdapter extends SourceAdapter {
         return Boolean(h.featured || h.managed_by_devpost_badge || isKnownCompany || isCollege || isHighScale);
       });
 
-      const events: NormalizedDiscoveredEvent[] = [];
-      for (const h of openHackathons) {
-        const parsedDates = parseDevpostSubmissionDates(h.submission_period_dates, now);
-        if (!parsedDates) continue;
+      const events: NormalizedDiscoveredEvent[] = openHackathons.flatMap((h: DevpostHackathonItem) => {
+        const directDates = parseDevpostSubmissionDates(h.submission_period_dates, now);
+        const resolved = resolveDevpostDates(h, now);
+        const startIso = directDates?.startIso || resolved?.eventStart;
+        const endIso = directDates?.endIso || resolved?.eventEnd;
+        const deadlineIso = directDates?.deadlineIso || resolved?.registrationDeadline;
+        if (!startIso || !endIso || !deadlineIso) return [];
 
         const titleAndOrg = `${h.title} ${h.organization_name || ''} ${(h.sponsors || []).join(' ')}`;
         let identifiedCompany = String(h.organization_name || '').trim() || 'Tech Organizer';
@@ -343,7 +445,7 @@ export class DevpostAdapter extends SourceAdapter {
         }
 
         const cleanUrl = String(h.url || '').trim();
-        events.push({
+        return [{
           externalId: `dp-${h.id}`,
           title: h.title,
           organizer: String(h.organization_name || identifiedCompany).trim(),
@@ -358,24 +460,25 @@ export class DevpostAdapter extends SourceAdapter {
           sourceListingUrl: cleanUrl,
           description:
             h.description ||
-            `${h.title} hosted by ${String(h.organization_name || identifiedCompany).trim()} (${locStr}). Official submission window: ${h.submission_period_dates}.`,
+            `${h.title} hosted by ${String(h.organization_name || identifiedCompany).trim()} (${locStr}). Official submission window: ${h.submission_period_dates || h.time_left_to_submission || 'Open'}.`,
           eligibility: 'Open to engineering & university students and developer teams (verify full track rules on official Devpost page).',
           prizeOrPerk: prizeText,
-          eventStart: parsedDates.startIso,
-          eventEnd: parsedDates.endIso,
-          registrationDeadline: parsedDates.deadlineIso,
+          eventStart: startIso,
+          eventEnd: endIso,
+          registrationDeadline: deadlineIso,
           timezone: 'Asia/Kolkata',
           eventMode,
           contestRatingType: 'Unknown',
           tags,
           rawData: {
             devpostId: h.id,
-            submissionPeriodDates: h.submission_period_dates,
+            submissionPeriod: h.submission_period_dates,
+            timeLeft: h.time_left_to_submission,
             registrationsCount: h.registrations_count,
             location: locStr,
           },
-        });
-      }
+        }];
+      });
 
       return {
         sourceId: this.sourceId,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Opportunity } from '../types';
 import {
+  computeOpportunityDaysLeft,
   isOpportunityExpired,
   loadUnifiedOpportunities,
   normalizeOpportunityUrl,
@@ -193,4 +194,40 @@ test('reconcileOpportunities enforces strict student approval & expiration filte
   const uiFiltered = filterOpportunities([approvedUpcoming, expiredDateWithStaleDaysLeft], {});
   assert.equal(uiFiltered.length, 1);
   assert.equal(uiFiltered[0].id, 'opp-ok');
+});
+
+test('isOpportunityExpired expires Ongoing contests whose eventEnd passed and preserves consistent ISO daysLeft', () => {
+  const localNow = new Date('2026-12-09T11:00:00Z').getTime();
+
+  // Previously ended event still marked Ongoing must expire instead of staying alive with stale daysLeft
+  const staleOngoing = makeOpp({
+    id: 'opp-stale-ongoing',
+    eventStatus: 'Ongoing',
+    eventStart: '2026-11-21T14:35:00Z',
+    eventEnd: '2026-11-21T16:35:00Z',
+    registrationDeadline: '2026-11-21T14:35:00Z',
+    deadline: 'Nov 21, 2026',
+    daysLeft: 7,
+  });
+  assert.equal(isOpportunityExpired(staleOngoing, localNow), true);
+  assert.equal(computeOpportunityDaysLeft(staleOngoing, localNow), 0);
+
+  // Upcoming event with ISO registrationDeadline + formatted display deadline computes exact unified daysLeft
+  const upcomingIso = makeOpp({
+    id: 'opp-exact-days',
+    eventStatus: 'Registration Open',
+    registrationDeadline: '2026-12-16T23:59:59Z',
+    deadline: 'Dec 16, 2026',
+    daysLeft: 25, // stale seeded count should be corrected cleanly
+  });
+  assert.equal(isOpportunityExpired(upcomingIso, localNow), false);
+  const reconciled = reconcileOpportunities({
+    supabaseOpps: [upcomingIso, staleOngoing],
+    obj3Opps: [],
+    userRole: 'student',
+    nowMs: localNow,
+  });
+  assert.equal(reconciled.length, 1);
+  assert.equal(reconciled[0].id, 'opp-exact-days');
+  assert.equal(reconciled[0].daysLeft, 8);
 });

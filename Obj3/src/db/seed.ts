@@ -258,7 +258,10 @@ export function runSeeds(): void {
   ];
 
   for (const st of students) {
-    const existing = queryOne('SELECT id FROM students WHERE id = ?', [st.id]);
+    const existing = queryOne<{ id: string }>(
+      'SELECT id FROM students WHERE id = ? OR roll_no = ? OR email = ?',
+      [st.id, st.roll_no, st.email]
+    );
     if (!existing) {
       execute(
         `INSERT INTO students (id, name, roll_no, department, email, avatar_url, whatsapp_number, whatsapp_consent, in_app_notifications, active_status, created_at)
@@ -267,8 +270,8 @@ export function runSeeds(): void {
       );
     } else {
       execute(
-        `UPDATE students SET whatsapp_consent = ?, name = ?, roll_no = ?, department = ?, email = ?, whatsapp_number = ? WHERE id = ?`,
-        [st.whatsapp_consent, st.name, st.roll_no, st.department, st.email, st.whatsapp_number, st.id]
+        `UPDATE students SET whatsapp_consent = ?, name = ?, department = ?, whatsapp_number = ? WHERE id = ?`,
+        [st.whatsapp_consent, st.name, st.department, st.whatsapp_number, existing.id]
       );
     }
   }

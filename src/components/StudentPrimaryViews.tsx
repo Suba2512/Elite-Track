@@ -36,6 +36,7 @@ import {
 } from '../utils/logic';
 import { api } from '../utils/apiClient';
 import { extractHandle, syncPlatform } from '../utils/codingPlatformService';
+import { isOpportunityExpired } from '../utils/opportunitySync';
 import { isSupabaseConfigured } from '../utils/supabaseClient';
 import {
   formatBatchShortLabel,
@@ -116,10 +117,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   const nowMs = Date.now();
   const approvedOpportunities = opportunities.filter((o) => {
     if (o.pipelineStage !== 'Approved') return false;
-    if (o.eventStatus === 'Expired' || o.eventStatus === 'Completed' || o.eventStatus === 'Cancelled') return false;
-    if (o.daysLeft !== undefined && o.daysLeft <= 0 && o.eventStatus !== 'Ongoing') return false;
-    if (o.deadline && !isNaN(new Date(o.deadline).getTime()) && new Date(o.deadline).getTime() < nowMs && o.daysLeft === 0) return false;
-    return true;
+    return !isOpportunityExpired(o, nowMs);
   });
   const activeCommands = commands.filter((c) => c.myStatus !== 'Done');
 

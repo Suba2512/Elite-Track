@@ -24,7 +24,15 @@ opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Respons
     const nowIso = new Date().toISOString();
     const now = Date.now();
 
-    // Automatically mark expired deadlines before reading
+    // Automatically mark ended or expired deadlines before reading
+    execute(
+      `UPDATE opportunities
+       SET event_status = 'Completed', updated_at = ?
+       WHERE event_end IS NOT NULL
+         AND datetime(event_end) < datetime(?)
+         AND event_status NOT IN ('Expired', 'Completed', 'Cancelled')`,
+      [nowIso, nowIso]
+    );
     execute(
       `UPDATE opportunities
        SET event_status = 'Expired', updated_at = ?
@@ -46,8 +54,8 @@ opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Respons
 
     // Enforce upcoming-only across ALL roles by default so historical/finished events stay hidden
     if (includeExpired !== 'true' && includeExpired !== '1') {
-      sql += " AND event_status NOT IN ('Expired', 'Completed', 'Cancelled') AND datetime(registration_deadline) >= datetime(?)";
-      params.push(nowIso);
+      sql += " AND event_status NOT IN ('Expired', 'Completed', 'Cancelled') AND datetime(registration_deadline) >= datetime(?) AND (event_end IS NULL OR datetime(event_end) >= datetime(?))";
+      params.push(nowIso, nowIso);
     }
 
     if (category && category !== 'All') {
@@ -118,10 +126,11 @@ opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Respons
         dates: datesDisplay,
         eventStart: o.event_start,
         eventEnd: o.event_end,
+        registrationDeadline: o.registration_deadline,
         eventMode: o.event_mode || 'online',
         contestRatingType: o.contest_rating_type,
         deadline: deadlineDisplay,
-        daysLeft,
+        daysLeft: deadlineTime > now ? daysLeft : 0,
         saved: false,
         remindMe: false,
       };
