@@ -22,6 +22,123 @@ interface DevpostHackathonItem {
   description?: string;
 }
 
+const MONTH_INDEX: Record<string, number> = {
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
+  may: 4,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11,
+};
+
+function parseMonthDayYear(token: string, fallbackYear: number): Date | null {
+  const m = token.trim().match(/^([A-Za-z]+)\s+(\d{1,2})(?:,?\s*(\d{4}))?$/);
+  if (!m) return null;
+  const month = MONTH_INDEX[m[1].toLowerCase()];
+  if (month === undefined) return null;
+  const day = parseInt(m[2], 10);
+  const year = m[3] ? parseInt(m[3], 10) : fallbackYear;
+  if (!Number.isFinite(day) || day < 1 || day > 31) return null;
+  return new Date(Date.UTC(year, month, day, 23, 59, 59));
+}
+
+function parseTimeLeftMs(timeLeft?: string): number | null {
+  if (!timeLeft) return null;
+  const lower = timeLeft.toLowerCase();
+  if (lower.includes('ended') || lower.includes('closed') || lower.includes('ago')) {
+    return -1;
+  }
+  const match = lower.match(/(\d+)\s+(minute|hour|day|week|month)/);
+  if (!match) return null;
+  const count = parseInt(match[1], 10);
+  const unit = match[2];
+  const unitMs =
+    unit === 'minute' ? 60 * 1000 :
+    unit === 'hour' ? 3600 * 1000 :
+    unit === 'day' ? 86400 * 1000 :
+    unit === 'week' ? 7 * 86400 * 1000 :
+    30 * 86400 * 1000;
+  return count * unitMs;
+}
+
+function resolveDevpostDates(
+  item: DevpostHackathonItem,
+  nowMs: number = Date.now()
+): { eventStart: string; eventEnd: string; registrationDeadline: string } | null {
+  const openState = String(item.open_state || '').trim().toLowerCase();
+  if (openState === 'ended' || openState === 'closed' || openState === 'past') {
+    return null;
+  }
+
+  const remainingMs = parseTimeLeftMs(item.time_left_to_submission);
+  if (remainingMs !== null && remainingMs < 0) {
+    return null;
+  }
+
+  const currentYear = new Date(nowMs).getUTCFullYear();
+  const period = String(item.submission_period_dates || '').trim();
+  if (period) {
+    const parts = period.split(/\s*[-–—]\s*/);
+    if (parts.length === 2) {
+      const endYearMatch = parts[1].match(/\b(\d{4})\b/);
+      const endYear = endYearMatch ? parseInt(endYearMatch[1], 10) : currentYear;
+      const startYearMatch = parts[0].match(/\b(\d{4})\b/);
+      let startDate = parseMonthDayYear(parts[0], endYear);
+      let endDate = parseMonthDayYear(parts[1], endYear);
+      // Handle cross-year range like "Nov 28 - Jan 10, 2027"
+      if (startDate && endDate && !startYearMatch && startDate.getTime() > endDate.getTime()) {
+        startDate = parseMonthDayYear(parts[0], endYear - 1);
+      }
+      // Handle compact range like "Dec 10 - 22, 2026"
+      if (!endDate && startDate) {
+        const endCompact = parts[1].match(/^(\d{1,2})(?:,?\s*(\d{4}))?$/);
+        if (endCompact) {
+          endDate = new Date(
+            Date.UTC(endCompact[2] ? parseInt(endCompact[2], 10) : endYear, startDate.getUTCMonth(), parseInt(endCompact[1], 10), 23, 59, 59)
+          );
+        }
+      }
+      if (endDate && endDate.getTime() > nowMs) {
+        const startIso = startDate ? new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate(), 9, 0, 0)).toISOString() : new Date(nowMs).toISOString();
+        const endIso = endDate.toISOString();
+        return { eventStart: startIso, eventEnd: endIso, registrationDeadline: endIso };
+      }
+      if (endDate && endDate.getTime() <= nowMs) {
+        return null;
+      }
+    } else if (parts.length === 1) {
+      const single = parseMonthDayYear(parts[0], currentYear);
+      if (single && single.getTime() > nowMs) {
+        return {
+          eventStart: new Date(Date.UTC(single.getUTCFullYear(), single.getUTCMonth(), single.getUTCDate(), 9, 0, 0)).toISOString(),
+          eventEnd: single.toISOString(),
+          registrationDeadline: single.toISOString(),
+        };
+      }
+      if (single && single.getTime() <= nowMs) {
+        return null;
+      }
+    }
+  }
+
+  if (remainingMs !== null && remainingMs > 0) {
+    const deadlineIso = new Date(nowMs + remainingMs).toISOString();
+    return {
+      eventStart: new Date(nowMs).toISOString(),
+      eventEnd: deadlineIso,
+      registrationDeadline: deadlineIso,
+    };
+  }
+
+  return null;
+}
+
 export class DevpostAdapter extends SourceAdapter {
   readonly sourceId = 'src-devpost';
   readonly platform: PlatformType = 'Devpost';
@@ -165,11 +282,14 @@ export class DevpostAdapter extends SourceAdapter {
 
       const openHackathons = rawList.filter((h: DevpostHackathonItem) => {
         const state = String(h.open_state || '').trim().toLowerCase();
-        if (!state) return true;
-        return state === 'open' || state === 'upcoming';
+        if (state && state !== 'open' && state !== 'upcoming') return false;
+        return resolveDevpostDates(h) !== null;
       });
 
-      const events: NormalizedDiscoveredEvent[] = openHackathons.map((h: DevpostHackathonItem) => {
+      const events: NormalizedDiscoveredEvent[] = openHackathons.flatMap((h: DevpostHackathonItem) => {
+        const parsedDates = resolveDevpostDates(h);
+        if (!parsedDates) return [];
+
         // Detect company sponsor
         const titleAndOrg = `${h.title} ${h.organization_name || ''} ${(h.sponsors || []).join(' ')}`;
         let identifiedCompany = h.organization_name || 'Tech Company';
@@ -188,9 +308,7 @@ export class DevpostAdapter extends SourceAdapter {
           tags.unshift(identifiedCompany);
         }
 
-        const deadline = new Date(Date.now() + 14 * 86400000).toISOString();
-
-        return {
+        return [{
           externalId: `dp-${h.id}`,
           title: h.title,
           organizer: h.organization_name || identifiedCompany,
@@ -204,15 +322,15 @@ export class DevpostAdapter extends SourceAdapter {
           description: h.description || `${h.title} hosted on Devpost. Real-world development challenge for student developers.`,
           eligibility: 'Open to college students & developer teams',
           prizeOrPerk: h.prize_amount || 'Prizes, Mentorship & Recruiter Recognition',
-          eventStart: new Date(Date.now() + 7 * 86400000).toISOString(),
-          eventEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
-          registrationDeadline: deadline,
+          eventStart: parsedDates.eventStart,
+          eventEnd: parsedDates.eventEnd,
+          registrationDeadline: parsedDates.registrationDeadline,
           timezone: 'Asia/Kolkata',
           eventMode: h.displayed_location?.location?.toLowerCase().includes('online') ? 'online' : 'hybrid',
           contestRatingType: 'Unknown',
           tags,
-          rawData: { devpostId: h.id },
-        };
+          rawData: { devpostId: h.id, submissionPeriod: h.submission_period_dates, timeLeft: h.time_left_to_submission },
+        }];
       });
 
       return {

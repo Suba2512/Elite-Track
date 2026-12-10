@@ -55,7 +55,54 @@ export function normalizePipelineStage(rawStatus?: string | null): PipelineStage
 }
 
 /**
- * Checks whether an opportunity is concluded/expired by explicit status or past deadline.
+ * Parses an opportunity cutoff date/timestamp into epoch ms.
+ * Date-only display strings (without time/timezone) resolve to 23:59:59.999 of that day
+ * so same-day events are not marked expired at midnight.
+ */
+export function parseOpportunityCutoffMs(rawDate?: string | null): number | null {
+  const input = String(rawDate || '').trim();
+  if (!input || input.toUpperCase() === 'TBD' || !/\b\d{4}\b/.test(input)) {
+    return null;
+  }
+
+  const hasExplicitTime = /[T ]\d{1,2}:\d{2}/.test(input);
+  if (hasExplicitTime) {
+    const ms = new Date(input).getTime();
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  const isoDateMatch = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoDateMatch) {
+    const y = parseInt(isoDateMatch[1], 10);
+    const m = parseInt(isoDateMatch[2], 10) - 1;
+    const d = parseInt(isoDateMatch[3], 10);
+    const ms = new Date(y, m, d, 23, 59, 59, 999).getTime();
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  const parsed = new Date(input);
+  if (Number.isNaN(parsed.getTime())) return null;
+  parsed.setHours(23, 59, 59, 999);
+  return parsed.getTime();
+}
+
+/**
+ * Computes consistent days left preferring exact ISO `registrationDeadline` over formatted `deadline`.
+ */
+export function computeOpportunityDaysLeft(
+  opp: Opportunity,
+  nowMs: number = Date.now()
+): number {
+  const cutoffMs =
+    parseOpportunityCutoffMs(opp.registrationDeadline) ??
+    parseOpportunityCutoffMs(opp.deadline);
+  if (cutoffMs === null) return opp.daysLeft ?? 0;
+  if (cutoffMs <= nowMs) return 0;
+  return Math.ceil((cutoffMs - nowMs) / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Checks whether an opportunity is concluded/expired by explicit status or past deadline/end time.
  */
 export function isOpportunityExpired(opp: Opportunity, nowMs: number = Date.now()): boolean {
   if (
@@ -66,16 +113,23 @@ export function isOpportunityExpired(opp: Opportunity, nowMs: number = Date.now(
     return true;
   }
 
+  // Ongoing events remain active ONLY while their eventEnd (or deadline) is still in the future
   if (opp.eventStatus === 'Ongoing') {
+    const ongoingEndMs =
+      parseOpportunityCutoffMs(opp.eventEnd) ??
+      parseOpportunityCutoffMs(opp.registrationDeadline) ??
+      parseOpportunityCutoffMs(opp.deadline);
+    if (ongoingEndMs !== null && ongoingEndMs < nowMs) {
+      return true;
+    }
     return false;
   }
 
-  const candidateDate = opp.deadline || (opp as any).registrationDeadline;
-  if (candidateDate && /\b\d{4}\b/.test(candidateDate)) {
-    const parsedMs = new Date(candidateDate).getTime();
-    if (!Number.isNaN(parsedMs) && parsedMs < nowMs) {
-      return true;
-    }
+  const cutoffMs =
+    parseOpportunityCutoffMs(opp.registrationDeadline) ??
+    parseOpportunityCutoffMs(opp.deadline);
+  if (cutoffMs !== null && cutoffMs < nowMs) {
+    return true;
   }
 
   return false;
@@ -119,10 +173,8 @@ export function getOpportunityDedupeKeys(opp: Opportunity): string[] {
 
 function normalizeOpportunityTimestamps(opp: Opportunity, nowMs: number): Opportunity {
   const isExpired = isOpportunityExpired(opp, nowMs);
-  const parsedDeadline = opp.deadline ? new Date(opp.deadline).getTime() : NaN;
-  const computedDaysLeft = !Number.isNaN(parsedDeadline)
-    ? Math.max(0, Math.ceil((parsedDeadline - nowMs) / (1000 * 60 * 60 * 24)))
-    : opp.daysLeft ?? 0;
+  const endMs = parseOpportunityCutoffMs(opp.eventEnd);
+  const computedDaysLeft = isExpired ? 0 : computeOpportunityDaysLeft(opp, nowMs);
 
   let resolvedEventStatus: EventStatus | undefined = opp.eventStatus;
   if (
@@ -130,12 +182,12 @@ function normalizeOpportunityTimestamps(opp: Opportunity, nowMs: number): Opport
     resolvedEventStatus !== 'Completed' &&
     resolvedEventStatus !== 'Cancelled'
   ) {
-    resolvedEventStatus = 'Expired';
+    resolvedEventStatus = endMs !== null && endMs < nowMs ? 'Completed' : 'Expired';
   }
 
   return {
     ...opp,
-    daysLeft: isExpired ? 0 : computedDaysLeft,
+    daysLeft: computedDaysLeft,
     eventStatus: resolvedEventStatus,
   };
 }

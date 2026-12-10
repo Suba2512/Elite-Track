@@ -161,6 +161,7 @@ export interface Opportunity {
   officialEventUrl?: string;
   sourceListingUrl?: string;
   registrationOpenDate?: string | null;
+  registrationDeadline?: string | null;
   isRegistrationUrlValid?: boolean;
   linkVerifiedAt?: string | null;
   eventStart?: string;
