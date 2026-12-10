@@ -7,7 +7,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function runMigrations(): void {
-  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const localSchemaPath = path.resolve(__dirname, 'schema.sql');
+  const fallbackSchemaPath = path.resolve(__dirname, '../../src/db/schema.sql');
+  const schemaPath = fs.existsSync(localSchemaPath) ? localSchemaPath : fallbackSchemaPath;
   const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
 
   console.log('[Migration] Running database migrations on SQLite...');

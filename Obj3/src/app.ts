@@ -1,6 +1,7 @@
 import express, { Request } from 'express';
 import cors from 'cors';
 import { ENV } from './config/env.js';
+import { queryOne } from './db/database.js';
 import { authMiddleware, TokenVerifier } from './middleware/authMiddleware.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/requestLogger.js';
@@ -89,14 +90,25 @@ export function createApp(options: AppSecurityOptions = {}) {
   const apiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120, keyPrefix: 'api' });
   const sensitiveRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 30, keyPrefix: 'sensitive' });
 
-  // Public health check endpoint
+  // Public health check endpoint (verifies database readiness cleanly)
   application.get('/api/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      service: 'Elite Track Discovery & Distribution Backend (Obj3)',
-      timestamp: new Date().toISOString(),
-      uptimeSeconds: Math.round(process.uptime()),
-    });
+    try {
+      queryOne('SELECT 1 AS ok');
+      res.json({
+        status: 'ok',
+        database: 'connected',
+        service: 'Elite Track Discovery & Distribution Backend (Obj3)',
+        timestamp: new Date().toISOString(),
+        uptimeSeconds: Math.round(process.uptime()),
+      });
+    } catch {
+      res.status(503).json({
+        status: 'degraded',
+        database: 'unavailable',
+        service: 'Elite Track Discovery & Distribution Backend (Obj3)',
+        timestamp: new Date().toISOString(),
+      });
+    }
   });
 
   // Root landing handler

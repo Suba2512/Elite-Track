@@ -1,0 +1,13 @@
+node_modules/
+.git/
+.env
+.env.*
+!.env.example
+dist/
+dev-dist/
+Obj3/dist/
+Obj3/data/*.db
+Obj3/data/*.db-wal
+Obj3/data/*.db-shm
+*.db
+*.log

@@ -980,6 +980,11 @@ async function runSecurityTests() {
         );
       }
 
+      // Public /api/health reports database connection state
+      const healthRes = await dispatchApp(isolatedApp, { path: '/api/health' });
+      assert.strictEqual(healthRes.status, 200);
+      assert.strictEqual(healthRes.json().database, 'connected');
+
       // Find an IT/AI&DS student in SQLite to prove HOD cross-dept detail lookup is 403
       const nonCse = queryOne<{ id: string }>(
         "SELECT id FROM students WHERE LOWER(department) NOT LIKE '%cse%' AND LOWER(department) NOT LIKE '%computer science%' LIMIT 1"
