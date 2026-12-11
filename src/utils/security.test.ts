@@ -379,3 +379,36 @@ test('Ganesh Sir Elite Squad Overview, Dean clean display, and universal profile
   assert.equal(migSql.includes("('deanrd@nec.edu.in', 'faculty', '', 'Dean')"), true);
   assert.equal(rbSql.includes("DELETE FROM public.approved_users WHERE LOWER(email) = 'ganesh@uniqshift.com';"), true);
 });
+
+test('Production seed and contest safeguards reject demo records', () => {
+  const seedSrc = fs.readFileSync(path.join(REPO_ROOT, 'Obj3/src/db/seed.ts'), 'utf8');
+  assert.equal(seedSrc.includes('includeDemoData'), true);
+  assert.equal(seedSrc.includes('includeDemoData !== false'), true);
+
+  const serverSrc = fs.readFileSync(path.join(REPO_ROOT, 'Obj3/src/server.ts'), 'utf8');
+  assert.equal(serverSrc.includes("runSeeds({ includeDemoData: false })"), true);
+
+  const contestSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/contestSyncService.ts'), 'utf8');
+  assert.equal(contestSrc.includes('export function generateRecurringContests'), false);
+  assert.equal(contestSrc.includes('Never synthesize recurring contests'), true);
+  assert.equal(contestSrc.includes('return []'), true);
+
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
+  assert.equal(appSrc.includes('isAdminSession && import.meta.env.DEV'), true);
+  assert.equal(appSrc.includes("if (import.meta.env.PROD)"), true);
+});
+
+test('Production deployment has CSP, TLS, internal backend exposure, and backup tooling', () => {
+  const nginxSrc = fs.readFileSync(path.join(REPO_ROOT, 'nginx/default.conf'), 'utf8');
+  assert.equal(nginxSrc.includes("listen 443 ssl"), true);
+  assert.equal(nginxSrc.includes("Strict-Transport-Security"), true);
+  assert.equal(nginxSrc.includes("Content-Security-Policy"), true);
+
+  const composeSrc = fs.readFileSync(path.join(REPO_ROOT, 'docker-compose.yml'), 'utf8');
+  assert.equal(composeSrc.includes('expose:'), true);
+  assert.equal(composeSrc.includes('- "5000:5000"'), false);
+  assert.equal(composeSrc.includes('./nginx/certs:/etc/nginx/certs:ro'), true);
+
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'scripts/backup-sqlite.ps1')), true);
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'scripts/generate-self-signed-tls.ps1')), true);
+});

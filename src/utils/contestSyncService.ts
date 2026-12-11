@@ -34,7 +34,7 @@ export function getInstantContestsSnapshot(): PersistentContest[] {
       }
     }
   }
-  return generateRecurringContests();
+  return [];
 }
 
 /**
@@ -181,17 +181,8 @@ export async function fetchLiveContestsFromAPIs(): Promise<PersistentContest[]> 
 
   await Promise.allSettled([cfPromise, lcPromise, ccPromise]);
 
-  // 4. Merge universal recurring weekly schedules for LeetCode (Sundays 8:00 AM IST & alternate Sat 8:00 PM IST)
-  // and CodeChef Starters (Wednesdays 8:00 PM IST) for December 2026 and surrounding months
-  const recurringContests = generateRecurringContests();
+  // Never synthesize recurring contests. Only official API responses are live data.
   const contestMap = new Map<string, PersistentContest>();
-
-  // Add recurring standard rounds first
-  for (const rc of recurringContests) {
-    contestMap.set(rc.id, rc);
-  }
-
-  // Overlay with live API entries
   for (const c of contests) {
     contestMap.set(c.id, c);
   }
@@ -205,91 +196,6 @@ export async function fetchLiveContestsFromAPIs(): Promise<PersistentContest[]> 
  * - LeetCode Biweekly: Alternate Saturdays 08:00 PM - 09:30 PM IST (14:30 - 16:00 UTC)
  * - CodeChef Starters: Wednesdays 08:00 PM - 10:00 PM IST (14:30 - 16:30 UTC)
  */
-export function generateRecurringContests(): PersistentContest[] {
-  const recurring: PersistentContest[] = [];
-  const now = new Date();
-
-  // Dynamically generate across a rolling 7-month window (-1 month to +5 months relative to current date)
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth();
-  const monthTargets: { year: number; month: number }[] = [];
-  for (let offset = -1; offset <= 5; offset++) {
-    const d = new Date(currentYear, currentMonth + offset, 1);
-    monthTargets.push({ year: d.getFullYear(), month: d.getMonth() });
-  }
-
-  let weeklyIndex = 425;
-  let biweeklyIndex = 145;
-  let starterIndex = 162;
-
-  for (const { year, month } of monthTargets) {
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    for (let day = 1; day <= daysInMonth; day++) {
-      const d = new Date(Date.UTC(year, month, day));
-      const dayOfWeek = d.getUTCDay(); // 0 is Sunday, 3 is Wednesday, 6 is Saturday
-
-      // LeetCode Weekly Contest (Sunday 02:30 UTC = 08:00 AM IST)
-      if (dayOfWeek === 0) {
-        weeklyIndex++;
-        const start = new Date(Date.UTC(year, month, day, 2, 30, 0));
-        const end = new Date(Date.UTC(year, month, day, 4, 0, 0));
-        recurring.push({
-          id: `lc-weekly-${weeklyIndex}`,
-          externalId: `weekly-contest-${weeklyIndex}`,
-          platform: 'LeetCode',
-          title: `LeetCode Weekly Contest ${weeklyIndex}`,
-          url: `https://leetcode.com/contest/weekly-contest-${weeklyIndex}`,
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          durationMinutes: 90,
-          status: determineContestStatus(start.toISOString(), end.toISOString()),
-          lastSyncedAt: now.toISOString(),
-        });
-      }
-
-      // CodeChef Starters (Wednesday 14:30 UTC = 08:00 PM IST)
-      if (dayOfWeek === 3) {
-        starterIndex++;
-        const start = new Date(Date.UTC(year, month, day, 14, 30, 0));
-        const end = new Date(Date.UTC(year, month, day, 16, 30, 0));
-        recurring.push({
-          id: `cc-starters-${starterIndex}`,
-          externalId: `START${starterIndex}`,
-          platform: 'CodeChef',
-          title: `CodeChef Starters ${starterIndex} (Div. 2, 3, 4)`,
-          url: `https://www.codechef.com/START${starterIndex}`,
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          durationMinutes: 120,
-          status: determineContestStatus(start.toISOString(), end.toISOString()),
-          lastSyncedAt: now.toISOString(),
-        });
-      }
-
-      // LeetCode Biweekly Contest (Alternate Saturdays 14:30 UTC = 08:00 PM IST)
-      if (dayOfWeek === 6 && (day % 2 === 0 || day <= 7)) {
-        biweeklyIndex++;
-        const start = new Date(Date.UTC(year, month, day, 14, 30, 0));
-        const end = new Date(Date.UTC(year, month, day, 16, 0, 0));
-        recurring.push({
-          id: `lc-biweekly-${biweeklyIndex}`,
-          externalId: `biweekly-contest-${biweeklyIndex}`,
-          platform: 'LeetCode',
-          title: `LeetCode Biweekly Contest ${biweeklyIndex}`,
-          url: `https://leetcode.com/contest/biweekly-contest-${biweeklyIndex}`,
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          durationMinutes: 90,
-          status: determineContestStatus(start.toISOString(), end.toISOString()),
-          lastSyncedAt: now.toISOString(),
-        });
-      }
-    }
-  }
-
-  return recurring;
-}
-
 /**
  * Synchronizes contests into Supabase `public.contests` if configured,
  * otherwise merges and updates in localStorage.

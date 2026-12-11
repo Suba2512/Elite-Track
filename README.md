@@ -1,20 +1,41 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Elite Track
 
-# Run and deploy your AI Studio app
+Elite Track is an institutional placement-preparation and student performance platform built with React, Vite, Express, SQLite/Obj3, and Supabase.
 
-This contains everything you need to run your app locally.
+## Local development
 
-View your app in AI Studio: https://ai.studio/apps/ddc260c6-50d4-46d2-8911-4903d2776d5d
+Prerequisites:
+- Node.js 24
+- A configured Supabase project for authenticated production-like flows
 
-## Run Locally
+```powershell
+npm ci
+Copy-Item .env.example .env
+npm run dev
+npm run backend
+```
 
-**Prerequisites:**  Node.js
+Run verification:
 
+```powershell
+npm run lint
+npm test
+npm run build
+npm run build:backend
+```
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Production containers
+
+Place real `tls.crt` and `tls.key` files in `nginx/certs`, then configure `.env` and run:
+
+```powershell
+docker compose up -d --build
+```
+
+The backend is internal to the Docker network. Nginx exposes HTTP and HTTPS. HTTP redirects to HTTPS.
+
+Create an SQLite backup:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\backup-sqlite.ps1
+```

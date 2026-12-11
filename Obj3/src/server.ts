@@ -13,7 +13,7 @@ async function bootstrap() {
   try {
     // 1. Initialize SQLite schema/seeds & hydrate authoritative records from Supabase PostgreSQL
     runMigrations();
-    runSeeds();
+    runSeeds({ includeDemoData: false });
     await SupabaseSyncService.hydrateFromSupabase();
 
     // 2. Start background discovery and reminder scheduler

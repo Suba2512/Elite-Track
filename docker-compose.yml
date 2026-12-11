@@ -13,8 +13,13 @@ services:
       DATABASE_PATH: /app/Obj3/data/elitetrack.db
     volumes:
       - obj3_data:/app/Obj3/data
-    ports:
-      - "5000:5000"
+    expose:
+      - "5000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   frontend:
     build:
@@ -31,6 +36,14 @@ services:
         condition: service_healthy
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/certs:/etc/nginx/certs:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 volumes:
   obj3_data:

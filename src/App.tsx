@@ -105,11 +105,6 @@ import { loadUnifiedOpportunities } from './utils/opportunitySync';
 import { syncContests, scheduleContestReminder, getInstantContestsSnapshot } from './utils/contestSyncService';
 import { fetchAssessmentBundle } from './utils/assessmentService';
 import {
-  INITIAL_STUDENTS,
-  INITIAL_COMMANDS,
-  INITIAL_NOTIFICATIONS,
-} from './data/seedData';
-import {
   LiquidOfflineBanner,
   LiquidLoadingOverlay,
 } from './components/common/LiquidNetworkAndLoading';
@@ -392,23 +387,16 @@ export default function App() {
             setCurrentStudent(studentProfile);
             setStudents([studentProfile]);
           } else {
-            // In Admin preview mode or offline mode: prefer real DB student if available, else sample preview student
-            if (isSupabaseConfigured) {
-              const realStudents = await fetchAllStudents(department);
-              studentProfile = realStudents[0] || INITIAL_STUDENTS[0];
-            } else {
-              studentProfile = INITIAL_STUDENTS[0];
-            }
-            setCurrentStudent(studentProfile);
-            setStudents([studentProfile]);
+            setCurrentStudent(createBlankStudentRecord('preview-user', 'preview@nec.edu.in', 'Preview User'));
+            setStudents([]);
           }
         } else if (userRole === 'faculty' || userRole === 'hod') {
           const deptStudents = await fetchAllStudents(department);
           // When Supabase is configured, always show real registered students (no fake prefilled data)
-          setStudents(isSupabaseConfigured ? deptStudents : (deptStudents.length > 0 ? deptStudents : INITIAL_STUDENTS));
+          setStudents(deptStudents);
         } else if (userRole === 'principal') {
           const allStudents = await fetchAllStudents();
-          setStudents(isSupabaseConfigured ? allStudents : (allStudents.length > 0 ? allStudents : INITIAL_STUDENTS));
+          setStudents(allStudents);
         } else if (userRole === 'super_admin') {
           // SuperAdminWorkspace fetches its dedicated /api/admin/* directory & analytics directly
           setStudents([]);
@@ -418,7 +406,7 @@ export default function App() {
       const commandsPromise = (async () => {
         const liveCmds = await fetchLiveCommands(userRole === 'student' && !isPreviewSession ? userId : undefined, department);
         // When Supabase is configured, show real directives (empty until faculty issues one)
-        setCommands(isSupabaseConfigured ? liveCmds : (liveCmds.length > 0 ? liveCmds : INITIAL_COMMANDS));
+        setCommands(liveCmds);
       })();
 
       const oppsPromise = (async () => {
@@ -445,8 +433,6 @@ export default function App() {
         if (userId && !isPreviewSession) {
           const liveNotifs = await fetchLiveNotifications(userId);
           setNotifications(liveNotifs);
-        } else if (!isSupabaseConfigured) {
-          setNotifications(INITIAL_NOTIFICATIONS);
         } else {
           setNotifications([]);
         }
@@ -496,6 +482,10 @@ export default function App() {
     targetEmail?: string
   ) => {
     setIsRoleSwitcherOpen(false);
+    if (import.meta.env.PROD) {
+      triggerToast('error', 'Unavailable', 'Role preview is restricted to development environments.');
+      return;
+    }
     if (isSupabaseConfigured && !verifiedAdminUserRef.current) {
       triggerToast('error', 'Unauthorized', 'Super Admin database verification is required to switch preview roles.');
       return;
@@ -1038,7 +1028,7 @@ export default function App() {
               />
 
               {/* Role Switcher Popover & User Identity Chip (Strictly Admin Gated) */}
-              {isAdminSession ? (
+              {isAdminSession && import.meta.env.DEV ? (
                 <div className="relative">
                   <div className="flex items-center gap-1 rounded-xl bg-black/60 border border-amber-500/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] pr-1.5">
                     <button

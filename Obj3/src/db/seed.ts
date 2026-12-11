@@ -1,6 +1,7 @@
 import { execute, queryOne } from './database.js';
 
-export function runSeeds(): void {
+export function runSeeds(options: { includeDemoData?: boolean } = {}): void {
+  const includeDemoData = options.includeDemoData !== false;
   console.log('[Seed] Seeding default opportunity sources...');
 
   const sources = [
@@ -65,6 +66,12 @@ export function runSeeds(): void {
         [s.id, s.name, s.source_type, s.base_url, s.enabled, s.integration_status, now, now]
       );
     }
+  }
+
+  if (!includeDemoData) {
+    console.log('[Seed] Demo identity, student, and opportunity seeding disabled.');
+    console.log('[Seed] Database initialization completed with operational sources only.');
+    return;
   }
 
   console.log('[Seed] Seeding mentor Dr. R. Ganesh...');

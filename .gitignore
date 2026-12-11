@@ -37,6 +37,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# TLS certificates and runtime backups
+nginx/certs/tls.crt
+nginx/certs/tls.key
+backups/
+
 # Editor & OS files
 .vscode/
 .idea/
