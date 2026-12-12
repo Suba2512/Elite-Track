@@ -20,6 +20,7 @@ import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
 import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
 import { BrandLogo } from '../common/BrandLogo';
+import { UserAvatar } from '../common/UserAvatar';
 import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
 import {
   DepartmentFacultyMentor,
@@ -271,7 +272,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
               Department Performance Summary
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Real-time synchronization for {department}. Statistics reflect actual accepted problems across LeetCode, Codeforces, and CodeChef verified profiles.
+              LeetCode and Codeforces metrics sync automatically for {department}. CodeChef counts are entered under Other Platforms, remain unverified, and are excluded from rankings.
             </p>
 
             {deptStudents.length === 0 ? (
@@ -506,10 +507,10 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
           <div className="max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0E2033] rounded-3xl p-6 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5 animate-in fade-in-50">
             <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
-                <img
+                <UserAvatar
+                  name={selectedStudent.name}
                   src={selectedStudent.avatarUrl}
-                  alt={selectedStudent.name}
-                  className="w-12 h-12 rounded-full border-2 border-slate-300 dark:border-slate-700 object-cover"
+                  className="w-12 h-12 border-2 border-slate-300 dark:border-slate-700"
                 />
                 <div>
                   <h3 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white">

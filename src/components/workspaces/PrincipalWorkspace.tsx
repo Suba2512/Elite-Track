@@ -53,6 +53,7 @@ import { AssessmentManagementSuite } from '../assessments/AssessmentManagementSu
 
 interface PrincipalWorkspaceProps {
   principalName: string;
+  executiveTitle?: string;
   students: StudentRecord[];
   commands: MentorCommand[];
   opportunities: Opportunity[];
@@ -74,6 +75,7 @@ interface PrincipalWorkspaceProps {
 
 export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
   principalName,
+  executiveTitle = 'Principal',
   students,
   commands,
   opportunities,
@@ -183,7 +185,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
         title: cmdTitle.trim(),
         description: cmdDesc.trim(),
         dueDate: cmdDueDate ? new Date(cmdDueDate).toISOString() : new Date(Date.now() + 7 * 86400000).toISOString(),
-        assignedBy: `${principalName} (Principal)`,
+        assignedBy: `${principalName} (${executiveTitle})`,
         targetType: cmdTargetStudent ? 'individual' : cmdTargetDept === 'All' ? 'all' : 'department',
         targetDepartment: cmdTargetDept === 'All' ? undefined : cmdTargetDept,
         targetStudentId: cmdTargetStudent || undefined,
@@ -227,7 +229,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           title: `[Mandatory Executive Challenge] ${mandateTargetOpp.title}`,
           description: `${mandateInstructions || 'Official Placement Preparation Directive'}\n\nPortal: ${mandateTargetOpp.source}\nRegistration: ${mandateTargetOpp.registrationUrl}\nEligibility: ${mandateTargetOpp.eligibility}`,
           dueDate: mandateDueDate || mandateTargetOpp.deadline || new Date(Date.now() + 7 * 86400000).toISOString(),
-          assignedBy: `${principalName} (Principal)`,
+          assignedBy: `${principalName} (${executiveTitle})`,
           targetType: mandateDept === 'All' ? 'all' : 'department',
           targetDepartment: mandateDept === 'All' ? undefined : mandateDept,
         });
@@ -251,7 +253,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0A0A0E] text-amber-400 border border-amber-500/30">
-              Institutional Governance · Office of the Principal
+              Institutional Governance · Office of the {executiveTitle}
             </span>
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">National Engineering College</span>
@@ -272,7 +274,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
             )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Principal: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
+            {executiveTitle}: <strong className="text-slate-900 dark:text-white">{principalName}</strong> · Consolidated oversight across CSE, IT, and AI&DS departments.
           </p>
         </div>
 
@@ -704,7 +706,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
               </div>
               <p className="text-3xl font-bold font-mono text-emerald-700 dark:text-emerald-400">{totalPlacementReady}</p>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Students who have solved 300+ verified coding problems across LeetCode, CodeChef, and Codeforces.
+                Students who have solved 300+ verified coding problems across LeetCode and Codeforces.
               </p>
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
                 Recommended for Microsoft, Zoho, TCS Digital, and tier-1 product campus drives.
@@ -751,7 +753,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                 Institutional Placement Directives & Milestones
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Directives issued by Principal, HODs, and Faculty across CSE, IT, and AI&DS.
+                Directives issued by the {executiveTitle}, HODs, and Faculty across CSE, IT, and AI&DS.
               </p>
             </div>
             <button
@@ -863,7 +865,7 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
                             setMandateTargetOpp(opp);
                             setMandateDueDate(opp.deadline || '');
                             setMandateInstructions(
-                              `Executive placement challenge mandated by ${principalName} (Principal).\nRegistration link: ${opp.registrationUrl}`
+                              `Executive placement challenge mandated by ${principalName} (${executiveTitle}).\nRegistration link: ${opp.registrationUrl}`
                             );
                           }}
                           className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition-all shadow-sm cursor-pointer"

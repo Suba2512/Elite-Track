@@ -2,14 +2,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { verifyUserEmail } from './supabaseClient.js';
 import { calculateStudentOverallScore, computeLeaderboard } from './leaderboardLogic.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
-test('verifyUserEmail never trusts caller-supplied privileged role', async () => {
-  const res = await verifyUserEmail('student123@nec.edu.in');
-  assert.equal(res.role, 'student');
+test('Google identity access resolves through the server-managed approved roster', () => {
+  const client = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/supabaseClient.ts'), 'utf8');
+  const migration = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase/migrations/20261211_approved_google_access.sql'),
+    'utf8'
+  );
+  assert.equal(client.includes("supabase.rpc('resolve_current_user_identity')"), true);
+  assert.equal(client.includes('INSTITUTIONAL_ALLOWLIST'), false);
+  assert.equal(migration.includes("NEW.raw_app_meta_data->>'provider' = 'google'"), true);
+  assert.equal(migration.includes('auth_user.app_metadata'), false);
+  assert.equal(migration.includes('approved_roster_access_gate'), true);
+  assert.equal(migration.includes("'25205003@nec.edu.in'"), true);
+  assert.equal(migration.includes("display_title = 'Dean'"), true);
+  assert.equal(migration.includes("display_title = 'Elite Squad Overview'"), true);
+});
+
+test('Unauthenticated landing page offers only Google sign-in', () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'src/components/auth/NoCtrlVLoginScene.tsx'), 'utf8');
+  assert.equal(src.includes('Continue with College Google Account'), true);
+  assert.equal(src.includes('Forgot password?'), false);
+  assert.equal(src.includes('Institutional Email'), false);
+  assert.equal(src.includes('First-time student?'), false);
+});
+
+test('New student profiles collect a department instead of silently assigning CSE', () => {
+  const dataService = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/supabaseDataService.ts'), 'utf8');
+  const onboarding = fs.readFileSync(path.join(REPO_ROOT, 'src/components/AuthAndOnboarding.tsx'), 'utf8');
+  const onboardingScene = fs.readFileSync(path.join(REPO_ROOT, 'src/components/auth/BookOnboardingScene.tsx'), 'utf8');
+  assert.equal(dataService.includes("department: ''"), true);
+  assert.equal(onboarding.includes("setOnboardingError('Please select your academic department before finishing setup.')"), true);
+  assert.equal(onboardingScene.includes('<option value="">Select your academic department</option>'), true);
 });
 
 test('AuthAndOnboarding removes unauthenticated Super Admin password fallback bypass', () => {
@@ -309,7 +336,8 @@ test('Quality & UX upgrades: dynamic Excel weekly data, live HOD faculty lookup,
 
   const heatmapSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/common/CodingActivityHeatmap.tsx'), 'utf8');
   assert.equal(heatmapSrc.includes('Live Calendar Sync'), true);
-  assert.equal(heatmapSrc.includes('Estimated Offline Pattern (Sync profile for daily logs)'), true);
+  assert.equal(heatmapSrc.includes('No Daily Data Yet'), true);
+  assert.equal(heatmapSrc.includes('Estimated Offline Pattern'), false);
 
   const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
   assert.equal(appSrc.includes('markAllNotificationsReadInDb(loadedUserIdRef.current)'), true);
@@ -355,9 +383,8 @@ test('Assessments permission split: Faculty only writes, HOD sees all department
 
 test('Ganesh Sir Elite Squad Overview, Dean clean display, and universal profile edit persistence work cleanly', () => {
   const supaClientSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/supabaseClient.ts'), 'utf8');
-  assert.equal(supaClientSrc.includes("'ganesh@uniqshift.com'"), true);
-  assert.equal(supaClientSrc.includes("department: 'Elite Squad Overview'"), true);
-  assert.equal(supaClientSrc.includes("designation: 'Dean'"), true);
+  assert.equal(supaClientSrc.includes("'ganesh@uniqshift.com'"), false);
+  assert.equal(supaClientSrc.includes("'deanrd@nec.edu.in'"), false);
 
   const hodSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/workspaces/HodWorkspace.tsx'), 'utf8');
   assert.equal(hodSrc.includes("'Elite Squad Overview'"), true);
@@ -365,9 +392,10 @@ test('Ganesh Sir Elite Squad Overview, Dean clean display, and universal profile
 
   const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
   assert.equal(appSrc.includes('updateOwnProfileDisplay(loadedUserIdRef.current'), true);
+  assert.equal(appSrc.includes('readOnly={isSystemDesignationLocked}'), true);
 
   const migSql = fs.readFileSync(
-    path.join(REPO_ROOT, 'supabase/migrations/20261210_ganesh_placement_oversight.sql'),
+    path.join(REPO_ROOT, 'supabase/migrations/20261211_approved_google_access.sql'),
     'utf8'
   );
   const rbSql = fs.readFileSync(
@@ -375,9 +403,25 @@ test('Ganesh Sir Elite Squad Overview, Dean clean display, and universal profile
     'utf8'
   );
   assert.equal(migSql.includes("'ganesh@uniqshift.com'"), true);
-  assert.equal(migSql.includes("'elitesquadoverview'"), true);
-  assert.equal(migSql.includes("('deanrd@nec.edu.in', 'faculty', '', 'Dean')"), true);
+  assert.equal(migSql.includes("display_title = 'Elite Squad Overview'"), true);
+  assert.equal(migSql.includes("role = 'principal'"), true);
+  assert.equal(migSql.includes("display_title = 'Dean'"), true);
   assert.equal(rbSql.includes("DELETE FROM public.approved_users WHERE LOWER(email) = 'ganesh@uniqshift.com';"), true);
+});
+
+test('Avatar and coding-profile link-date migration keeps writes owner-scoped and preserves existing data', () => {
+  const migration = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase/migrations/20261211_profile_avatars_and_link_dates.sql'),
+    'utf8'
+  );
+  const migrationCode = migration.replace(/--.*$/gm, '');
+  assert.equal(/DROP\s+TABLE/i.test(migrationCode), false);
+  assert.equal(migration.includes('COALESCE(created_at, NOW())'), true);
+  assert.equal(migration.includes('BEFORE INSERT OR UPDATE OF handle_or_url'), true);
+  assert.equal(migration.includes('Profile link date is controlled by the database'), true);
+  assert.equal(migration.includes("'user-avatars'"), true);
+  assert.equal(migration.includes("(storage.foldername(name))[1] = auth.uid()::TEXT"), true);
+  assert.equal(migration.includes('file_size_limit'), true);
 });
 
 test('Production seed and contest safeguards reject demo records', () => {

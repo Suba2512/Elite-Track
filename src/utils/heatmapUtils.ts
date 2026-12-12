@@ -48,6 +48,13 @@ const MONTH_LONG = [
   'December',
 ];
 
+const LINKED_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
 }
@@ -100,17 +107,30 @@ export function getHeatmapPeriodOptions(referenceDate: Date = new Date()): Heatm
 
 /**
  * Resolves per-day LeetCode & Codeforces solve counts for a student.
- * Uses real synced calendars first; falls back deterministically from platform totals when offline/unlinked.
+ * Uses only real daily activity and ignores history from before each linked profile date.
  */
 export function resolveStudentDailyMap(
   student: StudentRecord,
   liveOverrides?: Record<string, DailySolveEntry>,
-  referenceDate: Date = new Date()
+  syncedPlatforms: { leetcode: boolean; codeforces: boolean } = { leetcode: false, codeforces: false }
 ): { entries: Record<string, DailySolveEntry>; isLiveSynced: boolean } {
   const entries: Record<string, DailySolveEntry> = {};
+  const platforms = student.platforms || [];
+  const leetcodeProfile = platforms.find((profile) => profile.platform.toLowerCase() === 'leetcode');
+  const codeforcesProfile = platforms.find((profile) => profile.platform.toLowerCase() === 'codeforces');
+
+  const linkedDateFor = (linkedAt?: string) => {
+    if (!linkedAt) return undefined;
+    const linkedTime = new Date(linkedAt);
+    return Number.isNaN(linkedTime.getTime()) ? undefined : LINKED_DATE_FORMATTER.format(linkedTime);
+  };
+  const linkedDates = {
+    leetcode: linkedDateFor(leetcodeProfile?.linkedAt),
+    codeforces: linkedDateFor(codeforcesProfile?.linkedAt),
+  };
 
   const mergeEntry = (date: string, lc: number, cf: number) => {
-    if (!date) return;
+    if (!date || (lc <= 0 && cf <= 0)) return;
     if (!entries[date]) {
       entries[date] = { date, leetcode: 0, codeforces: 0 };
     }
@@ -120,79 +140,53 @@ export function resolveStudentDailyMap(
 
   if (student.dailySubmissions) {
     for (const item of Object.values(student.dailySubmissions)) {
-      mergeEntry(item.date, item.leetcode, item.codeforces);
+      mergeEntry(
+        item.date,
+        leetcodeProfile &&
+          !syncedPlatforms.leetcode &&
+          (!linkedDates.leetcode || item.date >= linkedDates.leetcode)
+          ? item.leetcode
+          : 0,
+        codeforcesProfile &&
+          !syncedPlatforms.codeforces &&
+          (!linkedDates.codeforces || item.date >= linkedDates.codeforces)
+          ? item.codeforces
+          : 0
+      );
     }
   }
 
-  for (const plat of student.platforms || []) {
+  for (const plat of platforms) {
     if (!plat.submissionCalendar) continue;
     const isLc = plat.platform.toLowerCase() === 'leetcode';
     const isCf = plat.platform.toLowerCase() === 'codeforces';
     if (!isLc && !isCf) continue;
+    if ((isLc && syncedPlatforms.leetcode) || (isCf && syncedPlatforms.codeforces)) continue;
 
     for (const [dateKey, count] of Object.entries(plat.submissionCalendar)) {
+      if (isLc && linkedDates.leetcode && dateKey < linkedDates.leetcode) continue;
+      if (isCf && linkedDates.codeforces && dateKey < linkedDates.codeforces) continue;
       mergeEntry(dateKey, isLc ? count : 0, isCf ? count : 0);
     }
   }
 
   if (liveOverrides) {
     for (const item of Object.values(liveOverrides)) {
-      mergeEntry(item.date, item.leetcode, item.codeforces);
+      mergeEntry(
+        item.date,
+        leetcodeProfile && (!linkedDates.leetcode || item.date >= linkedDates.leetcode) ? item.leetcode : 0,
+        codeforcesProfile && (!linkedDates.codeforces || item.date >= linkedDates.codeforces) ? item.codeforces : 0
+      );
     }
   }
 
-  if (Object.keys(entries).length > 0) {
-    return { entries, isLiveSynced: true };
-  }
-
-  // Deterministic baseline ONLY when live daily calendar has not been fetched yet and student has solved problems
-  const lcTotal = student.platforms.find((p) => p.platform.toLowerCase() === 'leetcode')?.solvedCount || 0;
-  const cfTotal = student.platforms.find((p) => p.platform.toLowerCase() === 'codeforces')?.solvedCount || 0;
-  if (lcTotal === 0 && cfTotal === 0) {
-    return { entries, isLiveSynced: false };
-  }
-
-  const seedStr = student.rollNo || student.id || 'student';
-  let seedHash = 0;
-  for (let i = 0; i < seedStr.length; i++) {
-    seedHash = (seedHash * 31 + seedStr.charCodeAt(i)) % 1000003;
-  }
-
-  // Distribute recent activity realistically across past 365 days respecting active streak
-  const streak = Math.max(0, student.streakDays || 0);
-  const lcTargetDays = Math.min(180, Math.max(streak, Math.round(lcTotal / 3)));
-  const cfTargetDays = Math.min(110, Math.max(Math.min(streak, 5), Math.round(cfTotal / 2)));
-
-  let lcRemaining = Math.min(lcTotal, 650);
-  let cfRemaining = Math.min(cfTotal, 320);
-
-  for (let daysAgo = 0; daysAgo < 365; daysAgo++) {
-    const dt = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate() - daysAgo);
-    const key = toDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
-    const noise = Math.abs(Math.sin(seedHash + daysAgo * 17.31) * 10000) % 1;
-
-    const withinStreak = daysAgo < streak;
-    const recencyWeight = daysAgo < 120 ? 0.52 : daysAgo < 240 ? 0.3 : 0.14;
-
-    let lcDay = 0;
-    if (lcRemaining > 0 && (withinStreak || noise < (lcTargetDays / 365) * (0.65 + recencyWeight))) {
-      lcDay = Math.min(lcRemaining, Math.max(1, Math.floor((noise * 5) + (withinStreak ? 2 : 1))));
-      lcRemaining -= lcDay;
-    }
-
-    let cfDay = 0;
-    const cfNoise = Math.abs(Math.cos(seedHash + daysAgo * 29.7) * 10000) % 1;
-    if (cfRemaining > 0 && cfNoise < (cfTargetDays / 365) * (0.55 + recencyWeight)) {
-      cfDay = Math.min(cfRemaining, Math.max(1, Math.floor(cfNoise * 4) + 1));
-      cfRemaining -= cfDay;
-    }
-
-    if (lcDay > 0 || cfDay > 0) {
-      entries[key] = { date: key, leetcode: lcDay, codeforces: cfDay };
-    }
-  }
-
-  return { entries, isLiveSynced: false };
+  return {
+    entries,
+    isLiveSynced:
+      syncedPlatforms.leetcode ||
+      syncedPlatforms.codeforces ||
+      Object.keys(entries).length > 0,
+  };
 }
 
 /**

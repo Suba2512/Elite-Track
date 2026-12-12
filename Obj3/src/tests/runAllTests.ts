@@ -67,19 +67,25 @@ async function runTestSuite() {
   await test('CodeChefAdapter: returns normalized Starters/Rated contests', async () => {
     const adapter = new CodeChefAdapter();
     const result = await adapter.fetchEvents();
-    assert(result.events.length > 0, 'Should return CodeChef contests');
+    assert(!result.isFallback, 'Must not convert an unavailable feed into unannounced official contests');
+    assert(result.status !== 'failed' || result.events.length === 0, 'Failed feeds must not return synthetic contests');
     const first = result.events[0];
-    assert.strictEqual(first.platform, 'CodeChef');
-    assert.strictEqual(first.category, 'Contest');
+    if (first) {
+      assert.strictEqual(first.platform, 'CodeChef');
+      assert.strictEqual(first.category, 'Contest');
+    }
   });
 
-  await test('LeetCodeAdapter: returns scheduled Weekly and Biweekly contests', async () => {
+  await test('LeetCodeAdapter: returns only officially listed contests', async () => {
     const adapter = new LeetCodeAdapter();
     const result = await adapter.fetchEvents();
-    assert(result.events.length > 0, 'Should return LeetCode contests');
+    assert(!result.isFallback, 'Must not convert an unavailable feed into unannounced official contests');
+    assert(result.status !== 'failed' || result.events.length === 0, 'Failed feeds must not return synthetic contests');
     const first = result.events[0];
-    assert.strictEqual(first.platform, 'LeetCode');
-    assert.strictEqual(first.contestRatingType, 'Rated');
+    if (first) {
+      assert.strictEqual(first.platform, 'LeetCode');
+      assert.strictEqual(first.contestRatingType, 'Rated');
+    }
   });
 
   await test('CodeGalattaAdapter: returns events without assuming all are rated', async () => {
@@ -884,10 +890,11 @@ async function runTestSuite() {
     }
   });
 
-  await test('TEST 17: LeetCode adapter produces future Weekly/Biweekly rounds', async () => {
+  await test('TEST 17: LeetCode adapter produces only officially listed rounds', async () => {
     const adapter = new LeetCodeAdapter();
     const res = await adapter.fetchEvents();
-    assert(res.events.length > 0, 'LeetCodeAdapter must return events');
+    assert(!res.isFallback, 'LeetCodeAdapter must not fabricate official contest records');
+    assert(res.status !== 'failed' || res.events.length === 0, 'Failed feeds must return no events');
     for (const ev of res.events) {
       assert(ev.sourceUrl.includes('leetcode.com/contest/'), `URL must be official LeetCode contest link: ${ev.sourceUrl}`);
       assert.strictEqual(ev.category, 'Contest');
@@ -895,10 +902,11 @@ async function runTestSuite() {
     }
   });
 
-  await test('TEST 18: CodeChef adapter produces upcoming Starters rounds', async () => {
+  await test('TEST 18: CodeChef adapter produces only officially listed rounds', async () => {
     const adapter = new CodeChefAdapter();
     const res = await adapter.fetchEvents();
-    assert(res.events.length > 0, 'CodeChefAdapter must return events');
+    assert(!res.isFallback, 'CodeChefAdapter must not fabricate official contest records');
+    assert(res.status !== 'failed' || res.events.length === 0, 'Failed feeds must return no events');
     for (const ev of res.events) {
       assert(ev.sourceUrl.includes('codechef.com/'), `URL must be official CodeChef link: ${ev.sourceUrl}`);
       assert.strictEqual(ev.category, 'Contest');

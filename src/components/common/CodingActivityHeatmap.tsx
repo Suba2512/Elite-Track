@@ -18,6 +18,58 @@ interface CodingActivityHeatmapProps {
   onDailyDataSynced?: (entries: Record<string, DailySolveEntry>) => void;
 }
 
+interface HeatmapCalendarCache {
+  entries: Record<string, DailySolveEntry>;
+  syncedPlatforms: { leetcode: boolean; codeforces: boolean };
+}
+
+function isDailySolveRecord(value: unknown): value is Record<string, DailySolveEntry> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.values(value).every(
+    (entry) =>
+      Boolean(entry) &&
+      typeof entry === 'object' &&
+      typeof (entry as DailySolveEntry).date === 'string' &&
+      typeof (entry as DailySolveEntry).leetcode === 'number' &&
+      typeof (entry as DailySolveEntry).codeforces === 'number'
+  );
+}
+
+function readHeatmapCache(key: string): HeatmapCalendarCache | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return undefined;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    const record = parsed as Record<string, unknown>;
+
+    if (isDailySolveRecord(record.entries)) {
+      const synced = record.syncedPlatforms as Record<string, unknown> | undefined;
+      return {
+        entries: record.entries,
+        syncedPlatforms: {
+          leetcode: synced?.leetcode === true,
+          codeforces: synced?.codeforces === true,
+        },
+      };
+    }
+
+    if (isDailySolveRecord(parsed)) {
+      return {
+        entries: parsed,
+        syncedPlatforms: {
+          leetcode: Object.values(parsed).some((entry) => entry.leetcode > 0),
+          codeforces: Object.values(parsed).some((entry) => entry.codeforces > 0),
+        },
+      };
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 const LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-[#E8D8C3]/55 dark:bg-[#1E222B] border-[#1F4959]/12 dark:border-white/5',
   1: 'bg-[#FDE68A] dark:bg-[#5C3A12] border-[#F59E0B]/40 dark:border-amber-700/60',
@@ -39,15 +91,23 @@ export const CodingActivityHeatmap: React.FC<CodingActivityHeatmapProps> = ({
   onDailyDataSynced,
 }) => {
   const [selectedPeriod, setSelectedPeriod] = useState<string>('current');
-  const [liveOverrides, setLiveOverrides] = useState<Record<string, DailySolveEntry> | undefined>(() => {
-    if (typeof window === 'undefined') return undefined;
-    try {
-      const cached = localStorage.getItem(`elite_track_heatmap_${student.id}`);
-      return cached ? JSON.parse(cached) : undefined;
-    } catch {
-      return undefined;
-    }
-  });
+  const calendarCacheKey = useMemo(() => {
+    const profiles = student.platforms || [];
+    const lc = profiles.find((profile) => profile.platform.toLowerCase() === 'leetcode');
+    const cf = profiles.find((profile) => profile.platform.toLowerCase() === 'codeforces');
+    const identity = [lc, cf]
+      .map((profile) =>
+        profile
+          ? `${profile.handle || ''}|${profile.url || ''}|${profile.linkedAt || ''}`
+          : ''
+      )
+      .join('|');
+    return `elite_track_heatmap_${student.id}_${encodeURIComponent(identity)}`;
+  }, [student.id, student.platforms]);
+  const [calendarCache, setCalendarCache] = useState<HeatmapCalendarCache | undefined>(() =>
+    readHeatmapCache(calendarCacheKey)
+  );
+  const liveOverrides = calendarCache?.entries;
   const [isSyncing, setIsSyncing] = useState(false);
   const [hoveredState, setHoveredState] = useState<{
     cell: HeatmapDayCell;
@@ -78,48 +138,72 @@ export const CodingActivityHeatmap: React.FC<CodingActivityHeatmapProps> = ({
     setIsSyncing(true);
     try {
       const { entries, lcSynced, cfSynced } = await fetchDailyActivityCalendar(lcHandle, cfHandle);
-      if ((lcSynced || cfSynced) && Object.keys(entries).length > 0) {
-        setLiveOverrides(entries);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(`elite_track_heatmap_${student.id}`, JSON.stringify(entries));
+      if (lcSynced || cfSynced) {
+        const existingCache = readHeatmapCache(calendarCacheKey);
+        const existingEntries = existingCache?.entries || {};
+        const mergedEntries: Record<string, DailySolveEntry> = {};
+        for (const [date, entry] of Object.entries(existingEntries)) {
+          const next = {
+            ...entry,
+            leetcode: lcSynced ? 0 : entry.leetcode,
+            codeforces: cfSynced ? 0 : entry.codeforces,
+          };
+          if (next.leetcode > 0 || next.codeforces > 0) mergedEntries[date] = next;
         }
-        onDailyDataSynced?.(entries);
+        for (const [date, entry] of Object.entries(entries)) {
+          const next = mergedEntries[date] || { date, leetcode: 0, codeforces: 0 };
+          if (lcSynced) next.leetcode = entry.leetcode;
+          if (cfSynced) next.codeforces = entry.codeforces;
+          if (next.leetcode > 0 || next.codeforces > 0) mergedEntries[date] = next;
+        }
+
+        const nextCache: HeatmapCalendarCache = {
+          entries: mergedEntries,
+          syncedPlatforms: {
+            leetcode: Boolean(existingCache?.syncedPlatforms.leetcode || lcSynced),
+            codeforces: Boolean(existingCache?.syncedPlatforms.codeforces || cfSynced),
+          },
+        };
+        setCalendarCache(nextCache);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(calendarCacheKey, JSON.stringify(nextCache));
+          } catch (error) {
+            console.warn('[CodingActivityHeatmap] Could not cache daily activity calendars:', error);
+          }
+        }
+        onDailyDataSynced?.(mergedEntries);
       }
-    } catch {
-      // Preserve existing fallback/cached map cleanly
+    } catch (error) {
+      console.warn('[CodingActivityHeatmap] Could not sync daily activity calendars:', error);
     } finally {
       setIsSyncing(false);
     }
   };
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem(`elite_track_heatmap_${student.id}`);
-        setLiveOverrides(cached ? JSON.parse(cached) : undefined);
-      } catch {
-        setLiveOverrides(undefined);
-      }
-    }
+    setCalendarCache(readHeatmapCache(calendarCacheKey));
     setHoveredState(null);
-  }, [student.id]);
+  }, [calendarCacheKey]);
 
   useEffect(() => {
     const hasHandle = Boolean(lcProfile?.handle || cfProfile?.handle);
-    const alreadyHasLive = Boolean(
-      liveOverrides ||
-        student.dailySubmissions ||
-        lcProfile?.submissionCalendar ||
-        cfProfile?.submissionCalendar
-    );
-    if (hasHandle && !alreadyHasLive) {
+    let cachedCalendar = false;
+    if (typeof window !== 'undefined') {
+      try {
+        cachedCalendar = localStorage.getItem(calendarCacheKey) !== null;
+      } catch {
+        cachedCalendar = false;
+      }
+    }
+    if (hasHandle && !cachedCalendar) {
       void handleSyncLiveCalendars();
     }
-  }, [student.id, lcProfile?.handle, cfProfile?.handle]);
+  }, [calendarCacheKey, lcProfile?.handle, cfProfile?.handle]);
 
   const { entries: dailyMap, isLiveSynced } = useMemo(
-    () => resolveStudentDailyMap(student, liveOverrides, referenceDate),
-    [student, liveOverrides, referenceDate]
+    () => resolveStudentDailyMap(student, liveOverrides, calendarCache?.syncedPlatforms),
+    [student, liveOverrides, calendarCache?.syncedPlatforms]
   );
 
   const rollingMonths = useMemo(
@@ -231,7 +315,7 @@ export const CodingActivityHeatmap: React.FC<CodingActivityHeatmapProps> = ({
               title={
                 isLiveSynced
                   ? 'Daily counts synced from LeetCode & Codeforces submission history'
-                  : 'Estimated offline pattern from linked platform totals · Click Sync to query live daily logs'
+                  : 'No real daily activity is available yet · Sync to query linked platform history'
               }
               className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                 isLiveSynced
@@ -243,7 +327,7 @@ export const CodingActivityHeatmap: React.FC<CodingActivityHeatmapProps> = ({
               <span>
                 {isLiveSynced
                   ? 'Live Calendar Sync'
-                  : 'Estimated Offline Pattern (Sync profile for daily logs)'}
+                  : 'No Daily Data Yet'}
               </span>
             </span>
           </div>

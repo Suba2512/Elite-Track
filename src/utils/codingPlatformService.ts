@@ -1,6 +1,6 @@
 /**
  * Real Coding Platform Synchronization Engine
- * Connects directly to LeetCode, Codeforces, GitHub, and CodeChef APIs.
+ * Connects to LeetCode, Codeforces, and GitHub APIs. CodeChef counts are manually entered as unverified.
  * Complies with ARCHITECTURE.md v3.3 Section 4.
  */
 
@@ -26,6 +26,7 @@ export interface PlatformSyncResult {
   rating?: number;
   rank?: string;
   submissionCalendar?: Record<string, number>;
+  submissionCalendarAvailable?: boolean;
   extra?: Record<string, any>;
   error?: string;
 }
@@ -95,6 +96,20 @@ export function extractHandle(platform: string, input: string): string {
   if (!trimmed) return '';
   trimmed = trimmed.replace(/^@+/, '');
 
+  if (platform === 'CodeChef') {
+    const isCodeChefUrl = /^https?:\/\//i.test(trimmed) || /^(?:www\.)?codechef\.com(?:\/|$)/i.test(trimmed);
+    if (!isCodeChefUrl) return trimmed;
+
+    try {
+      const url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+      if (!['codechef.com', 'www.codechef.com'].includes(url.hostname.toLowerCase())) return '';
+      const parts = url.pathname.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
+      return parts[0] === 'users' ? parts[1] || '' : '';
+    } catch {
+      return '';
+    }
+  }
+
   if (!trimmed.includes('/') && !trimmed.includes('.')) {
     return trimmed;
   }
@@ -112,12 +127,6 @@ export function extractHandle(platform: string, input: string): string {
     if (platform === 'Codeforces') {
       // https://codeforces.com/profile/username
       if (parts[0] === 'profile' && parts[1]) return parts[1];
-      return parts[0] || trimmed;
-    }
-
-    if (platform === 'CodeChef') {
-      // https://www.codechef.com/users/username
-      if (parts[0] === 'users' && parts[1]) return parts[1];
       return parts[0] || trimmed;
     }
 
@@ -155,11 +164,12 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
 
     // 2. Fetch user submissions to calculate unique solved problems & daily IST heatmap calendar
     const statusRes = await fetchWithTimeout(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=1000`);
-    const statusData = await statusRes.json();
+    const statusData = statusRes.ok ? await statusRes.json() : null;
 
     const uniqueSolved = new Set<string>();
     const dailyUniqueMap: Record<string, Set<string>> = {};
-    if (statusData.status === 'OK' && Array.isArray(statusData.result)) {
+    const submissionCalendarAvailable = statusData?.status === 'OK' && Array.isArray(statusData.result);
+    if (submissionCalendarAvailable) {
       statusData.result.forEach((sub: any) => {
         if (sub.verdict === 'OK' && sub.problem) {
           const probKey = `${sub.problem.contestId || ''}-${sub.problem.index || sub.problem.name}`;
@@ -188,6 +198,7 @@ export async function fetchCodeforcesData(handle: string): Promise<PlatformSyncR
       rating: userInfo.rating || 0,
       rank: userInfo.rank || 'unranked',
       submissionCalendar,
+      submissionCalendarAvailable,
       extra: {
         maxRating: userInfo.maxRating,
         maxRank: userInfo.maxRank,
@@ -216,12 +227,14 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
       const data = await res.json();
       if (typeof data.totalSolved === 'number') {
         let submissionCalendar = parseSubmissionCalendar(data.submissionCalendar);
-        if (Object.keys(submissionCalendar).length === 0) {
+        let submissionCalendarAvailable = data.submissionCalendar !== undefined && data.submissionCalendar !== null;
+        if (!submissionCalendarAvailable || Object.keys(submissionCalendar).length === 0) {
           try {
             const calRes = await fetch(`https://alfa-leetcode-api.onrender.com/${encodeURIComponent(handle)}/calendar`);
             if (calRes.ok) {
               const calData = await calRes.json();
               submissionCalendar = parseSubmissionCalendar(calData?.submissionCalendar || calData);
+              submissionCalendarAvailable = true;
             }
           } catch {
             // Optional calendar endpoint
@@ -236,6 +249,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
           hardSolved: data.hardSolved || 0,
           rank: data.ranking ? `#${data.ranking}` : undefined,
           submissionCalendar,
+          submissionCalendarAvailable,
           extra: {
             ranking: data.ranking,
             reputation: data.reputation,
@@ -254,6 +268,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
     if (res.ok) {
       const data = await res.json();
       if (data && (data.status === 'success' || typeof data.totalSolved === 'number')) {
+        const submissionCalendarAvailable = data.submissionCalendar !== undefined && data.submissionCalendar !== null;
         return {
           success: true,
           handle,
@@ -263,6 +278,7 @@ export async function fetchLeetCodeData(handle: string): Promise<PlatformSyncRes
           hardSolved: data.hardSolved || 0,
           rank: data.ranking ? `#${data.ranking}` : undefined,
           submissionCalendar: parseSubmissionCalendar(data.submissionCalendar),
+          submissionCalendarAvailable,
           extra: {
             acceptanceRate: data.acceptanceRate,
             contributionPoints: data.contributionPoints,
@@ -323,36 +339,14 @@ export async function fetchGitHubData(handle: string): Promise<PlatformSyncResul
 }
 
 /**
- * Real CodeChef Fetcher
+ * Keep CodeChef out of the verified-sync flow; students add it as an unverified other platform.
  */
 export async function fetchCodeChefData(handle: string): Promise<PlatformSyncResult> {
-  try {
-    const res = await fetchWithTimeout(`https://codechef-api.vercel.app/handle/${encodeURIComponent(handle)}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.success !== false) {
-        return {
-          success: true,
-          handle,
-          solvedCount: data.fullySolved?.count || data.solvedCount || 0,
-          rating: data.currentRating || 0,
-          rank: data.stars || '1★',
-          extra: {
-            highestRating: data.highestRating,
-            globalRank: data.globalRank,
-          },
-        };
-      }
-    }
-  } catch {
-    // Graceful fallback for CodeChef
-  }
-
   return {
     success: false,
     handle,
     solvedCount: 0,
-    error: 'CodeChef live API unreachable. Self-reported count preserved.',
+    error: 'Add CodeChef under Other Platforms and enter its count manually.',
   };
 }
 
@@ -427,7 +421,7 @@ export async function fetchDailyActivityCalendar(
 
   return {
     entries,
-    lcSynced: Boolean(lcRes?.success && lcRes.submissionCalendar && Object.keys(lcRes.submissionCalendar).length > 0),
-    cfSynced: Boolean(cfRes?.success && cfRes.submissionCalendar && Object.keys(cfRes.submissionCalendar).length > 0),
+    lcSynced: Boolean(lcRes?.success && lcRes.submissionCalendarAvailable),
+    cfSynced: Boolean(cfRes?.success && cfRes.submissionCalendarAvailable),
   };
 }

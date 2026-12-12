@@ -170,8 +170,8 @@ export interface VerifyJwtDeps {
 }
 
 /**
- * Verifies a Supabase access JWT server-side (claims + signature + Supabase Auth revocation check)
- * and resolves the authoritative role from public.profiles in Supabase PostgreSQL.
+ * Verifies a Supabase access JWT and approved roster membership server-side, then resolves the
+ * authoritative role from public.profiles in Supabase PostgreSQL.
  * Fails closed: rejects unverified tokens (401) and throws AuthServiceUnavailableError (503)
  * when server verification infrastructure or profile lookup is unavailable.
  */
@@ -233,6 +233,10 @@ export async function verifySupabaseJwt(
     email?: string;
     email_confirmed_at?: string | null;
     confirmed_at?: string | null;
+    app_metadata?: {
+      provider?: string;
+      providers?: string[];
+    };
   };
   if (!authUser?.id || authUser.id !== claims.sub) {
     return null;
@@ -243,7 +247,45 @@ export async function verifySupabaseJwt(
     return null;
   }
 
-  // 4. Fetch authoritative role & activation state strictly from trusted public.profiles database table (fail closed on error/missing row)
+  const hasGoogleProvider =
+    authUser.app_metadata?.provider === 'google' || authUser.app_metadata?.providers?.includes('google') === true;
+  if (!hasGoogleProvider) {
+    return null;
+  }
+
+  const normalizedEmail = (authUser.email || '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    return null;
+  }
+
+  // 4. Re-check the Admin-managed roster on every request so revoked users lose API access.
+  let approvalRes: globalThis.Response;
+  try {
+    approvalRes = await fetchFn(
+      `${supabaseUrl}/rest/v1/approved_users?email=eq.${encodeURIComponent(normalizedEmail)}&select=email`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+        },
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+  } catch {
+    throw new AuthServiceUnavailableError('Supabase approved-user verification lookup unreachable.');
+  }
+
+  if (!approvalRes.ok) {
+    throw new AuthServiceUnavailableError(`Supabase approved-user lookup failed (${approvalRes.status}).`);
+  }
+
+  const approvedRows = (await approvalRes.json()) as Array<{ email?: string }>;
+  if (!approvedRows?.some((row) => row.email?.trim().toLowerCase() === normalizedEmail)) {
+    return null;
+  }
+
+  // 5. Fetch authoritative role & activation state strictly from trusted public.profiles database table (fail closed on error/missing row)
   let profileRes: globalThis.Response;
   try {
     profileRes = await fetchFn(

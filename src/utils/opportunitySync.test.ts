@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Opportunity } from '../types';
 import {
   computeOpportunityDaysLeft,
+  isDirectPublishContest,
   isOpportunityExpired,
   loadUnifiedOpportunities,
   normalizeOpportunityUrl,
@@ -34,6 +35,15 @@ function makeOpp(overrides: Partial<Opportunity> = {}): Opportunity {
     ...overrides,
   };
 }
+
+test('direct platform contests bypass faculty opportunity review without changing other review items', () => {
+  for (const platform of ['Codeforces', 'LeetCode', 'CodeChef']) {
+    assert.equal(isDirectPublishContest(makeOpp({ category: 'Contest', source: platform })), true);
+  }
+
+  assert.equal(isDirectPublishContest(makeOpp({ category: 'Hackathon', source: 'Codeforces' })), false);
+  assert.equal(isDirectPublishContest(makeOpp({ category: 'Contest', source: 'Unstop' })), false);
+});
 
 test('loadUnifiedOpportunities returns Obj3 opportunities when Supabase table is empty', async () => {
   const obj3Opp = makeOpp({ id: 'opp-google', pipelineStage: 'Approved' });

@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS public.coding_profiles (
     last_successful_sync_at TIMESTAMPTZ,
     sync_error_reason TEXT,
     metadata JSONB DEFAULT '{}'::jsonb,
+    profile_linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -464,6 +465,40 @@ DROP TRIGGER IF EXISTS trg_protect_coding_profile ON public.coding_profiles;
 CREATE TRIGGER trg_protect_coding_profile
 BEFORE UPDATE ON public.coding_profiles
 FOR EACH ROW EXECUTE FUNCTION public.check_coding_profile_update();
+
+CREATE OR REPLACE FUNCTION public.set_coding_profile_linked_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.profile_linked_at := NOW();
+  ELSIF NEW.handle_or_url IS DISTINCT FROM OLD.handle_or_url THEN
+    NEW.profile_linked_at := NOW();
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+DROP TRIGGER IF EXISTS trg_a_coding_profile_linked_at ON public.coding_profiles;
+CREATE TRIGGER trg_a_coding_profile_linked_at
+BEFORE INSERT OR UPDATE OF handle_or_url ON public.coding_profiles
+FOR EACH ROW EXECUTE FUNCTION public.set_coding_profile_linked_at();
+
+CREATE OR REPLACE FUNCTION public.prevent_coding_profile_link_date_tampering()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL
+     AND NEW.profile_linked_at IS DISTINCT FROM OLD.profile_linked_at
+     AND NEW.handle_or_url IS NOT DISTINCT FROM OLD.handle_or_url THEN
+    RAISE EXCEPTION 'Access Denied: Profile link date is controlled by the database';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+DROP TRIGGER IF EXISTS trg_b_protect_coding_profile_linked_at ON public.coding_profiles;
+CREATE TRIGGER trg_b_protect_coding_profile_linked_at
+BEFORE UPDATE ON public.coding_profiles
+FOR EACH ROW EXECUTE FUNCTION public.prevent_coding_profile_link_date_tampering();
 
 -- Trigger 3: Protect faculty feedback on commands
 CREATE OR REPLACE FUNCTION public.check_command_assignment_update()
@@ -986,3 +1021,39 @@ CREATE POLICY "Student activity logs insert" ON public.student_activity_logs FOR
 
 -- 23. super_admin_audit_logs
 CREATE POLICY "Super admin audit logs read" ON public.super_admin_audit_logs FOR SELECT USING (public.is_super_admin());
+
+-- User profile photos are public for rendering in the application, while writes are owner-scoped.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'user-avatars',
+  'user-avatars',
+  TRUE,
+  2097152,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+ON CONFLICT (id) DO UPDATE
+SET name = EXCLUDED.name,
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "User avatars are viewable by owner" ON storage.objects;
+CREATE POLICY "User avatars are viewable by owner"
+ON storage.objects FOR SELECT TO authenticated
+USING (bucket_id = 'user-avatars' AND (storage.foldername(name))[1] = auth.uid()::TEXT);
+
+DROP POLICY IF EXISTS "Users can upload their own avatars" ON storage.objects;
+CREATE POLICY "Users can upload their own avatars"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (bucket_id = 'user-avatars' AND (storage.foldername(name))[1] = auth.uid()::TEXT);
+
+DROP POLICY IF EXISTS "Users can update their own avatars" ON storage.objects;
+CREATE POLICY "Users can update their own avatars"
+ON storage.objects FOR UPDATE TO authenticated
+USING (bucket_id = 'user-avatars' AND (storage.foldername(name))[1] = auth.uid()::TEXT)
+WITH CHECK (bucket_id = 'user-avatars' AND (storage.foldername(name))[1] = auth.uid()::TEXT);
+
+DROP POLICY IF EXISTS "Users can delete their own avatars" ON storage.objects;
+CREATE POLICY "Users can delete their own avatars"
+ON storage.objects FOR DELETE TO authenticated
+USING (bucket_id = 'user-avatars' AND (storage.foldername(name))[1] = auth.uid()::TEXT);

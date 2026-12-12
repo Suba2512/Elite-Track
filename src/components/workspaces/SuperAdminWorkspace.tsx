@@ -48,6 +48,14 @@ const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Super Admin',
 };
 
+function getRoleDisplayLabel(role: string, email?: string, displayTitle?: string | null): string {
+  if (displayTitle) return displayTitle;
+  const normalizedEmail = email?.trim().toLowerCase();
+  if (normalizedEmail === 'deanrd@nec.edu.in') return 'Dean';
+  if (normalizedEmail === 'ganesh@uniqshift.com') return 'Elite Squad Overview';
+  return ROLE_LABELS[role] || role;
+}
+
 const ROLE_BADGE_CLASSES: Record<string, string> = {
   super_admin: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40',
   principal: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
@@ -111,7 +119,7 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
   // Add Allowlist User form
   const [newApprovalEmail, setNewApprovalEmail] = useState('');
   const [newApprovalRole, setNewApprovalRole] = useState<'student' | 'faculty' | 'hod' | 'principal'>('faculty');
-  const [newApprovalDept, setNewApprovalDept] = useState('Computer Science & Engineering');
+  const [newApprovalDept, setNewApprovalDept] = useState('');
   const [newApprovalNotes, setNewApprovalNotes] = useState('');
 
   // Add Cohort form
@@ -230,7 +238,14 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
       roleEditDraft.department
     );
     if (res.ok) {
-      onTriggerToast('success', 'Role Updated', `${selectedUserDetail.full_name} set to ${ROLE_LABELS[roleEditDraft.role]}.`);
+      onTriggerToast(
+        'success',
+        'Role Updated',
+        `${selectedUserDetail.full_name} set to ${getRoleDisplayLabel(
+          roleEditDraft.role,
+          selectedUserDetail.email
+        )}.`
+      );
       setSelectedUserDetail(null);
       loadAllAdminData();
     } else {
@@ -254,12 +269,17 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
     const res = await api.adminUpsertApproval({
       email: newApprovalEmail.trim(),
       role: newApprovalRole,
-      department: newApprovalDept,
+      department: newApprovalDept.trim() || undefined,
       notes: newApprovalNotes.trim() || undefined,
     });
     if (res.ok) {
-      onTriggerToast('success', 'Allowlist Updated', `Approved ${newApprovalEmail.trim()} as ${ROLE_LABELS[newApprovalRole]}.`);
+      onTriggerToast(
+        'success',
+        'Allowlist Updated',
+        `Approved ${newApprovalEmail.trim()} as ${getRoleDisplayLabel(newApprovalRole, newApprovalEmail)}.`
+      );
       setNewApprovalEmail('');
+      setNewApprovalDept('');
       setNewApprovalNotes('');
       loadAllAdminData();
     } else {
@@ -723,7 +743,7 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
                         </td>
                         <td className="py-3 px-3">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${ROLE_BADGE_CLASSES[u.role] || ROLE_BADGE_CLASSES.student}`}>
-                            {ROLE_LABELS[u.role] || u.role}
+                            {getRoleDisplayLabel(u.role, u.email)}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
@@ -813,9 +833,10 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
                 </select>
                 <input
                   type="text"
+                  required={newApprovalRole !== 'student'}
                   value={newApprovalDept}
                   onChange={(e) => setNewApprovalDept(e.target.value)}
-                  placeholder="Department"
+                  placeholder="Department (optional for students)"
                   className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#07131F] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                 />
                 <input
@@ -840,7 +861,7 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white font-mono text-[11px]">{a.email}</p>
                       <p className="text-[10px] text-slate-400">
-                        {ROLE_LABELS[a.role] || a.role} · {a.department || 'Institutional'} ·{' '}
+                        {getRoleDisplayLabel(a.role, a.email, a.display_title)} · {a.department || 'Institutional'} ·{' '}
                         {a.registered ? 'Registered' : 'Pending Signup'}
                       </p>
                     </div>

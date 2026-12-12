@@ -1,7 +1,7 @@
 import { CodingPlatformProfile, StudentRecord } from '../types';
 import { matchesBatchAndForum } from './batchUtils';
 
-export type LeaderboardDimension = 'overall' | 'leetcode' | 'codeforces' | 'codechef' | 'streaks';
+export type LeaderboardDimension = 'overall' | 'leetcode' | 'codeforces' | 'streaks';
 export type LeaderboardTimeWindow = 'all-time' | 'monthly' | 'weekly';
 
 export interface LeaderboardEntry {
@@ -54,34 +54,31 @@ export function isEligibleDepartment(dept: string): boolean {
 }
 
 /**
- * Transparent Weighted Scoring Formula from ARCHITECTURE.md (v3.4):
- * Higher weightage for Codeforces (4x), reduced for CodeChef (1x):
- * Score = (LC_Easy * 1) + (LC_Medium * 3) + (LC_Hard * 5) + (CF_Solves * 4) + (CC_Solves * 1) + (Streak * 5)
-/**
  * Only server-verified platforms may contribute to official rankings and overall scores.
- * Self-reported or pending-verification counts must never inflate leaderboard positions.
+ * CodeChef, self-reported, or pending-verification counts must never inflate leaderboard positions.
  */
 export function isVerifiedCodingPlatform(plat?: CodingPlatformProfile | null): boolean {
-  return Boolean(plat && plat.verificationType === 'Auto-verified');
+  return Boolean(
+    plat &&
+      plat.platform.toLowerCase() !== 'codechef' &&
+      plat.verificationType === 'Auto-verified'
+  );
 }
 
 /**
  * Computes transparent Weighted Score based strictly on server-verified metrics:
  * (LeetCode Easy * 1) + (LeetCode Medium * 3) + (LeetCode Hard * 5) +
- * (Codeforces * 4) + (CodeChef * 1) + (Streak Days * 5)
+ * (Codeforces * 4) + (Streak Days * 5)
  */
 export function calculateStudentOverallScore(student: StudentRecord): number {
   const verifiedPlatforms = (student.platforms || []).filter(isVerifiedCodingPlatform);
   const lcPlat = verifiedPlatforms.find((p) => p.platform === 'LeetCode');
   const cfPlat = verifiedPlatforms.find((p) => p.platform === 'Codeforces');
-  const ccPlat = verifiedPlatforms.find((p) => p.platform === 'CodeChef');
-
   const lcEasy = lcPlat?.easySolved ?? 0;
   const lcMedium = lcPlat?.mediumSolved ?? 0;
   const lcHard = lcPlat?.hardSolved ?? 0;
 
   const cfSolves = cfPlat?.solvedCount ?? 0;
-  const ccSolves = ccPlat?.solvedCount ?? 0;
   const streak = student.streakDays ?? 0;
 
   const rawScore =
@@ -89,7 +86,6 @@ export function calculateStudentOverallScore(student: StudentRecord): number {
     lcMedium * 3 +
     lcHard * 5 +
     cfSolves * 4 +
-    ccSolves * 1 +
     streak * 5;
 
   return Math.round(rawScore);
@@ -158,7 +154,7 @@ export function computeLeaderboard(
     const verifiedPlatforms = (student.platforms || []).filter(isVerifiedCodingPlatform);
     const lcPlat = verifiedPlatforms.find((p) => p.platform === 'LeetCode');
     const cfPlat = verifiedPlatforms.find((p) => p.platform === 'Codeforces');
-    const ccPlat = verifiedPlatforms.find((p) => p.platform === 'CodeChef');
+    const ccProfile = (student.platforms || []).find((p) => p.platform.toLowerCase() === 'codechef');
 
     const lcEasy = lcPlat?.easySolved ?? 0;
     const lcMedium = lcPlat?.mediumSolved ?? 0;
@@ -171,15 +167,13 @@ export function computeLeaderboard(
       cfPlat?.rank || (cfRating >= 1600 ? 'Expert' : cfRating >= 1400 ? 'Specialist' : cfRating >= 1200 ? 'Pupil' : 'Newbie')
     );
 
-    const ccSolves = ccPlat?.solvedCount ?? 0;
-    const ccRating = extractRatingNumber(ccPlat?.rating, ccPlat?.secondaryValue);
-    const ccStars = String(
-      ccPlat?.rank || (ccRating >= 2000 ? '5★' : ccRating >= 1800 ? '4★' : ccRating >= 1600 ? '3★' : '2★')
-    );
+    const ccSolves = ccProfile?.solvedCount ?? 0;
+    const ccRating = 0;
+    const ccStars = 'Self-reported';
 
     const streakDays = student.streakDays ?? 0;
     const weeklySolved = student.weeklyCurrentSolved ?? 0;
-    const totalSolved = lcTotal + cfSolves + ccSolves;
+    const totalSolved = lcTotal + cfSolves;
 
     let overallScore = calculateStudentOverallScore(student);
 
@@ -199,9 +193,6 @@ export function computeLeaderboard(
     } else if (dimension === 'codeforces') {
       primaryMetricLabel = 'CF Peak Rating';
       primaryMetricValue = `${cfRating} (${cfRank})`;
-    } else if (dimension === 'codechef') {
-      primaryMetricLabel = 'CodeChef Rating';
-      primaryMetricValue = `${ccRating} (${ccStars})`;
     } else if (dimension === 'streaks') {
       primaryMetricLabel = 'Active Streak';
       primaryMetricValue = `${streakDays} Days`;
@@ -242,10 +233,6 @@ export function computeLeaderboard(
     if (dimension === 'codeforces') {
       if (b.cfRating !== a.cfRating) return b.cfRating - a.cfRating;
       return b.cfSolves - a.cfSolves;
-    }
-    if (dimension === 'codechef') {
-      if (b.ccRating !== a.ccRating) return b.ccRating - a.ccRating;
-      return b.ccSolves - a.ccSolves;
     }
     if (dimension === 'streaks') {
       if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;

@@ -10,11 +10,22 @@ import {
   validateProfileInput,
 } from './logic';
 import { calculateStudentOverallScore, computeLeaderboard } from './leaderboardLogic';
+import { extractHandle as extractCodingPlatformHandle, syncPlatform } from './codingPlatformService';
 import { MentorCommand, Opportunity } from '../types';
 
 test('extractHandle parses URLs and handles cleanly', () => {
   assert.equal(extractHandle('https://leetcode.com/u/ananya_cs/'), 'ananya_cs');
   assert.equal(extractHandle('@karthik_dev'), 'karthik_dev');
+});
+
+test('CodeChef links normalize while keeping CodeChef counts manually entered and unverified', async () => {
+  assert.equal(extractCodingPlatformHandle('CodeChef', 'https://www.codechef.com/users/gennady.korotkevich'), 'gennady.korotkevich');
+  assert.equal(extractCodingPlatformHandle('CodeChef', 'gennady.korotkevich'), 'gennady.korotkevich');
+  assert.equal(extractCodingPlatformHandle('CodeChef', 'https://example.com/users/fake'), '');
+
+  const result = await syncPlatform('CodeChef', 'https://www.codechef.com/users/gennady.korotkevich');
+  assert.equal(result.success, false);
+  assert.match(result.error || '', /other platforms|manually/i);
 });
 
 test('validateProfileInput detects found, private, and not-found profiles', () => {
@@ -220,7 +231,7 @@ test('computeBatchOverview summarizes batch metrics without rankings', () => {
   assert.equal(summary.completionRate, 75);
 });
 
-test('calculateStudentOverallScore follows transparent weighted formula', () => {
+test('calculateStudentOverallScore excludes self-reported CodeChef counts', () => {
   const student = {
     problemsEasy: 100,
     problemsMedium: 50,
@@ -232,9 +243,9 @@ test('calculateStudentOverallScore follows transparent weighted formula', () => 
       { platform: 'CodeChef', verificationType: 'Auto-verified', solvedCount: 40 },
     ],
   };
-  // (100*1) + (50*3) + (10*5) + (60*4) + (40*1) + (14*5)
-  // 100 + 150 + 50 + 240 + 40 + 70 = 650
-  assert.equal(calculateStudentOverallScore(student as any), 650);
+  // (100*1) + (50*3) + (10*5) + (60*4) + (14*5)
+  // 100 + 150 + 50 + 240 + 70 = 610
+  assert.equal(calculateStudentOverallScore(student as any), 610);
 });
 
 test('computeLeaderboard ranks students accurately and assigns podium badges', () => {
@@ -285,6 +296,8 @@ test('computeLeaderboard ranks students accurately and assigns podium badges', (
   assert.equal(ranked[1].student.id, 's2');
   assert.equal(ranked[1].rank, 2);
   assert.equal(ranked[1].badge, 'silver');
+  assert.equal(ranked[0].ccSolves, 80);
+  assert.equal(ranked[0].totalSolved, 350);
 
   // Department filter
   const itOnly = computeLeaderboard([s1, s2, s3Ece] as any, { department: 'Information Technology' });

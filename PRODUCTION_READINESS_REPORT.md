@@ -29,27 +29,29 @@ In its place stands an official, institutional-grade engineering platform built 
 
 ## 2. AUDIT OF AUTHENTICATION & IDENTITY MANAGEMENT (PHASE 2)
 
-### 2.1 Google OAuth & Email/Password Authentication
-- **OAuth Callback:** Configured with official Supabase OAuth handlers (`supabase.auth.signInWithOAuth({ provider: 'google' })`). Redirect URIs dynamically resolve to the current institutional origin (`window.location.origin`).
-- **Email/Password Login:** Backed by `supabase.auth.signInWithPassword({ email, password })`. No client-side mock string matching is permitted.
-- **Password Reset Workflow:** Real password recovery workflow implemented via `supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '?reset=true' })`. The application listens for `PASSWORD_RECOVERY` events and `#access_token` with `type=recovery`, routing directly to the dedicated **Set New Password** screen.
-- **Password Visibility:** Toggleable visibility on all password input fields.
+### 2.1 Google OAuth & Approved-Account Access
+- **Google-only entry:** The landing page offers Google OAuth only; email/password, password reset, and unauthenticated onboarding controls are removed.
+- **Server-side authorization:** `resolve_current_user_identity()` provisions and returns identity only for a verified Google account present in `public.approved_users`. Missing authorization signs the user out and shows: “This Google account isn’t enabled for Elite Track yet. Please contact the administrator if you think this is a mistake.”
+- **Admin-managed roster:** Only the Super Admin workspace manages the allowlist. Removing an account blocks its client identity, direct RLS-protected Supabase access, and backend API access.
+- **Initial student roster:** The access migration seeds the 17 supplied student emails without inventing departments; students complete the existing onboarding flow after their first approved Google sign-in.
+- **Special display titles:** Dean has Principal-equivalent permissions while displayed as “Dean”; Ganesh retains HOD-equivalent permissions while displayed as “Elite Squad Overview.”
+- **Deployment requirement:** Review and apply `supabase/migrations/20261211_approved_google_access.sql` in staging after the prior migrations. This repository change does not apply the migration to Supabase or verify the deployed Google OAuth redirect configuration.
 
 ### 2.2 Server-Enforced Role-Based Access Control (RBAC)
 Client-side form inputs and manual role toggles have been completely eliminated. User identity is resolved server-side:
 ```typescript
-export async function resolveUserIdentity(user: any): Promise<{
+export async function resolveUserIdentity(user: User): Promise<{
   role: UserRole;
   name: string;
   department: string;
   email: string;
+  displayTitle: string;
   onboardingCompleted: boolean;
 }>
 ```
-1. Queries `public.profiles` for the user's registered role.
-2. Checks institutional allowlist `public.approved_users` for pre-authorized roles.
-3. Automatically maps verified administrators (e.g. `smslgr2512@gmail.com` as Super Admin, `principal@nec.edu.in` as Principal, HODs, and faculty mentors).
-4. Defaults unregistered institutional emails to `student` with mandatory onboarding.
+1. Calls the trusted RPC using the current Supabase session; no client-side role/email allowlist is used.
+2. The database checks verified Google provider identity, active roster membership, and the matching profile role.
+3. Unapproved accounts fail closed; there is no default-student authorization fallback.
 
 ---
 
@@ -71,7 +73,7 @@ export async function resolveUserIdentity(user: any): Promise<{
 ### 4.1 Student Workspace (`src/components/StudentPrimaryViews.tsx` & `StudentSecondaryViews.tsx`)
 - **Dashboard:** Personal coding rings, total solved across platforms, active directives, and upcoming registered contests.
 - **Student Profile:** Bio, verified handles strip, career objective editor, technical achievements notes, and month-wise preparation logs.
-- **Coding Profiles:** Live profile URL validation, handle extraction, and sync for LeetCode, CodeChef, Codeforces, and GitHub.
+- **Coding Profiles:** Live profile URL validation, handle extraction, and sync for LeetCode, Codeforces, and GitHub. CodeChef can be added under Other Platforms with a manually entered, unverified count excluded from rankings.
 - **Contest Calendar:** Unified competitive programming schedule grouped by month and day in IST with reminders.
 - **Directives Feed:** Active directives with status submission form (`In progress`, `Done`) and student progress notes.
 

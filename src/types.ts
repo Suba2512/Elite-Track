@@ -2,8 +2,6 @@ export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'super_admi
 
 export type AuthScreen =
   | 'login'
-  | 'forgot-password'
-  | 'reset-password'
   | 'onboarding'
   | 'authenticated';
 
@@ -89,9 +87,14 @@ export interface CodingPlatformProfile {
   verificationType: 'Auto-verified' | 'Self-reported' | 'Pending verification';
   lastSynced: string;
   syncStatus: 'synced' | 'pending' | 'failed-private' | 'failed-not-found' | 'failed-api';
+  linkedAt?: string;
   easySolved?: number;
   mediumSolved?: number;
   hardSolved?: number;
+  problemRatingRanges?: Record<string, number>;
+  contestsCount?: number;
+  badges?: string[];
+  badgesSource?: 'leetcode' | 'self-reported';
   rating?: number;
   rank?: string | number;
   streakDays?: number;
@@ -185,6 +188,7 @@ export interface Opportunity {
   mandatedMentorName?: string;
   mandatedCohort?: string;
   mandatedInstructions?: string;
+  isEstimatedSchedule?: boolean;
 }
 
 export interface AcademicRecord {
@@ -262,6 +266,7 @@ export interface PersistentContest {
   status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
   ratingType?: 'Rated' | 'Unrated';
   lastSyncedAt: string;
+  isEstimated?: boolean;
 }
 
 export interface ContestReminder {

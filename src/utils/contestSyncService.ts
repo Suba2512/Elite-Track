@@ -52,6 +52,92 @@ export function determineContestStatus(startTimeStr: string, endTimeStr: string)
 }
 
 /**
+ * Builds clearly-labelled local schedule estimates for platforms that announce rounds late.
+ * These entries are display-only and are never persisted as official contests.
+ */
+export function generateExpectedContestSchedule(
+  now: Date = new Date(),
+  daysAhead: number = 90
+): PersistentContest[] {
+  const nowMs = now.getTime();
+  if (!Number.isFinite(nowMs)) return [];
+
+  const istOffsetMs = 330 * 60 * 1000;
+  const istNow = new Date(nowMs + istOffsetMs);
+  const firstDayUtc = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate());
+  const range = Math.max(0, Math.floor(daysAhead));
+  const saturdayOffset = (6 - istNow.getUTCDay() + 7) % 7;
+  const contests: PersistentContest[] = [];
+
+  const addEstimate = (
+    platform: 'LeetCode' | 'CodeChef',
+    kind: string,
+    startTime: Date,
+    durationMinutes: number,
+    listingUrl: string
+  ) => {
+    if (startTime.getTime() <= nowMs) return;
+    const endTime = new Date(startTime.getTime() + durationMinutes * 60_000);
+    const dateKey = startTime.toISOString().slice(0, 10);
+    contests.push({
+      id: `estimated-${platform.toLowerCase()}-${kind}-${dateKey}`,
+      externalId: `estimated-${kind}-${dateKey}`,
+      platform,
+      title: `${platform} ${kind} — expected schedule (unannounced)`,
+      startTime: startTime.toISOString(),
+      endTime: endTime.toISOString(),
+      durationMinutes,
+      url: listingUrl,
+      officialUrl: listingUrl,
+      status: 'upcoming',
+      ratingType: 'Rated',
+      lastSyncedAt: now.toISOString(),
+      isEstimated: true,
+    });
+  };
+
+  for (let dayOffset = 0; dayOffset <= range; dayOffset += 1) {
+    const istDay = new Date(firstDayUtc + dayOffset * 86_400_000);
+    const year = istDay.getUTCFullYear();
+    const month = istDay.getUTCMonth();
+    const day = istDay.getUTCDate();
+    const weekday = istDay.getUTCDay();
+
+    if (weekday === 0) {
+      addEstimate(
+        'LeetCode',
+        'Weekly Contest',
+        new Date(Date.UTC(year, month, day, 2, 30)),
+        90,
+        'https://leetcode.com/contest/'
+      );
+    }
+
+    if (weekday === 3) {
+      addEstimate(
+        'CodeChef',
+        'Starters',
+        new Date(Date.UTC(year, month, day, 14, 30)),
+        120,
+        'https://www.codechef.com/contests'
+      );
+    }
+
+    if (weekday === 6 && dayOffset >= saturdayOffset && (dayOffset - saturdayOffset) % 14 === 0) {
+      addEstimate(
+        'LeetCode',
+        'Biweekly Contest',
+        new Date(Date.UTC(year, month, day, 14, 30)),
+        90,
+        'https://leetcode.com/contest/'
+      );
+    }
+  }
+
+  return contests;
+}
+
+/**
  * Fetches official contests from public APIs:
  * - Codeforces (official API)
  * - LeetCode (GraphQL contest feed)

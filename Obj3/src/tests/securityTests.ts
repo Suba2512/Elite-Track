@@ -17,6 +17,7 @@ import {
 } from '../middleware/authMiddleware.js';
 import { AdminDataStore } from '../routes/adminRoutes.js';
 import { parseHackerRankContestSlug } from '../routes/assessmentRoutes.js';
+import { extractSafePlatformHandle, parseCodeChefSolvedCount } from '../routes/codingRoutes.js';
 import { CodeChefAdapter } from '../services/discovery/CodeChefAdapter.js';
 import { CodeforcesAdapter } from '../services/discovery/CodeforcesAdapter.js';
 import { CodeGalattaAdapter } from '../services/discovery/CodeGalattaAdapter.js';
@@ -430,7 +431,7 @@ async function runSecurityTests() {
       assert.strictEqual(es256Res.localSignatureVerified, false);
     });
 
-    await test('verifySupabaseJwt: fails closed (503/401) when service key or profile lookup fails, preserves super_admin', async () => {
+    await test('verifySupabaseJwt: fails closed for unapproved users and preserves the approved super_admin role', async () => {
       const secret = 'test-supabase-jwt-secret-key-2026';
       const now = Math.floor(Date.now() / 1000);
       const jwt = signHs256Jwt(
@@ -473,7 +474,30 @@ async function runSecurityTests() {
       });
       assert.strictEqual(unconfirmed, null);
 
-      // Profile DB 500 -> AuthServiceUnavailableError (no silent student fallback!)
+      const passwordProvider = await verifySupabaseJwt(jwt, {
+        envOverride: {
+          SUPABASE_URL: 'https://demo.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+          SUPABASE_JWT_SECRET: secret,
+        },
+        fetchImpl: (async (url: string) => {
+          if (url.includes('/auth/v1/user')) {
+            return new Response(
+              JSON.stringify({
+                id: 'admin-uuid-1',
+                email: 'smslgr2512@gmail.com',
+                email_confirmed_at: new Date().toISOString(),
+                app_metadata: { provider: 'email', providers: ['email'] },
+              }),
+              { status: 200 }
+            );
+          }
+          return new Response('[]', { status: 200 });
+        }) as typeof fetch,
+      });
+      assert.strictEqual(passwordProvider, null);
+
+      // Approved roster lookup succeeds, profile DB 500 -> AuthServiceUnavailableError
       await assert.rejects(
         () =>
           verifySupabaseJwt(jwt, {
@@ -489,9 +513,13 @@ async function runSecurityTests() {
                     id: 'admin-uuid-1',
                     email: 'smslgr2512@gmail.com',
                     email_confirmed_at: new Date().toISOString(),
+                    app_metadata: { provider: 'google', providers: ['google'] },
                   }),
                   { status: 200 }
                 );
+              }
+              if (url.includes('/approved_users')) {
+                return new Response(JSON.stringify([{ email: 'smslgr2512@gmail.com' }]), { status: 200 });
               }
               return new Response('DB down', { status: 500 });
             }) as typeof fetch,
@@ -513,14 +541,48 @@ async function runSecurityTests() {
                 id: 'admin-uuid-1',
                 email: 'smslgr2512@gmail.com',
                 email_confirmed_at: new Date().toISOString(),
+                app_metadata: { provider: 'google', providers: ['google'] },
               }),
               { status: 200 }
             );
+          }
+          if (url.includes('/approved_users')) {
+            return new Response(JSON.stringify([{ email: 'smslgr2512@gmail.com' }]), { status: 200 });
           }
           return new Response('[]', { status: 200 });
         }) as typeof fetch,
       });
       assert.strictEqual(missingProfile, null);
+
+      // Existing profile is insufficient if the identity has been removed from the approved roster.
+      const revokedApproval = await verifySupabaseJwt(jwt, {
+        envOverride: {
+          SUPABASE_URL: 'https://demo.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+          SUPABASE_JWT_SECRET: secret,
+        },
+        fetchImpl: (async (url: string) => {
+          if (url.includes('/auth/v1/user')) {
+            return new Response(
+              JSON.stringify({
+                id: 'admin-uuid-1',
+                email: 'smslgr2512@gmail.com',
+                email_confirmed_at: new Date().toISOString(),
+                app_metadata: { provider: 'google', providers: ['google'] },
+              }),
+              { status: 200 }
+            );
+          }
+          if (url.includes('/approved_users')) {
+            return new Response('[]', { status: 200 });
+          }
+          return new Response(
+            JSON.stringify([{ id: 'admin-uuid-1', role: 'super_admin', department: 'Administration' }]),
+            { status: 200 }
+          );
+        }) as typeof fetch,
+      });
+      assert.strictEqual(revokedApproval, null);
 
       // Valid Super Admin DB row -> succeeds with exact super_admin role
       const verifiedAdmin = await verifySupabaseJwt(jwt, {
@@ -536,9 +598,13 @@ async function runSecurityTests() {
                 id: 'admin-uuid-1',
                 email: 'smslgr2512@gmail.com',
                 email_confirmed_at: new Date().toISOString(),
+                app_metadata: { provider: 'google', providers: ['google'] },
               }),
               { status: 200 }
             );
+          }
+          if (url.includes('/approved_users')) {
+            return new Response(JSON.stringify([{ email: 'smslgr2512@gmail.com' }]), { status: 200 });
           }
           return new Response(
             JSON.stringify([{ id: 'admin-uuid-1', role: 'super_admin', department: 'Administration' }]),
@@ -565,9 +631,13 @@ async function runSecurityTests() {
                     id: 'admin-uuid-1',
                     email: 'smslgr2512@gmail.com',
                     email_confirmed_at: new Date().toISOString(),
+                    app_metadata: { provider: 'google', providers: ['google'] },
                   }),
                   { status: 200 }
                 );
+              }
+              if (url.includes('/approved_users')) {
+                return new Response(JSON.stringify([{ email: 'smslgr2512@gmail.com' }]), { status: 200 });
               }
               return new Response(
                 JSON.stringify([{ id: 'admin-uuid-1', role: 'student', department: 'CSE', is_active: false }]),
@@ -592,6 +662,28 @@ async function runSecurityTests() {
 
     await test('Server Coding Sync: ignores client metrics, enforces student/HOD/Principal/Faculty/Admin scope & fails honestly', async () => {
       let persistedPayload: any = null;
+      let manualCodeChefPayload: { studentId: string; handle: string; solvedCount: number } | null = null;
+      let codingFetchCalls = 0;
+      let deletedProfilePayload: { studentId: string; platform: string } | null = null;
+      assert.strictEqual(
+        extractSafePlatformHandle('CodeChef', 'https://www.codechef.com/users/gennady.korotkevich'),
+        'gennady.korotkevich'
+      );
+      assert.strictEqual(extractSafePlatformHandle('CodeChef', 'https://example.com/users/fake'), '');
+      assert.strictEqual(
+        parseCodeChefSolvedCount(
+          '<section class="rating-data-section problems-solved"><h3>Total Problems Solved: 1,234</h3></section>'
+        ),
+        1234
+      );
+      assert.strictEqual(
+        parseCodeChefSolvedCount('<section class="problems-solved"><h3>Problems Authored: 8</h3></section>'),
+        null
+      );
+      assert.strictEqual(
+        parseCodeChefSolvedCount('<h3>Total Problems Solved: 100</h3>'),
+        null
+      );
       const syncApp = createApp({
         tokenVerifier: mockVerifier,
         codingTargetResolver: async (studentId) => {
@@ -601,6 +693,7 @@ async function runSecurityTests() {
           return null;
         },
         codingFetcher: async (platform, handle) => {
+          codingFetchCalls += 1;
           if (handle === 'down_handle') {
             return { success: false, platform, handle, solvedCount: 0, error: 'Upstream unavailable' };
           }
@@ -616,6 +709,12 @@ async function runSecurityTests() {
         },
         codingPersister: async (studentId, dbPlatform, stats) => {
           persistedPayload = { studentId, dbPlatform, stats };
+        },
+        codingManualCodeChefPersister: async (studentId, handle, solvedCount) => {
+          manualCodeChefPayload = { studentId, handle, solvedCount };
+        },
+        codingProfileDeleter: async (studentId, platform) => {
+          deletedProfilePayload = { studentId, platform };
         },
       });
 
@@ -634,6 +733,75 @@ async function runSecurityTests() {
         }),
       });
       assert.strictEqual(otherRes.status, 403);
+
+      const autoCodeChefRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/sync',
+        headers: { Authorization: 'Bearer valid-student-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: 'CodeChef', handleOrUrl: 'https://www.codechef.com/users/someone' }),
+      });
+      assert.strictEqual(autoCodeChefRes.status, 400);
+      assert.strictEqual(codingFetchCalls, 0);
+
+      const fetchCodeChefRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/profile/codechef/fetch',
+        headers: { Authorization: 'Bearer valid-student-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handleOrUrl: 'https://www.codechef.com/users/gennady.korotkevich' }),
+      });
+      assert.strictEqual(fetchCodeChefRes.status, 200);
+      assert.strictEqual(fetchCodeChefRes.json().solvedCount, 142);
+      assert.strictEqual(fetchCodeChefRes.json().verified, false);
+      assert.strictEqual(codingFetchCalls, 1);
+
+      const facultyCodeChefFetchRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/profile/codechef/fetch',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handleOrUrl: 'gennady.korotkevich' }),
+      });
+      assert.strictEqual(facultyCodeChefFetchRes.status, 403);
+
+      const failedCodeChefFetchRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/profile/codechef/fetch',
+        headers: { Authorization: 'Bearer valid-student-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handleOrUrl: 'down_handle' }),
+      });
+      assert.strictEqual(failedCodeChefFetchRes.status, 502);
+
+      const manualCodeChefRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/profile/manual',
+        headers: { Authorization: 'Bearer valid-student-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          handleOrUrl: 'https://www.codechef.com/users/gennady.korotkevich',
+          solvedCount: 27,
+        }),
+      });
+      assert.strictEqual(manualCodeChefRes.status, 200);
+      assert.strictEqual(manualCodeChefRes.json().verified, false);
+      assert.deepStrictEqual(manualCodeChefPayload, {
+        studentId: 'stu-01',
+        handle: 'gennady.korotkevich',
+        solvedCount: 27,
+      });
+
+      const facultyManualCodeChefRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/profile/manual',
+        headers: { Authorization: 'Bearer valid-faculty-cse-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handleOrUrl: 'someone', solvedCount: 27 }),
+      });
+      assert.strictEqual(facultyManualCodeChefRes.status, 403);
+
+      const invalidManualCodeChefRes = await dispatchApp(syncApp, {
+        method: 'POST',
+        path: '/api/coding/profile/manual',
+        headers: { Authorization: 'Bearer valid-student-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handleOrUrl: 'gennady.korotkevich', solvedCount: -1 }),
+      });
+      assert.strictEqual(invalidManualCodeChefRes.status, 400);
 
       // HOD and Principal cannot trigger service_role overwrite on students
       const hodCrossRes = await dispatchApp(syncApp, {
@@ -726,6 +894,29 @@ async function runSecurityTests() {
       });
       assert.strictEqual(failRes.status, 502);
       assert.strictEqual(failRes.json().verified, false);
+
+      const deleteOwnProfileRes = await dispatchApp(syncApp, {
+        method: 'DELETE',
+        path: '/api/coding/profile',
+        headers: {
+          Authorization: 'Bearer valid-student-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ platform: 'LeetCode' }),
+      });
+      assert.strictEqual(deleteOwnProfileRes.status, 200);
+      assert.deepStrictEqual(deletedProfilePayload, { studentId: 'stu-01', platform: 'LeetCode' });
+
+      const facultyDeleteProfileRes = await dispatchApp(syncApp, {
+        method: 'DELETE',
+        path: '/api/coding/profile',
+        headers: {
+          Authorization: 'Bearer valid-faculty-cse-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ platform: 'LeetCode' }),
+      });
+      assert.strictEqual(facultyDeleteProfileRes.status, 403);
     });
 
     await test('Auth Middleware fails closed with 503 when verifier throws AuthServiceUnavailableError', async () => {
@@ -1153,10 +1344,18 @@ async function runSecurityTests() {
         ]) {
           // Clear CF static cache by reading only fallback path when cache stale/unavailable
           const r = await adapter.fetchEvents();
-          assert(r.status === 'partial' || r.status === 'success');
-          if (r.fetchMode !== 'cached_live') {
-            assert.strictEqual(r.status, 'partial', `${adapter.sourceId} must report partial on fallback`);
+          if (r.status === 'success') {
+            assert.strictEqual(r.fetchMode, 'cached_live', `${adapter.sourceId} may only succeed from a live cache`);
+            assert.strictEqual(r.isFallback, false);
+          } else if (r.status === 'partial') {
+            assert.strictEqual(r.fetchMode, 'fallback_curated', `${adapter.sourceId} must identify curated fallback data`);
             assert.strictEqual(r.isFallback, true);
+            assert(Boolean(r.error), `${adapter.sourceId} must preserve error reason`);
+          } else {
+            assert.strictEqual(r.status, 'failed');
+            assert.strictEqual(r.fetchMode, 'failed', `${adapter.sourceId} must identify failed live fetches`);
+            assert.strictEqual(r.isFallback, false);
+            assert.strictEqual(r.events.length, 0, `${adapter.sourceId} must not return records as live after fetch failure`);
             assert(Boolean(r.error), `${adapter.sourceId} must preserve error reason`);
           }
         }

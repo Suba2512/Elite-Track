@@ -86,8 +86,16 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { CompanyMonogram } from './components/Illustrations';
 import { NotificationBellDropdown } from './components/NotificationBellDropdown';
 import { BrandLogo } from './components/common/BrandLogo';
+import { UserAvatar } from './components/common/UserAvatar';
 import { api, DiscoveryObservabilityStats } from './utils/apiClient';
-import { supabase, isSupabaseConfigured, resolveUserIdentity } from './utils/supabaseClient';
+import {
+  ACCOUNT_NOT_APPROVED_ERROR,
+  ACCOUNT_NOT_APPROVED_MESSAGE,
+  supabase,
+  isSupabaseConfigured,
+  resolveUserIdentity,
+} from './utils/supabaseClient';
+import { USER_AVATAR_BUCKET } from './utils/avatarUtils';
 import {
   fetchLiveStudentProfile,
   persistStudentProfile,
@@ -116,16 +124,11 @@ import {
 export default function App() {
   const getInitialAuth = (): AuthScreen => {
     if (typeof window !== 'undefined') {
-      const hash = window.location.hash || '';
       const search = window.location.search || '';
-      if (hash.includes('type=recovery') || search.includes('reset=true') || search.includes('type=recovery')) {
-        return 'reset-password';
-      }
       // Never trust localStorage or URL query flags when Supabase Auth is active
       if (!isSupabaseConfigured && import.meta.env.DEV) {
         const stored = localStorage.getItem('elite_track_auth');
         if (stored === 'authenticated') return 'authenticated';
-        if (stored === 'reset-password') return 'reset-password';
         const params = new URLSearchParams(search);
         if (params.get('autostart') === '1') return 'authenticated';
         if (params.get('auth') === 'onboarding') return 'onboarding';
@@ -160,12 +163,16 @@ export default function App() {
     }
     return 'User';
   });
+  const [userAvatarUrl, setUserAvatarUrl] = useState('');
+  const [isAvatarUploading, setIsAvatarUploading] = useState(false);
   const [userDesignation, setUserDesignation] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('elite_track_designation') || '';
     }
     return '';
   });
+  const isSystemDesignationLocked =
+    userDesignation === 'Dean' || userDesignation === 'Elite Squad Overview';
   const [userDept, setUserDept] = useState<string>('CSE');
   const [showProfileEditModal, setShowProfileEditModal] = useState(false);
   const [tempName, setTempName] = useState('');
@@ -254,7 +261,96 @@ export default function App() {
   const loadedUserIdRef = useRef<string | null>(null);
   const authInFlightUserIdRef = useRef<string | null>(null);
   const isLoggingOutRef = useRef<boolean>(false);
-  const verifiedAdminUserRef = useRef<{ id: string; name: string; email: string } | null>(null);
+  const verifiedAdminUserRef = useRef<{ id: string; name: string; email: string; avatarUrl: string } | null>(null);
+  const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadAvatar = async (file: File | null) => {
+    if (!file) return;
+    if (!supabase || !loadedUserIdRef.current || loadedUserIdRef.current.startsWith('preview-')) {
+      triggerToast('error', 'Upload Unavailable', 'Sign in with an active account before uploading a profile photo.');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      triggerToast('error', 'Unsupported Photo', 'Choose a JPEG, PNG, WebP, or GIF image.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      triggerToast('error', 'Photo Too Large', 'Profile photos must be 2 MB or smaller.');
+      return;
+    }
+
+    const userId = loadedUserIdRef.current;
+    const objectPath = `${userId}/avatar`;
+    setIsAvatarUploading(true);
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from(USER_AVATAR_BUCKET)
+        .upload(objectPath, file, {
+          cacheControl: '3600',
+          contentType: file.type,
+          upsert: true,
+        });
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from(USER_AVATAR_BUCKET).getPublicUrl(objectPath);
+      const avatarUrl = `${data.publicUrl}?v=${Date.now()}`;
+      const saved = await updateOwnProfileDisplay(userId, { avatarUrl });
+      if (!saved) throw new Error('The photo uploaded, but your profile could not be updated.');
+
+      setUserAvatarUrl(avatarUrl);
+      setCurrentStudent((previous) => ({ ...previous, avatarUrl }));
+      setStudents((previous) =>
+        previous.map((student) => (student.id === userId ? { ...student, avatarUrl } : student))
+      );
+      triggerToast('success', 'Profile Photo Updated', 'Your photo is now visible in your Elite Track profile.');
+    } catch (error) {
+      console.error('[App] Profile photo upload failed:', error);
+      triggerToast(
+        'error',
+        'Upload Failed',
+        error instanceof Error ? error.message : 'Could not upload your profile photo.'
+      );
+    } finally {
+      setIsAvatarUploading(false);
+      if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!supabase || !loadedUserIdRef.current || loadedUserIdRef.current.startsWith('preview-')) {
+      triggerToast('error', 'Removal Unavailable', 'Sign in with an active account to remove your profile photo.');
+      return;
+    }
+
+    const userId = loadedUserIdRef.current;
+    setIsAvatarUploading(true);
+    try {
+      const saved = await updateOwnProfileDisplay(userId, { avatarUrl: null });
+      if (!saved) {
+        triggerToast('error', 'Removal Failed', 'Your profile photo could not be removed.');
+        return;
+      }
+
+      setUserAvatarUrl('');
+      setCurrentStudent((previous) => ({ ...previous, avatarUrl: '' }));
+      setStudents((previous) =>
+        previous.map((student) => (student.id === userId ? { ...student, avatarUrl: '' } : student))
+      );
+
+      const { error } = await supabase.storage.from(USER_AVATAR_BUCKET).remove([`${userId}/avatar`]);
+      if (error) {
+        console.warn('[App] Removed avatar reference but could not delete stored photo:', error.message);
+        triggerToast('info', 'Photo Removed', 'Your profile now shows your initial; stored image cleanup could not be completed.');
+        return;
+      }
+      triggerToast('success', 'Profile Photo Removed', 'Your profile now shows your initial.');
+    } catch (error) {
+      console.error('[App] Profile photo removal failed:', error);
+      triggerToast('error', 'Removal Failed', 'Your profile photo could not be fully removed.');
+    } finally {
+      setIsAvatarUploading(false);
+    }
+  };
 
   // Dedicated history-safe auth navigation (Pushes history so browser Back navigates between screens rather than exiting)
   const navigateToAuth = useCallback((next: AuthScreen) => {
@@ -299,14 +395,14 @@ export default function App() {
         return;
       }
 
-      // 2. Handle sub-auth screens (e.g. going back from onboarding or forgot-password to login)
+      // 2. Handle the onboarding screen's browser history
       if (e.state && e.state.authScreen) {
         setAuthScreen(e.state.authScreen);
         if (e.state.tab) setStudentTab(e.state.tab);
       } else {
-        // Fallback: if currently on onboarding or forgot-password, go back to login rather than exiting the web app
+        // Fallback: return from onboarding to login rather than exiting the web app
         setAuthScreen((current) => {
-          if (current === 'onboarding' || current === 'forgot-password' || current === 'reset-password') {
+          if (current === 'onboarding') {
             return 'login';
           }
           return current;
@@ -324,10 +420,13 @@ export default function App() {
       localStorage.removeItem('elite_track_role');
       localStorage.removeItem('elite_track_email');
       localStorage.removeItem('elite_track_name');
+      localStorage.removeItem('elite_track_designation');
       localStorage.removeItem('elite_track_is_admin');
       localStorage.removeItem('elite_track_student_tab');
     }
     setIsAdminSession(false);
+    setUserDesignation('');
+    setUserAvatarUrl('');
     verifiedAdminUserRef.current = null;
     setIsRoleSwitcherOpen(false);
     setIsGlobalLoading(false);
@@ -385,9 +484,11 @@ export default function App() {
               localStorage.getItem('elite_track_name') || ''
             );
             setCurrentStudent(studentProfile);
+            setUserAvatarUrl(studentProfile.avatarUrl || '');
             setStudents([studentProfile]);
           } else {
             setCurrentStudent(createBlankStudentRecord('preview-user', 'preview@nec.edu.in', 'Preview User'));
+            setUserAvatarUrl('');
             setStudents([]);
           }
         } else if (userRole === 'faculty' || userRole === 'hod') {
@@ -497,6 +598,7 @@ export default function App() {
       setRole('super_admin');
       setUserDept('Administration');
       setUserName(verifiedAdminUserRef.current.name);
+      setUserAvatarUrl(verifiedAdminUserRef.current.avatarUrl);
       setAuthScreen('authenticated');
       triggerToast('info', 'Exited Preview Mode', `Returned to Super Admin session (${verifiedAdminUserRef.current.email}).`);
       await loadWorkspaceData('super_admin', verifiedAdminUserRef.current.id, 'Administration', true);
@@ -520,6 +622,7 @@ export default function App() {
     setRole(targetRole);
     setUserDept(targetDept);
     setUserName(resolvedName);
+    setUserAvatarUrl('');
     setAuthScreen('authenticated');
 
     localStorage.setItem('elite_track_auth', 'authenticated');
@@ -610,21 +713,32 @@ export default function App() {
           id: user.id,
           name: identity.name,
           email: identity.email,
+          avatarUrl: identity.avatarUrl,
         };
       } else {
         verifiedAdminUserRef.current = null;
       }
 
-      const effectiveDept = identity.email === 'deanrd@nec.edu.in' ? '' : (identity.department || 'CSE');
+      const effectiveDept =
+        identity.displayTitle === 'Dean'
+          ? ''
+          : identity.department || (identity.role === 'student' ? '' : 'CSE');
 
       setRole(identity.role);
       setUserName(identity.name);
+      setUserAvatarUrl(identity.avatarUrl);
       setUserDept(effectiveDept);
+      setUserDesignation(identity.displayTitle);
       setIsAdminSession(isAdmin);
 
       localStorage.setItem('elite_track_role', identity.role);
       localStorage.setItem('elite_track_email', identity.email);
       localStorage.setItem('elite_track_name', identity.name);
+      if (identity.displayTitle) {
+        localStorage.setItem('elite_track_designation', identity.displayTitle);
+      } else {
+        localStorage.removeItem('elite_track_designation');
+      }
       localStorage.removeItem('elite_track_is_admin');
 
       if (identity.role === 'student' && !identity.onboardingCompleted) {
@@ -640,13 +754,22 @@ export default function App() {
       console.warn('[App] handleAuthUser error:', err);
       loadedUserIdRef.current = null;
       setIsGlobalLoading(false);
-      if (String(err?.message || '').includes('ACCOUNT_DEACTIVATED')) {
-        await supabase?.auth.signOut().catch(() => {});
-        resetLocalSessionState();
+      const errorMessage = String(err?.message || '');
+      await supabase?.auth.signOut().catch(() => {});
+      resetLocalSessionState();
+      if (errorMessage.includes('ACCOUNT_DEACTIVATED')) {
         triggerToast(
           'error',
           'Account Deactivated',
           'Your institutional account has been deactivated. Contact the Super Admin.'
+        );
+      } else if (errorMessage.includes(ACCOUNT_NOT_APPROVED_ERROR)) {
+        triggerToast('info', 'Access not enabled', ACCOUNT_NOT_APPROVED_MESSAGE);
+      } else {
+        triggerToast(
+          'error',
+          'Sign-in could not be completed',
+          'We couldn’t verify your account right now. Please try again later.'
         );
       }
     } finally {
@@ -709,8 +832,6 @@ export default function App() {
               }
             }, 0);
           }
-        } else if (event === 'PASSWORD_RECOVERY') {
-          setAuthScreen('reset-password');
         } else if (event === 'SIGNED_OUT') {
           if (!isLoggingOutRef.current) {
             resetLocalSessionStateRef.current();
@@ -909,15 +1030,10 @@ export default function App() {
         <div className="relative z-10">
           <AuthAndOnboarding
             screen={authScreen}
-            role={role}
-            onSelectRole={setRole}
             onNavigateAuth={navigateToAuth}
             student={currentStudent}
             onUpdateStudent={handleUpdateCurrentStudent}
             onTriggerToast={triggerToast}
-            onQuickDemoLogin={(demoRole, demoEmail, demoName, demoDept) =>
-              handleSwitchPreviewRole(demoRole, demoDept, demoName, demoEmail)
-            }
           />
         </div>
       ) : (
@@ -1193,21 +1309,12 @@ export default function App() {
                 </div>
               ) : (
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/40 border border-slate-700/60 shadow-sm cursor-default select-none">
-                  <div className="w-6 h-6 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-xs font-black font-mono shadow-sm">
-                    {role === 'principal'
-                      ? 'P'
-                      : role === 'hod'
-                      ? /elite\s*squad/i.test(userDept || '')
-                        ? 'ES'
-                        : /placement|training|general|administration/i.test(userDept || '')
-                        ? 'PO'
-                        : 'H'
-                      : role === 'faculty'
-                      ? userName.trim().toLowerCase() === 'dean'
-                        ? 'D'
-                        : 'F'
-                      : 'S'}
-                  </div>
+                  <UserAvatar
+                    name={userName}
+                    src={userAvatarUrl}
+                    className="w-6 h-6 shadow-sm"
+                    textClassName="text-xs font-mono"
+                  />
                   <div className="text-left hidden sm:block">
                     <p className="text-xs font-bold leading-tight text-white truncate max-w-[130px]">
                       {userName}
@@ -1252,7 +1359,7 @@ export default function App() {
                       setShowProfileEditModal(true);
                     }}
                     className="p-1 rounded-lg hover:bg-white/10 text-amber-300/80 hover:text-amber-200 transition-colors ml-0.5"
-                    title="Edit your Name & Designation"
+                    title="Edit your profile details and photo"
                   >
                     <Edit3 className="w-3 h-3" />
                   </button>
@@ -1525,12 +1632,13 @@ export default function App() {
               <Suspense
                 fallback={
                   <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
-                    Loading Principal oversight workspace...
+                    Loading institutional oversight workspace...
                   </div>
                 }
               >
                 <PrincipalWorkspace
                   principalName={userName}
+                  executiveTitle={userDesignation || 'Principal'}
                   students={students}
                   commands={commands}
                   opportunities={opportunities}
@@ -1740,7 +1848,7 @@ export default function App() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">Profile Details</h3>
-                <p className="text-xs text-slate-500">Update your display name and official designation.</p>
+                <p className="text-xs text-slate-500">Update your profile. Photos are visible to other users; otherwise we show your initial.</p>
               </div>
               <button
                 type="button"
@@ -1765,6 +1873,56 @@ export default function App() {
                 />
               </div>
 
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+                <UserAvatar
+                  name={tempName || userName}
+                  src={userAvatarUrl}
+                  className="w-12 h-12"
+                  textClassName="text-lg"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Profile photo</p>
+                  <p className="text-[11px] text-slate-500">JPEG, PNG, WebP, or GIF · up to 2 MB</p>
+                  {!isSupabaseConfigured && (
+                    <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                      Photo uploads require the Supabase profile storage setup.
+                    </p>
+                  )}
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => avatarFileInputRef.current?.click()}
+                      disabled={
+                        isAvatarUploading ||
+                        !isSupabaseConfigured ||
+                        !loadedUserIdRef.current ||
+                        loadedUserIdRef.current.startsWith('preview-')
+                      }
+                      className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-500/25 disabled:opacity-50 dark:text-amber-300"
+                    >
+                      {isAvatarUploading ? 'Uploading…' : 'Choose photo'}
+                    </button>
+                    {userAvatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveAvatar()}
+                        disabled={isAvatarUploading}
+                        className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    ref={avatarFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(event) => void handleUploadAvatar(event.target.files?.[0] || null)}
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Designation / Role
@@ -1773,12 +1931,13 @@ export default function App() {
                   type="text"
                   value={tempDesignation}
                   onChange={(e) => setTempDesignation(e.target.value)}
+                  readOnly={isSystemDesignationLocked}
                   placeholder="e.g. Faculty Mentor · Placement Cell"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
 
                 {/* 1-click preset chips so users never need to type long details */}
-                <div className="flex flex-wrap gap-1.5 mt-2">
+                {!isSystemDesignationLocked && <div className="flex flex-wrap gap-1.5 mt-2">
                   <span className="text-[10px] text-slate-400 self-center">Quick pick:</span>
                   {[
                     'Faculty Mentor',
@@ -1796,7 +1955,12 @@ export default function App() {
                       {chip}
                     </button>
                   ))}
-                </div>
+                </div>}
+                {isSystemDesignationLocked && (
+                  <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                    This display title is managed by the administrator.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1830,8 +1994,20 @@ export default function App() {
                 type="button"
                 onClick={async () => {
                   const cleanName = tempName.trim();
-                  const cleanDesig = tempDesignation.trim();
+                  const cleanDesig = isSystemDesignationLocked
+                    ? userDesignation
+                    : tempDesignation.trim();
                   if (cleanName) {
+                    const saved = await updateOwnProfileDisplay(loadedUserIdRef.current, { fullName: cleanName });
+                    const hasPersistedSession = Boolean(
+                      isSupabaseConfigured &&
+                      loadedUserIdRef.current &&
+                      !loadedUserIdRef.current.startsWith('preview-')
+                    );
+                    if (hasPersistedSession && !saved) {
+                      triggerToast('error', 'Profile Update Failed', 'Your display name could not be saved.');
+                      return;
+                    }
                     setUserName(cleanName);
                     localStorage.setItem('elite_track_name', cleanName);
                     if (role === 'student') {
@@ -1840,7 +2016,6 @@ export default function App() {
                         prev.map((s) => (s.id === currentStudent.id ? { ...s, name: cleanName } : s))
                       );
                     }
-                    await updateOwnProfileDisplay(loadedUserIdRef.current, { fullName: cleanName });
                   }
                   if (cleanDesig) {
                     setUserDesignation(cleanDesig);
@@ -1861,6 +2036,7 @@ export default function App() {
       {/* Role-Specific Floating Guided Tour ("Smoke Message" Onboarding Overlay) */}
       <RoleGuidedTour
         role={role}
+        displayTitle={userDesignation}
         isOpen={showGuidedTour}
         onClose={(markCompleted = true) => {
           setShowGuidedTour(false);

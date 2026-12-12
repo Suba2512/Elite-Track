@@ -50,8 +50,8 @@ export const FeatureCloudGuide: React.FC<FeatureCloudGuideProps> = ({ isOpen, on
       title: 'Connected Coding Platforms & Live Sync',
       badge: 'Coding Intelligence',
       description:
-        'Tap any connected coding platform on your dashboard to inspect your live performance across LeetCode, Codeforces, CodeChef, and GitHub Repositories. You can also manually adjust or refresh any platform if APIs are restricted.',
-      highlight: 'Weighted Score Algorithm: Codeforces (×2) · CodeChef (×1) · LeetCode',
+        'Tap a connected platform to inspect its stats. LeetCode, Codeforces, and GitHub can sync automatically; add CodeChef under Other Platforms with a manually entered, unverified count.',
+      highlight: 'Only verified LeetCode and Codeforces metrics contribute to coding rankings.',
       icon: (
         <div className="w-12 h-12 rounded-2xl bg-[#D9A441]/10 text-[#D9A441] flex items-center justify-center">
           <Code2 className="w-6 h-6" />

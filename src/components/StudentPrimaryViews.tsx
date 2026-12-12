@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   Sparkles,
   Terminal,
+  Trash2,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ import {
   getStudentForumName,
 } from '../utils/batchUtils';
 import { CodingActivityHeatmap } from './common/CodingActivityHeatmap';
+import { UserAvatar } from './common/UserAvatar';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
 
 interface StudentPrimaryViewsProps {
@@ -65,6 +67,40 @@ interface StudentPrimaryViewsProps {
   assessmentParticipants?: AssessmentParticipant[];
   assessmentResults?: AssessmentResult[];
 }
+
+type StandardCodingPlatform = 'LeetCode' | 'Codeforces' | 'GitHub';
+
+const STANDARD_CODING_PLATFORMS: StandardCodingPlatform[] = [
+  'LeetCode',
+  'Codeforces',
+  'GitHub',
+];
+
+const CODEFORCES_RATING_RANGE_ORDER = ['<1200', '1200–1599', '1600–1999', '2000–2399', '2400+'];
+
+const STANDARD_CODING_PROFILE_DETAILS: Record<
+  StandardCodingPlatform,
+  { profileUrl: (handle: string) => string; secondaryLabel: string; secondaryValue: string; placeholder: string }
+> = {
+  LeetCode: {
+    profileUrl: (handle) => `https://leetcode.com/u/${encodeURIComponent(handle)}`,
+    secondaryLabel: 'Rank',
+    secondaryValue: 'Unrated',
+    placeholder: 'https://leetcode.com/u/handle',
+  },
+  Codeforces: {
+    profileUrl: (handle) => `https://codeforces.com/profile/${encodeURIComponent(handle)}`,
+    secondaryLabel: 'Rating',
+    secondaryValue: 'Unrated',
+    placeholder: 'https://codeforces.com/profile/handle',
+  },
+  GitHub: {
+    profileUrl: (handle) => `https://github.com/${encodeURIComponent(handle)}`,
+    secondaryLabel: 'Repositories',
+    secondaryValue: '0 Repos',
+    placeholder: 'https://github.com/username',
+  },
+};
 
 export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   activeTab,
@@ -95,11 +131,17 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   const [newPlatformName, setNewPlatformName] = useState('');
   const [newPlatformHandle, setNewPlatformHandle] = useState('');
   const [newPlatformCount, setNewPlatformCount] = useState('');
+  const [editingOtherPlatformId, setEditingOtherPlatformId] = useState<string | null>(null);
+  const [showConnectProfileSheet, setShowConnectProfileSheet] = useState(false);
+  const [standardProfilePlatform, setStandardProfilePlatform] = useState<StandardCodingPlatform>('LeetCode');
+  const [standardProfileInput, setStandardProfileInput] = useState('');
+  const [standardProfileBadgesInput, setStandardProfileBadgesInput] = useState('');
 
   // Edit Platform URL inline state
   const [editingPlatformId, setEditingPlatformId] = useState<string | null>(null);
   const [editingUrlValue, setEditingUrlValue] = useState('');
   const [syncingPlatformId, setSyncingPlatformId] = useState<string | null>(null);
+  const [removingPlatformId, setRemovingPlatformId] = useState<string | null>(null);
 
   // Analytics date range state
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '6m'>('7d');
@@ -141,7 +183,16 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
   }
 
   const handleRefreshPlatform = async (plat: CodingPlatformProfile) => {
-    const standardPlatforms = ['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'];
+    if (plat.platform.toLowerCase() === 'codechef') {
+      onTriggerToast(
+        'info',
+        'CodeChef Is Unverified',
+        'CodeChef is managed as an other platform. Use Edit Count to update its details.'
+      );
+      return;
+    }
+
+    const standardPlatforms = ['LeetCode', 'Codeforces', 'GitHub'];
     if (!standardPlatforms.includes(plat.platform)) {
       onTriggerToast(
         'info',
@@ -153,7 +204,11 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
     setSyncingPlatformId(plat.id);
     try {
-      const serverResult = await api.syncCodingPlatform(plat.platform, plat.url || plat.handle);
+      const serverResult = await api.syncCodingPlatform(
+        plat.platform,
+        plat.url || plat.handle,
+        plat.platform === 'LeetCode' && plat.badgesSource === 'self-reported' ? plat.badges : undefined
+      );
       let resolved: {
         success: boolean;
         verified: boolean;
@@ -162,6 +217,10 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         easySolved?: number;
         mediumSolved?: number;
         hardSolved?: number;
+        problemRatingRanges?: Record<string, number>;
+        contestsCount?: number;
+        badges?: string[];
+        badgesSource?: 'leetcode' | 'self-reported';
         rating?: number;
         rank?: string;
         submissionCalendar?: Record<string, number>;
@@ -190,9 +249,13 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               ...p,
               handle: resolved.handle || p.handle,
               solvedCount: verifiedCount,
-              easySolved: resolved.easySolved ?? p.easySolved,
-              mediumSolved: resolved.mediumSolved ?? p.mediumSolved,
-              hardSolved: resolved.hardSolved ?? p.hardSolved,
+              easySolved: plat.platform === 'LeetCode' ? resolved.easySolved ?? p.easySolved : undefined,
+              mediumSolved: plat.platform === 'LeetCode' ? resolved.mediumSolved ?? p.mediumSolved : undefined,
+              hardSolved: plat.platform === 'LeetCode' ? resolved.hardSolved ?? p.hardSolved : undefined,
+              problemRatingRanges: plat.platform === 'Codeforces' ? resolved.problemRatingRanges : undefined,
+              contestsCount: plat.platform === 'Codeforces' ? resolved.contestsCount : undefined,
+              badges: plat.platform === 'LeetCode' ? resolved.badges ?? p.badges : undefined,
+              badgesSource: plat.platform === 'LeetCode' ? resolved.badgesSource ?? p.badgesSource : undefined,
               rating: resolved.rating ?? p.rating,
               rank: resolved.rank ?? p.rank,
               submissionCalendar: resolved.submissionCalendar ?? p.submissionCalendar,
@@ -226,26 +289,75 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     }
   };
 
+  const handleRemovePlatform = async (plat: CodingPlatformProfile) => {
+    if (removingPlatformId) return;
+    const confirmed = window.confirm(
+      `Remove your ${plat.platform} profile and its saved stats? You can connect it again later.`
+    );
+    if (!confirmed) return;
+
+    setRemovingPlatformId(plat.id);
+    try {
+      if (isSupabaseConfigured) {
+        const result = await api.deleteCodingPlatform(plat.platform);
+        if (!result.success) {
+          onTriggerToast('error', 'Profile Not Removed', result.error || 'Could not remove this profile.');
+          return;
+        }
+      }
+
+      const nextPlatforms = student.platforms.filter((profile) => profile.id !== plat.id);
+      onUpdateStudent({
+        ...student,
+        platforms: nextPlatforms,
+        totalSolved: calculateTotalSolvedAcrossPlatforms(
+          nextPlatforms.filter((profile) => profile.verificationType === 'Auto-verified')
+        ),
+      });
+      onTriggerToast('success', 'Profile Removed', `${plat.platform} and its saved stats were removed.`);
+    } finally {
+      setRemovingPlatformId(null);
+    }
+  };
+
   const handleAddOtherPlatformSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const count = parseInt(newPlatformCount, 10);
-    if (!newPlatformName.trim() || Number.isNaN(count) || count < 0) {
+    const platformName = newPlatformName.trim();
+    const isCodeChef = platformName.toLowerCase() === 'codechef';
+    const handle = isCodeChef
+      ? extractHandle('CodeChef', newPlatformHandle)
+      : newPlatformHandle.trim() || student.rollNo.toLowerCase();
+    const count = Number(newPlatformCount);
+    if (!platformName || !Number.isSafeInteger(count) || count < 0 || count > 1_000_000) {
       onTriggerToast('error', 'Missing Fields', 'Enter platform name and valid solved count.');
       return;
     }
+    if (isCodeChef && !handle) {
+      onTriggerToast('error', 'CodeChef Handle Required', 'Enter your CodeChef username or profile URL.');
+      return;
+    }
+
+    const existing = editingOtherPlatformId
+      ? student.platforms.find((profile) => profile.id === editingOtherPlatformId)
+      : student.platforms.find((profile) => profile.platform.trim().toLowerCase() === platformName.toLowerCase());
     const created: CodingPlatformProfile = {
-      id: `plat-${Date.now()}`,
-      platform: newPlatformName.trim(),
-      handle: newPlatformHandle.trim() || student.rollNo.toLowerCase(),
-      url: `https://${newPlatformName.trim().toLowerCase().replace(/\s+/g, '')}.com`,
+      ...(existing || {}),
+      id: existing?.id || `plat-${Date.now()}`,
+      platform: platformName,
+      handle,
+      url: isCodeChef
+        ? `https://www.codechef.com/users/${encodeURIComponent(handle)}`
+        : existing?.url || `https://${platformName.toLowerCase().replace(/\s+/g, '')}.com`,
       solvedCount: count,
-      secondaryLabel: 'Manual Track',
+      secondaryLabel: isCodeChef ? 'Problem Count' : 'Manual Track',
       secondaryValue: `${count} Problems`,
       verificationType: 'Self-reported',
       lastSynced: 'Just now',
       syncStatus: 'synced',
     };
-    const nextPlatforms = [...student.platforms, created];
+    const nextPlatforms = existing
+      ? student.platforms.map((profile) => (profile.id === existing.id ? created : profile))
+      : [...student.platforms, created];
     onUpdateStudent({
       ...student,
       platforms: nextPlatforms,
@@ -256,12 +368,112 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
     setNewPlatformName('');
     setNewPlatformHandle('');
     setNewPlatformCount('');
+    setEditingOtherPlatformId(null);
     setShowAddPlatformSheet(false);
     onTriggerToast(
       'success',
-      `Added ${created.platform}`,
-      'Saved as a self-reported coding platform.'
+      existing ? `Updated ${created.platform}` : `Added ${created.platform}`,
+      'Saved as an unverified coding platform.'
     );
+  };
+
+  const openOtherPlatformEditor = (profile?: CodingPlatformProfile) => {
+    setEditingOtherPlatformId(profile?.id || null);
+    setNewPlatformName(profile?.platform || '');
+    setNewPlatformHandle(profile?.handle || '');
+    setNewPlatformCount(profile ? String(profile.solvedCount) : '');
+    setShowAddPlatformSheet(true);
+  };
+
+  const handleConnectStandardProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const handle = extractHandle(standardProfilePlatform, standardProfileInput);
+    if (!handle) {
+      onTriggerToast('error', 'Profile Required', `Enter your ${standardProfilePlatform} URL or username.`);
+      return;
+    }
+
+    const details = STANDARD_CODING_PROFILE_DETAILS[standardProfilePlatform];
+    const existing = student.platforms.find(
+      (profile) => profile.platform.toLowerCase() === standardProfilePlatform.toLowerCase()
+    );
+    const selfReportedBadges = standardProfilePlatform === 'LeetCode'
+      ? standardProfileBadgesInput
+          .split(/[,\n]/)
+          .map((badge) => badge.trim().slice(0, 80))
+          .filter(Boolean)
+          .filter((badge, index, badges) => badges.findIndex((candidate) => candidate.toLowerCase() === badge.toLowerCase()) === index)
+          .slice(0, 20)
+      : [];
+    const sameHandle = existing?.handle.toLowerCase() === handle.toLowerCase();
+    const keepExistingBadges =
+      standardProfilePlatform === 'LeetCode' &&
+      sameHandle &&
+      existing?.badgesSource === 'leetcode';
+    const connectedProfile: CodingPlatformProfile = {
+      ...(sameHandle && existing ? existing : {}),
+      id: existing?.id || `plat-${standardProfilePlatform.toLowerCase()}`,
+      platform: standardProfilePlatform,
+      handle,
+      url: details.profileUrl(handle),
+      linkedAt: sameHandle && existing?.linkedAt ? existing.linkedAt : new Date().toISOString(),
+      solvedCount: sameHandle ? existing?.solvedCount || 0 : 0,
+      secondaryLabel: details.secondaryLabel,
+      secondaryValue: sameHandle ? existing?.secondaryValue || details.secondaryValue : details.secondaryValue,
+      verificationType: sameHandle ? existing?.verificationType || 'Pending verification' : 'Pending verification',
+      lastSynced: sameHandle ? existing?.lastSynced || 'Pending sync' : 'Pending sync',
+      syncStatus: sameHandle ? existing?.syncStatus || 'pending' : 'pending',
+      badges: selfReportedBadges.length
+        ? selfReportedBadges
+        : keepExistingBadges
+          ? existing.badges
+          : undefined,
+      badgesSource: selfReportedBadges.length
+        ? 'self-reported'
+        : keepExistingBadges
+          ? existing.badgesSource
+          : undefined,
+    };
+    const nextPlatforms = existing
+      ? student.platforms.map((profile) => profile.id === existing.id ? connectedProfile : profile)
+      : [...student.platforms, connectedProfile];
+
+    onUpdateStudent({
+      ...student,
+      platforms: nextPlatforms,
+      totalSolved: calculateTotalSolvedAcrossPlatforms(
+        nextPlatforms.filter((profile) => profile.verificationType === 'Auto-verified')
+      ),
+    });
+    setStandardProfileInput('');
+    setStandardProfileBadgesInput('');
+    setShowConnectProfileSheet(false);
+    onTriggerToast(
+      'success',
+      `${standardProfilePlatform} Profile Saved`,
+      'Your profile link is saved. Use Refresh on its card to verify and sync stats.'
+    );
+  };
+
+  const openStandardProfileEditor = (platform: StandardCodingPlatform, profile?: CodingPlatformProfile) => {
+    const existingProfile = profile || student.platforms.find(
+      (candidate) => candidate.platform.toLowerCase() === platform.toLowerCase()
+    );
+    setStandardProfilePlatform(platform);
+    setStandardProfileInput(existingProfile?.url || '');
+    setStandardProfileBadgesInput(
+      platform === 'LeetCode' && existingProfile?.badgesSource === 'self-reported'
+        ? existingProfile.badges?.join(', ') || ''
+        : ''
+    );
+    setShowConnectProfileSheet(true);
+  };
+
+  const openConnectProfileSheet = () => {
+    const firstUnlinkedPlatform = STANDARD_CODING_PLATFORMS.find(
+      (platform) => !student.platforms.some((profile) => profile.platform.toLowerCase() === platform.toLowerCase())
+    ) || STANDARD_CODING_PLATFORMS[0];
+    openStandardProfileEditor(firstUnlinkedPlatform);
   };
 
   // ============================================================================
@@ -703,14 +915,12 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
             {/* Avatar inside Warm Story Ring */}
             <div className="p-1 rounded-full story-ring-active shrink-0">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-[#E8D8C3] border-2 border-[#F6F1E9] dark:border-[#011425]">
-                <img
-                  src={student.avatarUrl}
-                  alt={student.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <UserAvatar
+                name={student.name}
+                src={student.avatarUrl}
+                className="w-24 h-24 border-2 border-[#F6F1E9] dark:border-[#011425] sm:w-28 sm:h-28"
+                textClassName="text-3xl"
+              />
             </div>
 
             {/* Bio & Stats Row */}
@@ -729,7 +939,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onNavigateTab('settings')}
@@ -956,7 +1166,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 Linked Coding Profiles
               </h1>
               <p className="text-xs sm:text-sm text-[#5C7C89] dark:text-[#89A7B3] mt-1">
-                Auto-verified handles sync every hour. Additional platforms can be logged as self-reported entries.
+                LeetCode, Codeforces, and GitHub can be synced automatically. Add CodeChef under Other Platforms with a self-reported count.
               </p>
             </div>
 
@@ -983,11 +1193,18 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 )}
               <button
                 type="button"
-                onClick={() => setShowAddPlatformSheet(true)}
+                onClick={openConnectProfileSheet}
                 className="px-4 py-2 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 border border-[#1F4959] dark:border-amber-400 transition-colors inline-flex items-center gap-1.5 min-h-[40px] shadow-sm"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Other Platform</span>
+                <span>Connect Profile</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openOtherPlatformEditor()}
+                className="px-3 py-2 rounded-xl border border-[#1F4959]/20 dark:border-white/20 text-[#1F4959] dark:text-slate-100 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 min-h-[40px]"
+              >
+                Add Other Platform
               </button>
             </div>
           </div>
@@ -1000,7 +1217,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               No coding platforms linked yet
             </h2>
             <p className="text-xs text-[#5C7C89] max-w-md mt-1.5">
-              Connect your LeetCode, Codeforces, CodeChef, or GitHub URLs so Placement Faculty can track your weekly progress automatically.
+              Connect LeetCode, Codeforces, and GitHub for automatic sync, or add CodeChef as an unverified other platform.
             </p>
             {previewEmptyProfiles && (
               <button
@@ -1047,12 +1264,18 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     <p className="text-2xl font-bold font-mono-num text-[#1F4959] dark:text-[#F6F1E9]">
                       {plat.solvedCount}
                     </p>
-                    <p className="text-[11px] text-[#5C7C89]">Problems / Entries</p>
+                    <p className="text-[11px] text-[#5C7C89]">
+                      {plat.platform === 'GitHub'
+                        ? 'Public Repositories'
+                        : ['LeetCode', 'Codeforces', 'CodeChef'].includes(plat.platform)
+                          ? 'Solved Problems'
+                          : 'Problems / Entries'}
+                    </p>
                   </div>
                 </div>
 
-                {/* Difficulty breakdown if available */}
-                {plat.easySolved !== undefined && (
+                {/* LeetCode difficulty categories */}
+                {plat.platform === 'LeetCode' && plat.easySolved !== undefined && (
                   <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10 text-xs">
                     <div>
                       <span className="text-[#5C7C89]">Easy: </span>
@@ -1069,11 +1292,55 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   </div>
                 )}
 
-                <div className="text-xs text-[#5C7C89] flex items-center justify-between">
+                {plat.platform === 'LeetCode' && plat.badges && plat.badges.length > 0 && (
+                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <p className="text-[11px] font-semibold text-[#5C7C89]">LeetCode Badges</p>
+                      {plat.badgesSource === 'self-reported' && (
+                        <span className="text-[10px] font-semibold text-[#C9825B]">Self-reported</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {plat.badges.map((badge) => (
+                        <span
+                          key={badge}
+                          className="px-2 py-1 rounded-lg bg-[#1F4959]/8 dark:bg-white/10 text-[11px] text-[#1F4959] dark:text-[#CFE0E3]"
+                        >
+                          {badge}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {plat.platform === 'Codeforces' &&
+                  plat.problemRatingRanges &&
+                  Object.values(plat.problemRatingRanges).some((count) => count > 0) && (
+                    <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10 text-xs">
+                      <p className="text-[11px] font-semibold text-[#5C7C89] mb-2">Solved by Codeforces problem rating</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {CODEFORCES_RATING_RANGE_ORDER
+                          .filter((range) => (plat.problemRatingRanges?.[range] || 0) > 0)
+                          .map((range) => (
+                            <div key={range}>
+                              <span className="text-[#5C7C89]">{range}: </span>
+                              <strong className="font-mono-num">{plat.problemRatingRanges?.[range]}</strong>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                <div className="text-xs text-[#5C7C89] flex flex-wrap items-center justify-between gap-2">
                   <span>
                     {plat.secondaryLabel}: <strong className="text-[#242424] dark:text-[#F6F1E9]">{plat.secondaryValue}</strong>
                   </span>
-                  <span>Synced {plat.lastSynced}</span>
+                  {plat.contestsCount !== undefined && (
+                    <span>
+                      Contests: <strong className="text-[#242424] dark:text-[#F6F1E9]">{plat.contestsCount}</strong>
+                    </span>
+                  )}
+                  <span>{plat.verificationType === 'Self-reported' ? 'Updated' : 'Synced'} {plat.lastSynced}</span>
                 </div>
 
                 {/* Inline Edit URL Form */}
@@ -1092,8 +1359,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          const isStd = ['LeetCode', 'Codeforces', 'CodeChef', 'GitHub'].includes(plat.platform);
+                        onClick={async () => {
+                          const isManualCodeChef = plat.platform.toLowerCase() === 'codechef';
+                          const isStd = ['LeetCode', 'Codeforces', 'GitHub'].includes(plat.platform);
                           const nextHandle = extractHandle(plat.platform, editingUrlValue) || plat.handle;
                           const updated = student.platforms.map((p) =>
                             p.id === plat.id
@@ -1101,9 +1369,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                                   ...p,
                                   url: editingUrlValue,
                                   handle: nextHandle,
-                                  verificationType: (isStd ? 'Pending verification' : 'Self-reported') as CodingPlatformProfile['verificationType'],
-                                  syncStatus: (isStd ? 'pending' : 'synced') as CodingPlatformProfile['syncStatus'],
-                                  lastSynced: isStd ? 'Pending sync' : 'Updated just now',
+                                  verificationType: (isManualCodeChef ? 'Self-reported' : isStd ? 'Pending verification' : 'Self-reported') as CodingPlatformProfile['verificationType'],
+                                  syncStatus: (isManualCodeChef || !isStd ? 'synced' : 'pending') as CodingPlatformProfile['syncStatus'],
+                                  lastSynced: isManualCodeChef || !isStd ? 'Updated just now' : 'Pending sync',
                                 }
                               : p
                           );
@@ -1112,7 +1380,9 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                           onTriggerToast(
                             'success',
                             'Profile Link Updated',
-                            isStd
+                            isManualCodeChef
+                              ? 'Updated CodeChef profile link. Its solved count remains unverified.'
+                              : isStd
                               ? `Updated ${plat.platform} URL. Click Refresh to run server verification.`
                               : `Updated ${plat.platform} URL.`
                           );
@@ -1127,16 +1397,27 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
 
                 <div className="pt-3 border-t border-[#1F4959]/10 dark:border-white/10 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleRefreshPlatform(plat)}
-                      className="px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-amber-500/35 text-[#1F4959] dark:text-slate-100 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
-                    >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${syncingPlatformId === plat.id ? 'animate-spin' : ''}`}
-                      />
-                      <span>Refresh</span>
-                    </button>
+                    {plat.platform.toLowerCase() === 'codechef' ? (
+                      <button
+                        type="button"
+                        onClick={() => openOtherPlatformEditor(plat)}
+                        className="px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-amber-500/35 text-[#1F4959] dark:text-slate-100 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit Count</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRefreshPlatform(plat)}
+                        className="px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/20 dark:border-amber-500/35 text-[#1F4959] dark:text-slate-100 hover:bg-[#1F4959] hover:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px]"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${syncingPlatformId === plat.id ? 'animate-spin' : ''}`}
+                        />
+                        <span>Refresh</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1147,6 +1428,17 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit Link</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePlatform(plat)}
+                      disabled={removingPlatformId !== null}
+                      aria-label={`Remove ${plat.platform} profile`}
+                      title="Remove profile and saved stats"
+                      className="px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 border border-red-300 dark:border-red-400/40 text-red-700 dark:text-red-300 hover:bg-red-600 hover:text-white dark:hover:bg-red-500 dark:hover:text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 min-h-[38px] disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{removingPlatformId === plat.id ? 'Removing...' : 'Remove'}</span>
                     </button>
                   </div>
 
@@ -1165,6 +1457,121 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
           </div>
         )}
 
+        {showConnectProfileSheet && (
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="connect-profile-sheet-title"
+          >
+            <div className="glass-modal w-full max-w-md rounded-t-[28px] sm:rounded-[28px] p-6">
+              <div className="w-10 h-1.5 bg-[#5C7C89]/30 rounded-full mx-auto mb-4 sm:hidden" />
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 id="connect-profile-sheet-title" className="text-lg font-bold font-serif-display">
+                    Connect Coding Profile
+                  </h3>
+                  <p className="text-xs text-[#5C7C89] mt-1">
+                    Add or update a profile any time after signing in.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowConnectProfileSheet(false)}
+                  aria-label="Close connect profile sheet"
+                  className="p-2 rounded-xl text-[#1F4959] dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/15 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleConnectStandardProfile} className="space-y-4">
+                <div>
+                  <label htmlFor="standard-profile-platform" className="block text-xs font-semibold mb-1">
+                    Platform
+                  </label>
+                  <select
+                    id="standard-profile-platform"
+                    value={standardProfilePlatform}
+                    onChange={(e) => {
+                      const nextPlatform = STANDARD_CODING_PLATFORMS.find(
+                        (platform) => platform === e.target.value
+                      ) || STANDARD_CODING_PLATFORMS[0];
+                      const existingProfile = student.platforms.find(
+                        (profile) => profile.platform.toLowerCase() === nextPlatform.toLowerCase()
+                      );
+                      setStandardProfilePlatform(nextPlatform);
+                      setStandardProfileInput(existingProfile?.url || '');
+                      setStandardProfileBadgesInput(
+                        nextPlatform === 'LeetCode' && existingProfile?.badgesSource === 'self-reported'
+                          ? existingProfile.badges?.join(', ') || ''
+                          : ''
+                      );
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-sm"
+                  >
+                    {STANDARD_CODING_PLATFORMS.map((platform) => (
+                      <option key={platform} value={platform}>{platform}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="standard-profile-url" className="block text-xs font-semibold mb-1">
+                    Profile URL or username
+                  </label>
+                  <input
+                    id="standard-profile-url"
+                    type="text"
+                    required
+                    autoComplete="url"
+                    placeholder={STANDARD_CODING_PROFILE_DETAILS[standardProfilePlatform].placeholder}
+                    value={standardProfileInput}
+                    onChange={(e) => setStandardProfileInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-sm"
+                  />
+                </div>
+                {standardProfilePlatform === 'LeetCode' && (
+                  <div>
+                    <label htmlFor="leetcode-badges" className="block text-xs font-semibold mb-1">
+                      Badge names (optional)
+                    </label>
+                    <textarea
+                      id="leetcode-badges"
+                      rows={2}
+                      maxLength={1600}
+                      placeholder="e.g. 50 Days Badge, Annual Badge"
+                      value={standardProfileBadgesInput}
+                      onChange={(e) => setStandardProfileBadgesInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-sm resize-y"
+                    />
+                    <p className="text-[11px] text-[#5C7C89] mt-1">
+                      We try to fetch badges from LeetCode first. Enter names here only if automatic badge fetching is unavailable; those will be marked self-reported.
+                    </p>
+                  </div>
+                )}
+                <p className="text-[11px] text-[#5C7C89]">
+                  The link is saved to your student profile. Use Refresh on its card to verify and sync stats.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowConnectProfileSheet(false)}
+                    className="flex-1 py-3 rounded-2xl border border-[#1F4959]/20 text-xs font-semibold min-h-[46px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-3 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 min-h-[46px]"
+                  >
+                    Save Profile Link
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {/* Add Other Platform Bottom Sheet / Modal */}
         {showAddPlatformSheet && (
           <div
@@ -1177,7 +1584,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
               <div className="w-10 h-1.5 bg-[#5C7C89]/30 rounded-full mx-auto mb-4 sm:hidden" />
               <div className="flex items-center justify-between mb-4">
                 <h3 id="add-plat-sheet-title" className="text-lg font-bold font-serif-display">
-                  Add Other Coding Platform
+                  {editingOtherPlatformId ? 'Edit Coding Platform' : 'Add Other Coding Platform'}
                 </h3>
                 <button
                   type="button"
@@ -1198,7 +1605,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                     id="sheet-plat-name"
                     type="text"
                     required
-                    placeholder="e.g. AtCoder, TopCoder, HackerEarth"
+                    placeholder="e.g. CodeChef, AtCoder, TopCoder"
                     value={newPlatformName}
                     onChange={(e) => setNewPlatformName(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-sm"
@@ -1211,7 +1618,8 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   <input
                     id="sheet-plat-handle"
                     type="text"
-                    placeholder="e.g. ananya_atcoder"
+                    required={newPlatformName.trim().toLowerCase() === 'codechef'}
+                    placeholder="Required for CodeChef"
                     value={newPlatformHandle}
                     onChange={(e) => setNewPlatformHandle(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b2b3c] border border-[#1F4959]/20 text-sm"
@@ -1219,11 +1627,14 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                 </div>
                 <div>
                   <label htmlFor="sheet-plat-count" className="block text-xs font-semibold mb-1">
-                    Problems Solved (Self-reported count)
+                    Problems Solved (unverified)
                   </label>
                   <input
                     id="sheet-plat-count"
                     type="number"
+                    min="0"
+                    max="1000000"
+                    step="1"
                     required
                     placeholder="e.g. 25"
                     value={newPlatformCount}
@@ -1235,7 +1646,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
                   type="submit"
                   className="w-full py-3 rounded-2xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors min-h-[46px]"
                 >
-                  Save Self-Reported Platform
+                  {editingOtherPlatformId ? 'Save Platform Details' : 'Save Other Platform'}
                 </button>
               </form>
             </div>

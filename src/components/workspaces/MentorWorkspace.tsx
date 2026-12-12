@@ -26,7 +26,7 @@ import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
 import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
 import { api } from '../../utils/apiClient';
-import { isOpportunityExpired } from '../../utils/opportunitySync';
+import { isDirectPublishContest, isOpportunityExpired } from '../../utils/opportunitySync';
 import {
   createMentorDirective,
   fetchPendingAchievements,
@@ -36,6 +36,7 @@ import {
   verifyAchievementInDb,
 } from '../../utils/supabaseDataService';
 import { BrandLogo } from '../common/BrandLogo';
+import { UserAvatar } from '../common/UserAvatar';
 import {
   formatBatchShortLabel,
   getAvailableBatches,
@@ -197,6 +198,9 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
       s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.rollNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.department.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  const facultyReviewOpportunities = opportunities.filter(
+    (opp) => !isDirectPublishContest(opp) && !isOpportunityExpired(opp)
   );
 
   const handleCreateDirective = async (e: React.FormEvent) => {
@@ -721,21 +725,21 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
         <div className="space-y-4">
           <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
             <h2 className="text-base font-bold font-serif-display text-slate-900 dark:text-white mb-1">
-              Hackathon & Hiring Challenge Verification
+              Company Opportunity Review
             </h2>
             <p className="text-xs text-slate-500 mb-6">
-              Authorized placement faculty approve opportunities before they are published to student dashboards or broadcast via WhatsApp.
+              Review company opportunities here. Codeforces, LeetCode, and CodeChef contests go directly to the student contest calendar and do not require faculty approval.
             </p>
 
-            {opportunities.filter((opp) => !isOpportunityExpired(opp)).length === 0 ? (
+            {facultyReviewOpportunities.length === 0 ? (
               <EmptyState
                 icon={Calendar}
-                title="No Upcoming Opportunities Synchronized"
-                description="Live opportunity discovery adapters automatically fetch upcoming company challenges and contests."
+                title="No Company Opportunities Awaiting Review"
+                description="Company opportunities appear here for faculty review. Supported platform contests are published directly to the student calendar."
               />
             ) : (
               <div className="space-y-3">
-                {opportunities.filter((opp) => !isOpportunityExpired(opp)).map((opp) => (
+                {facultyReviewOpportunities.map((opp) => (
                   <div key={opp.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
@@ -835,10 +839,10 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
-                <img
+                <UserAvatar
+                  name={selectedStudent.name}
                   src={selectedStudent.avatarUrl}
-                  alt={selectedStudent.name}
-                  className="w-12 h-12 rounded-full border-2 border-slate-300 dark:border-slate-700 object-cover"
+                  className="w-12 h-12 border-2 border-slate-300 dark:border-slate-700"
                 />
                 <div>
                   <h3 className="text-lg font-bold font-serif-display text-slate-900 dark:text-white">

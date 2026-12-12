@@ -28,6 +28,39 @@ import {
   inferBatchYearFromRollNo,
   normalizeBatchYear,
 } from './batchUtils';
+import { getUserUploadedAvatarUrl } from './avatarUtils';
+
+function parseNumericMetadataRecord(value: unknown): Record<string, number> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const parsed: Record<string, number> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'number' && Number.isFinite(entry)) parsed[key] = entry;
+  }
+  return Object.keys(parsed).length > 0 ? parsed : undefined;
+}
+
+function parseBadgeMetadata(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const badges = [...new Set(
+    value
+      .filter((badge): badge is string => typeof badge === 'string')
+      .map((badge) => badge.trim().slice(0, 80))
+      .filter(Boolean)
+  )].slice(0, 20);
+  return badges.length > 0 ? badges : undefined;
+}
+
+function getCodeChefSolvedCount(metadata: unknown, totalSolved: unknown): number {
+  const savedCount =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+      ? Number(Object.entries(metadata).find(([key]) => key === 'selfReportedSolvedCount')?.[1])
+      : Number.NaN;
+  if (Number.isSafeInteger(savedCount) && savedCount >= 0 && savedCount <= 1_000_000) {
+    return savedCount;
+  }
+  const verifiedCount = Number(totalSolved || 0);
+  return Number.isSafeInteger(verifiedCount) && verifiedCount >= 0 ? verifiedCount : 0;
+}
 
 /**
  * Creates a clean blank StudentRecord for an authenticated user without fabricated data
@@ -43,13 +76,11 @@ export function createBlankStudentRecord(
     id: userId,
     name: displayName,
     rollNo: '',
-    department: 'Computer Science & Engineering',
+    department: '',
     batchYear: DEFAULT_BATCH_YEAR,
     forumName: DEFAULT_FORUM_NAME,
     email: email,
-    avatarUrl:
-      avatarUrl ||
-      `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80`,
+    avatarUrl: getUserUploadedAvatarUrl(avatarUrl),
     careerObjective: '',
     technicalAchievements: '',
     academicCgpa: 0,
@@ -98,7 +129,27 @@ export async function fetchLiveStudentProfile(
     const cached = localStorage.getItem(`elite_track_student_${userId}`);
     if (cached) {
       try {
-        return JSON.parse(cached);
+        const cachedRecord = JSON.parse(cached) as StudentRecord;
+        const linkedAt = new Date().toISOString();
+        let migratedLinkDate = false;
+        const platforms = (cachedRecord.platforms || []).map((platform) => {
+          const isHeatmapPlatform = ['leetcode', 'codeforces'].includes(platform.platform.toLowerCase());
+          if (isHeatmapPlatform && !platform.linkedAt && (platform.handle || platform.url)) {
+            migratedLinkDate = true;
+            return { ...platform, linkedAt };
+          }
+          return platform;
+        });
+        if (migratedLinkDate) {
+          const normalizedRecord = { ...cachedRecord, platforms };
+          try {
+            localStorage.setItem(`elite_track_student_${userId}`, JSON.stringify(normalizedRecord));
+          } catch (error) {
+            console.warn('[supabaseDataService] Could not update cached platform link dates:', error);
+          }
+          return normalizedRecord;
+        }
+        return cachedRecord;
       } catch (e) {
         console.warn('Could not parse cached student profile:', e);
       }
@@ -122,30 +173,67 @@ export async function fetchLiveStudentProfile(
       .select('*')
       .eq('student_id', userId);
 
-    const platforms: CodingPlatformProfile[] = (codingRows || []).map((row) => ({
-      id: row.id,
-      platform: row.custom_platform_name || capitalize(row.platform),
-      handle: row.handle_or_url || '',
-      url: row.handle_or_url?.startsWith('http')
-        ? row.handle_or_url
-        : `https://${row.platform}.com/u/${row.handle_or_url}`,
-      solvedCount: Number(row.total_solved || 0),
-      secondaryLabel: row.rating ? 'Rating' : 'Status',
-      secondaryValue: row.rating ? String(row.rating) : 'Active',
-      verificationType:
-        row.verification_status === 'auto_verified'
-          ? 'Auto-verified'
-          : row.verification_status === 'pending_verification'
-          ? 'Pending verification'
-          : 'Self-reported',
-      lastSynced: 'Recently synced',
-      syncStatus: row.verification_status === 'pending_verification' ? 'pending' : 'synced',
-      easySolved: Number(row.easy_solved || 0),
-      mediumSolved: Number(row.medium_solved || 0),
-      hardSolved: Number(row.hard_solved || 0),
-      rating: Number(row.rating || 0),
-      rank: row.global_rank ? `#${row.global_rank}` : undefined,
-    }));
+    const platforms: CodingPlatformProfile[] = (codingRows || []).map((row) => {
+      const databasePlatformKey = String(row.platform || '').toLowerCase();
+      const platformKey =
+        databasePlatformKey === 'other' && String(row.custom_platform_name || '').toLowerCase() === 'codechef'
+          ? 'codechef'
+          : databasePlatformKey;
+      const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+      const badgeSource =
+        metadata.badgesSource === 'leetcode' || metadata.badgesSource === 'self-reported'
+          ? metadata.badgesSource
+          : undefined;
+      return {
+        id: row.id,
+        platform: row.custom_platform_name || capitalize(row.platform),
+        handle: row.handle_or_url || '',
+        url: row.handle_or_url?.startsWith('http')
+          ? row.handle_or_url
+          : platformKey === 'codechef'
+          ? `https://www.codechef.com/users/${row.handle_or_url}`
+          : `https://${row.platform}.com/u/${row.handle_or_url}`,
+        solvedCount:
+          platformKey === 'codechef'
+            ? getCodeChefSolvedCount(metadata, row.total_solved)
+            : Number(row.total_solved || 0),
+        secondaryLabel:
+          platformKey === 'codechef'
+            ? 'Problem Count'
+            : row.rating ? 'Rating' : platformKey === 'codeforces' ? 'Rating' : 'Status',
+        secondaryValue:
+          platformKey === 'codechef'
+            ? 'Self-reported'
+            : row.rating ? String(row.rating) : platformKey === 'codeforces' ? 'Unrated' : 'Active',
+        verificationType:
+          platformKey === 'codechef'
+            ? 'Self-reported'
+            : row.verification_status === 'auto_verified'
+            ? 'Auto-verified'
+            : row.verification_status === 'pending_verification'
+            ? 'Pending verification'
+            : 'Self-reported',
+        lastSynced: 'Recently synced',
+        syncStatus:
+          platformKey === 'codechef'
+            ? 'synced'
+            : row.verification_status === 'pending_verification' ? 'pending' : 'synced',
+        linkedAt: row.profile_linked_at || undefined,
+        easySolved: platformKey === 'leetcode' ? Number(row.easy_solved || 0) : undefined,
+        mediumSolved: platformKey === 'leetcode' ? Number(row.medium_solved || 0) : undefined,
+        hardSolved: platformKey === 'leetcode' ? Number(row.hard_solved || 0) : undefined,
+        problemRatingRanges:
+          platformKey === 'codeforces' ? parseNumericMetadataRecord(metadata.problemRatingRanges) : undefined,
+        contestsCount:
+          platformKey === 'codeforces' && typeof metadata.contestsCount === 'number'
+            ? metadata.contestsCount
+            : undefined,
+        badges: platformKey === 'leetcode' ? parseBadgeMetadata(metadata.badges) : undefined,
+        badgesSource: platformKey === 'leetcode' ? badgeSource : undefined,
+        rating: Number(row.rating || 0),
+        rank: row.global_rank ? `#${row.global_rank}` : undefined,
+      };
+    });
 
     // 3. Fetch academic records
     const { data: academicRows } = await supabase
@@ -239,7 +327,7 @@ export async function fetchLiveStudentProfile(
       ...baseRecord,
       name: profile?.full_name || baseRecord.name,
       rollNo: profile?.roll_no || '',
-      department: profile?.department || 'Computer Science & Engineering',
+      department: profile?.department || '',
       batchYear: normalizeBatchYear(profile?.batch_year, profile?.roll_no),
       forumName: profile?.forum_name || DEFAULT_FORUM_NAME,
       cohortId: profile?.cohort_id || undefined,
@@ -358,7 +446,7 @@ export async function persistStudentProfile(
     // 2. Persist coding profile handles/links ONLY — server-side /api/coding/sync owns verified metrics
     const { data: existingCodingRows } = await supabase
       .from('coding_profiles')
-      .select('id, platform, custom_platform_name, handle_or_url')
+      .select('id, platform, custom_platform_name, handle_or_url, metadata')
       .eq('student_id', targetUserId);
 
     const existingList = existingCodingRows || [];
@@ -370,6 +458,20 @@ export async function persistStudentProfile(
       const isStandard = standardKeys.includes(platformKey);
       const dbPlatform = isStandard ? platformKey : 'other';
       const nextHandleOrUrl = (plat.handle || plat.url || '').trim();
+      const previousMetadata = existingList.find((row: any) => row.platform === dbPlatform)?.metadata;
+      // Client-side RLS zeros total_solved, so keep this unverified CodeChef count in metadata.
+      const metadata =
+        platformKey === 'codechef' &&
+        Number.isSafeInteger(plat.solvedCount) &&
+        plat.solvedCount >= 0 &&
+        plat.solvedCount <= 1_000_000
+          ? {
+              ...(previousMetadata && typeof previousMetadata === 'object' && !Array.isArray(previousMetadata)
+                ? previousMetadata
+                : {}),
+              selfReportedSolvedCount: plat.solvedCount,
+            }
+          : undefined;
 
       const existingMatch = existingList.find((row: any) =>
         isStandard
@@ -383,6 +485,7 @@ export async function persistStudentProfile(
           custom_platform_name: isStandard ? null : plat.platform,
           handle_or_url: nextHandleOrUrl,
           updated_at: new Date().toISOString(),
+          ...(metadata ? { metadata } : {}),
         };
         const { error: cpUpdateErr } = await supabase
           .from('coding_profiles')
@@ -399,6 +502,7 @@ export async function persistStudentProfile(
           handle_or_url: nextHandleOrUrl,
           verification_status: isStandard ? 'pending_verification' : 'self_reported',
           updated_at: new Date().toISOString(),
+          ...(metadata ? { metadata } : {}),
         };
         const { error: cpInsertErr } = await supabase
           .from('coding_profiles')
@@ -432,7 +536,7 @@ export async function fetchAllStudents(
     let query = supabase
       .from('profiles')
       .select(
-        'id, full_name, roll_no, department, batch_year, forum_name, cohort_id, avatar_url, career_objective, academic_cgpa, updated_at, created_at, coding_profiles(id, student_id, platform, custom_platform_name, handle_or_url, total_solved, easy_solved, medium_solved, hard_solved, rating, global_rank, repos_count, verification_status, last_successful_sync_at)'
+        'id, full_name, roll_no, department, batch_year, forum_name, cohort_id, avatar_url, career_objective, academic_cgpa, updated_at, created_at, coding_profiles(id, student_id, platform, custom_platform_name, handle_or_url, total_solved, easy_solved, medium_solved, hard_solved, rating, global_rank, repos_count, verification_status, last_successful_sync_at, profile_linked_at, metadata)'
       )
       .eq('role', 'student');
 
@@ -454,7 +558,15 @@ export async function fetchAllStudents(
 
     return rows.map((r: any) => {
       const platforms: CodingPlatformProfile[] = (r.coding_profiles || []).map((cp: any) => {
-        const platName = (cp.platform || '').toLowerCase();
+        const databasePlatformKey = (cp.platform || '').toLowerCase();
+        const platName =
+          databasePlatformKey === 'other' && (cp.custom_platform_name || '').toLowerCase() === 'codechef'
+            ? 'codechef'
+            : databasePlatformKey;
+        const badgeSource =
+          cp.metadata?.badgesSource === 'leetcode' || cp.metadata?.badgesSource === 'self-reported'
+            ? cp.metadata.badgesSource
+            : undefined;
         const rawHandle = cp.handle_or_url || '';
         const builtUrl = rawHandle.startsWith('http')
           ? rawHandle
@@ -470,25 +582,43 @@ export async function fetchAllStudents(
 
         return {
           id: cp.id,
-          platform: cp.custom_platform_name || capitalize(cp.platform),
+          platform: cp.custom_platform_name || (platName === 'codechef' ? 'CodeChef' : capitalize(cp.platform)),
           handle: rawHandle,
           url: builtUrl,
-          solvedCount: Number(cp.total_solved || 0),
-          easySolved: Number(cp.easy_solved || 0),
-          mediumSolved: Number(cp.medium_solved || 0),
-          hardSolved: Number(cp.hard_solved || 0),
-          secondaryLabel: cp.rating ? 'Rating' : 'Status',
-          secondaryValue: cp.rating ? String(cp.rating) : 'Active',
+          solvedCount:
+            platName === 'codechef'
+              ? getCodeChefSolvedCount(cp.metadata, cp.total_solved)
+              : Number(cp.total_solved || 0),
+          easySolved: platName === 'leetcode' ? Number(cp.easy_solved || 0) : undefined,
+          mediumSolved: platName === 'leetcode' ? Number(cp.medium_solved || 0) : undefined,
+          hardSolved: platName === 'leetcode' ? Number(cp.hard_solved || 0) : undefined,
+          problemRatingRanges:
+            platName === 'codeforces' ? parseNumericMetadataRecord(cp.metadata?.problemRatingRanges) : undefined,
+          contestsCount:
+            platName === 'codeforces' && typeof cp.metadata?.contestsCount === 'number'
+              ? cp.metadata.contestsCount
+              : undefined,
+          badges: platName === 'leetcode' ? parseBadgeMetadata(cp.metadata?.badges) : undefined,
+          badgesSource: platName === 'leetcode' ? badgeSource : undefined,
+          secondaryLabel:
+            platName === 'codechef' ? 'Problem Count' : cp.rating || platName === 'codeforces' ? 'Rating' : 'Status',
+          secondaryValue:
+            platName === 'codechef'
+              ? 'Self-reported'
+              : cp.rating ? String(cp.rating) : platName === 'codeforces' ? 'Unrated' : 'Active',
           verificationType:
-            cp.verification_status === 'auto_verified'
+            platName === 'codechef'
+              ? 'Self-reported'
+              : cp.verification_status === 'auto_verified'
               ? 'Auto-verified'
               : cp.verification_status === 'pending_verification'
               ? 'Pending verification'
               : 'Self-reported',
           lastSynced: 'Recent',
           syncStatus: cp.verification_status === 'pending_verification' ? 'pending' : 'synced',
-          rating: Number(cp.rating || 0),
-          rank: cp.global_rank ? `#${cp.global_rank}` : undefined,
+          linkedAt: cp.profile_linked_at || undefined,
+          rating: platName === 'codechef' ? undefined : Number(cp.rating || 0),
+          rank: platName === 'codechef' || !cp.global_rank ? undefined : `#${cp.global_rank}`,
         };
       });
 
@@ -505,7 +635,7 @@ export async function fetchAllStudents(
         forumName: r.forum_name || DEFAULT_FORUM_NAME,
         cohortId: r.cohort_id || undefined,
         email: '',
-        avatarUrl: r.avatar_url || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80`,
+        avatarUrl: getUserUploadedAvatarUrl(r.avatar_url),
         careerObjective: r.career_objective || '',
         academicCgpa: Number(r.academic_cgpa || 0),
         whatsappNumber: '',
@@ -1251,24 +1381,31 @@ export async function markAllNotificationsReadInDb(userId?: string | null): Prom
 }
 
 /**
- * Allows any authenticated user (student, faculty, hod, principal, super_admin) to update
- * their own display name in Supabase public.profiles cleanly without touching protected identity fields.
+ * Allows any authenticated user to update their own display name and uploaded profile photo
+ * without touching protected identity fields.
  */
 export async function updateOwnProfileDisplay(
   userId: string | null | undefined,
-  updates: { fullName: string }
+  updates: { fullName?: string; avatarUrl?: string | null }
 ): Promise<boolean> {
   if (!supabase || !userId || !isUuid(userId)) return false;
-  const cleanName = String(updates.fullName || '').trim();
-  if (!cleanName) return false;
+  const payload: { full_name?: string; avatar_url?: string | null; updated_at: string } = {
+    updated_at: new Date().toISOString(),
+  };
+  if (updates.fullName !== undefined) {
+    const cleanName = String(updates.fullName || '').trim();
+    if (!cleanName) return false;
+    payload.full_name = cleanName;
+  }
+  if (updates.avatarUrl !== undefined) {
+    payload.avatar_url = getUserUploadedAvatarUrl(updates.avatarUrl) || null;
+  }
+  if (Object.keys(payload).length === 1) return false;
 
   try {
     const { error } = await supabase
       .from('profiles')
-      .update({
-        full_name: cleanName,
-        updated_at: new Date().toISOString(),
-      })
+      .update(payload)
       .eq('id', userId);
 
     if (error) {

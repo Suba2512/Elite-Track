@@ -8,7 +8,15 @@ import { requestLogger } from './middleware/requestLogger.js';
 import { createRateLimiter, securityHeaders } from './middleware/securityMiddleware.js';
 import { AdminDataStore, createAdminRouter } from './routes/adminRoutes.js';
 import { authRouter } from './routes/authRoutes.js';
-import { CodingMetricsPersister, CodingSyncFetcher, TargetStudentResolver, codingRouter, createCodingRouter } from './routes/codingRoutes.js';
+import {
+  CodingMetricsPersister,
+  CodingProfileDeleter,
+  SelfReportedCodeChefPersister,
+  CodingSyncFetcher,
+  TargetStudentResolver,
+  codingRouter,
+  createCodingRouter,
+} from './routes/codingRoutes.js';
 import { discoveryRouter } from './routes/discoveryRoutes.js';
 import { notificationRouter } from './routes/notificationRoutes.js';
 import { opportunityRouter } from './routes/opportunityRoutes.js';
@@ -22,6 +30,8 @@ export interface AppSecurityOptions {
   allowedOrigins?: string[];
   codingFetcher?: CodingSyncFetcher;
   codingPersister?: CodingMetricsPersister;
+  codingManualCodeChefPersister?: SelfReportedCodeChefPersister;
+  codingProfileDeleter?: CodingProfileDeleter;
   codingTargetResolver?: TargetStudentResolver;
   adminStore?: AdminDataStore;
   discoveryEngine?: DiscoveryEngine;
@@ -147,10 +157,13 @@ export function createApp(options: AppSecurityOptions = {}) {
   );
   application.use(
     '/api/coding',
-    options.codingFetcher || options.codingPersister || options.codingTargetResolver
+    options.codingFetcher || options.codingPersister || options.codingManualCodeChefPersister ||
+    options.codingProfileDeleter || options.codingTargetResolver
       ? createCodingRouter({
           fetcher: options.codingFetcher,
           persister: options.codingPersister,
+          manualCodeChefPersister: options.codingManualCodeChefPersister,
+          profileDeleter: options.codingProfileDeleter,
           targetResolver: options.codingTargetResolver,
         })
       : codingRouter

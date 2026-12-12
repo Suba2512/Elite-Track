@@ -48,7 +48,7 @@ import { StudentAssessmentsView } from './assessments/StudentAssessmentsView';
 import { filterOpportunities } from '../utils/logic';
 import { computeOpportunityDaysLeft, isOpportunityExpired } from '../utils/opportunitySync';
 import { CompanyMonogram, WarmIllustration } from './Illustrations';
-import { api } from '../utils/apiClient';
+import { generateExpectedContestSchedule, syncContests } from '../utils/contestSyncService';
 
 interface StudentSecondaryViewsProps {
   activeTab: StudentTab;
@@ -149,6 +149,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   const [calMonth, setCalMonth] = useState<number>(() => new Date().getMonth());
   const [calWeekOffset, setCalWeekOffset] = useState<number>(0);
   const [isRefreshingContests, setIsRefreshingContests] = useState(false);
+  const [refreshedContests, setRefreshedContests] = useState<PersistentContest[] | null>(null);
 
   // Settings edit state
   const [editName, setEditName] = useState(student.name);
@@ -805,9 +806,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             ) : visibleHackathons.length === 0 ? (
               <div className="glass-card rounded-[26px] p-10 text-center flex flex-col items-center">
                 <WarmIllustration variant="empty" className="w-32 h-32" />
-                <h2 className="text-xl font-bold font-serif-display mt-3">No matching company hackathons</h2>
+                <h2 className="text-xl font-bold font-serif-display mt-3">No matching company opportunities</h2>
                 <p className="text-xs text-[#5C7C89] dark:text-slate-300 max-w-md mt-1.5">
-                  Try clearing your company or search filter. Note that expired hackathons are hidden from the default upcoming list.
+                  New discoveries appear here after placement faculty verify and approve them. Clear filters or check again after faculty review.
                 </p>
                 <button
                   type="button"
@@ -1481,8 +1482,52 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
   // Displayed in Indian Standard Time (IST) with multi-contest per day support without clipping!
   // ============================================================================
   if (activeTab === 'calendar') {
-    // Convert live persistent contests (LeetCode, Codeforces, CodeChef) into calendar opportunities
-    const liveConvertedContests: Opportunity[] = (persistentContests || []).map((c) => {
+    const knownSyntheticContestIds = [
+      'lc-biweekly-contest-196',
+      'lc-weekly-contest-529',
+      'cc-start266',
+      'cc-dsamonday030',
+    ];
+    const isKnownSyntheticContest = (contest: {
+      id: string;
+      title: string;
+      externalId?: string;
+      url?: string;
+      officialUrl?: string;
+      registrationUrl?: string;
+      officialEventUrl?: string;
+    }) => {
+      const identity = [
+        contest.id,
+        contest.externalId,
+        contest.title,
+        contest.url,
+        contest.officialUrl,
+        contest.registrationUrl,
+        contest.officialEventUrl,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return knownSyntheticContestIds.some((id) => identity.includes(id));
+    };
+    const contestsFromSync = refreshedContests || persistentContests;
+    const confirmedSyncedContests = contestsFromSync.filter((contest) => !isKnownSyntheticContest(contest));
+    const confirmedOpportunities = opportunities.filter((contest) => !isKnownSyntheticContest(contest));
+    const toIstDateKey = (date: string) => {
+      const parsed = new Date(date);
+      if (Number.isNaN(parsed.getTime())) return '';
+      return parsed.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    };
+    const actualContestDays = new Set([
+      ...confirmedSyncedContests.map((c) => `${c.platform.toLowerCase()}:${toIstDateKey(c.startTime)}`),
+      ...confirmedOpportunities
+        .filter((o) => o.category === 'Contest' || ['LeetCode', 'Codeforces', 'CodeChef'].includes(o.source))
+        .map((o) => `${o.source.toLowerCase()}:${toIstDateKey(o.eventStart || o.deadline)}`),
+    ]);
+    const expectedContests = generateExpectedContestSchedule().filter(
+      (c) => !actualContestDays.has(`${c.platform.toLowerCase()}:${toIstDateKey(c.startTime)}`)
+    );
+
+    // Expected cadence entries are display-only and explicitly distinguished from official listings.
+    const liveConvertedContests: Opportunity[] = [...confirmedSyncedContests, ...expectedContests].map((c) => {
       const contestUrl = c.officialUrl || c.url || '#';
       const durationMins = c.durationMinutes || (c.durationSeconds ? Math.round(c.durationSeconds / 60) : 120);
       let deadlineStr = '';
@@ -1518,7 +1563,9 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
         deadline: deadlineStr || 'TBA',
         daysLeft,
         dates: datesStr || 'IST Scheduled',
-        description: `Official ${c.platform} competitive programming contest. Duration: ${durationMins} mins.`,
+        description: c.isEstimated
+          ? `Expected ${c.platform} schedule based on its usual cadence. This round has not been officially announced; confirm the date and details on the platform listing. Duration shown is an estimate (${durationMins} mins).`
+          : `Official ${c.platform} competitive programming contest. Duration: ${durationMins} mins.`,
         eligibility: 'All students eligible',
         prizeOrPerk: `${c.platform} contest rating & leaderboard recognition`,
         registrationUrl: contestUrl,
@@ -1529,12 +1576,13 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
         saved: false,
         remindMe: false,
         tags: [c.platform, 'Contest', c.ratingType || 'Rated'],
+        isEstimatedSchedule: c.isEstimated,
       };
     });
 
     // Merge database opportunities with live platform contests (excluding CodeGalatta)
     const contestMap = new Map<string, Opportunity>();
-    opportunities
+    confirmedOpportunities
       .filter(
         (o) =>
           o.source?.toLowerCase() !== 'codegalatta' &&
@@ -1679,13 +1727,13 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
             </div>
             <div>
               <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Universal Competitive Programming Schedule Routine</span>
+                <span>Expected Competitive Programming Schedule</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold uppercase">
-                  Standard Timing (IST)
+                  Estimates · IST
                 </span>
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                🟡 <strong>LeetCode Weekly</strong>: Sundays 8:00 AM · 🟠 <strong>LeetCode Biweekly</strong>: Alt Saturdays 8:00 PM · 🔴 <strong>CodeChef Starters</strong>: Wednesdays 8:00 PM · 🔵 <strong>Codeforces</strong>: Live API Synced
+                Expected cadence only: <strong>LeetCode Weekly</strong> Sundays 8:00 AM · <strong>LeetCode Biweekly</strong> alternate Saturdays 8:00 PM · <strong>CodeChef Starters</strong> Wednesdays 8:00 PM. Verify dates on official listings; these are not confirmed rounds.
               </p>
             </div>
           </div>
@@ -1723,20 +1771,27 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                 onClick={async () => {
                   setIsRefreshingContests(true);
                   try {
-                    await api.triggerDiscovery('src-codeforces');
+                    const synced = await syncContests();
+                    setRefreshedContests(synced);
                     onTriggerToast(
-                      'success',
-                      'Contest Calendar Synced',
-                      'Discovered latest contest rounds from Codeforces, LeetCode, and CodeChef.'
+                      synced.length > 0 ? 'success' : 'info',
+                      synced.length > 0 ? 'Contest Calendar Refreshed' : 'No Synced Contest Records',
+                      synced.length > 0
+                        ? `Loaded ${synced.length} saved or live contest records. Expected schedules remain clearly labelled.`
+                        : 'No contest records were available from the live feeds or saved data. Showing clearly labelled schedule estimates.'
                     );
-                  } catch {
-                    onTriggerToast('info', 'Contest Calendar Synced', 'Contest schedule verified.');
+                  } catch (error) {
+                    onTriggerToast(
+                      'error',
+                      'Contest Refresh Failed',
+                      error instanceof Error ? error.message : 'Could not refresh contest data.'
+                    );
                   } finally {
                     setIsRefreshingContests(false);
                   }
                 }}
                 className="px-3.5 py-2 rounded-xl border border-[#1F4959]/25 dark:border-amber-500/40 text-[#1F4959] dark:text-amber-200 bg-white/80 dark:bg-white/10 hover:bg-[#1F4959]/10 dark:hover:bg-amber-500/20 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors min-h-[38px]"
-                title="Sync and discover newly announced contests from official platforms"
+                title="Refresh contest records from official platform feeds"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-[#C9825B] dark:text-amber-400 ${isRefreshingContests ? 'animate-spin' : ''}`} />
                 <span>{isRefreshingContests ? 'Syncing...' : 'Sync Contests'}</span>
@@ -1927,11 +1982,12 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                                 e.stopPropagation();
                                 setSelectedCalContest(c);
                               }}
-                              title={`${c.title} (${c.source}) at ${timeStr}`}
+                              title={`${c.isEstimatedSchedule ? 'Expected, unannounced: ' : ''}${c.title} (${c.source}) at ${timeStr}`}
                               className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[10px] font-bold border truncate block transition-transform hover:scale-[1.02] ${badgeColor}`}
                             >
                               <span>{c.source}: </span>
                               <span className="font-normal">{timeStr || c.title}</span>
+                              {c.isEstimatedSchedule && <span className="ml-1 text-amber-700 dark:text-amber-300">· Estimate</span>}
                             </button>
                           );
                         })}
@@ -1983,6 +2039,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${getPlatformBadgeClass(c.source)}`}>
                           {c.source}
                         </span>
+                        {c.isEstimatedSchedule && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                            Expected · unannounced
+                          </span>
+                        )}
                         <span className="text-[11px] font-bold text-[#C9825B]">
                           {getCountdown(c.eventStart)}
                         </span>
@@ -2172,6 +2233,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${getPlatformBadgeClass(c.source)}`}>
                             {c.source}
                           </span>
+                          {c.isEstimatedSchedule && (
+                            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                              Expected · unannounced
+                            </span>
+                          )}
                           <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3]">
                             {c.contestRatingType || 'Rated'}
                           </span>
@@ -2337,6 +2403,11 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${getPlatformBadgeClass(selectedCalContest.source)}`}>
                         {selectedCalContest.source}
                       </span>
+                      {selectedCalContest.isEstimatedSchedule && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                          Expected · unannounced
+                        </span>
+                      )}
                       {selectedCalContest.edition && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#1F4959]/10 text-[#1F4959] dark:text-[#CFE0E3]">
                           {selectedCalContest.edition}
@@ -2416,7 +2487,7 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
                     rel="noreferrer noopener"
                     className="flex-1 py-2.5 px-4 rounded-xl bg-[#1F4959] dark:bg-amber-500 text-white dark:text-slate-950 dark:font-bold text-xs font-semibold hover:bg-[#163744] dark:hover:bg-amber-400 transition-colors inline-flex items-center justify-center gap-1.5 min-h-[42px] shadow-sm"
                   >
-                    <span>Open Official Contest</span>
+                    <span>{selectedCalContest.isEstimatedSchedule ? 'Check Official Listing' : 'Open Official Contest'}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 ) : (
@@ -2442,13 +2513,14 @@ export const StudentSecondaryViews: React.FC<StudentSecondaryViewsProps> = ({
 
                 <button
                   type="button"
+                  disabled={selectedCalContest.isEstimatedSchedule}
                   onClick={() => {
                     onToggleRemindOpportunity(selectedCalContest.id);
                     setSelectedCalContest(null);
                   }}
-                  className="py-2.5 px-3.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/20 text-xs font-semibold min-h-[42px]"
+                  className="py-2.5 px-3.5 rounded-xl bg-white/80 dark:bg-white/10 border border-[#1F4959]/25 dark:border-white/25 text-[#1F4959] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/20 text-xs font-semibold min-h-[42px] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Remind Me
+                  {selectedCalContest.isEstimatedSchedule ? 'Reminder after announcement' : 'Remind Me'}
                 </button>
               </div>
             </div>

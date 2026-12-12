@@ -38,6 +38,7 @@ export interface ApprovedUserEntry {
   id?: string;
   email: string;
   role: VerifiedAppRole;
+  display_title?: string | null;
   department?: string | null;
   batch_year?: string | null;
   forum_name?: string | null;
@@ -298,7 +299,7 @@ function createSupabaseAdminStore(): AdminDataStore {
         return { entries: [], error: 'Supabase service role unconfigured' };
       }
       const res = await supabaseRestFetch(
-        'approved_users?select=id,email,role,department,batch_year,forum_name,notes,created_at&order=created_at.desc'
+        'approved_users?select=id,email,role,display_title,department,batch_year,forum_name,notes,created_at&order=created_at.desc'
       );
       if (!res.ok) {
         return { entries: [], error: `Approved users query failed (HTTP ${res.status})` };

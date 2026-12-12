@@ -26,6 +26,7 @@ import {
 } from '../../utils/batchUtils';
 import { exportConsolidatedBatchWorkbook } from '../../utils/excelExporter';
 import { EmptyState } from './EmptyState';
+import { UserAvatar } from './UserAvatar';
 
 interface BatchLeaderboardViewProps {
   students: StudentRecord[];
@@ -75,7 +76,6 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
     { id: 'overall', label: 'Overall Weighted Score', icon: Trophy },
     { id: 'leetcode', label: 'LeetCode Solves', icon: Medal },
     { id: 'codeforces', label: 'Codeforces Rating', icon: Award },
-    { id: 'codechef', label: 'CodeChef Stars', icon: Award },
     { id: 'streaks', label: 'Consistency Streaks', icon: Flame },
   ];
 
@@ -120,7 +120,7 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
               Batch Leaderboard & Performance Standings
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-              Transparent multi-dimensional tracking across students with automated LeetCode, Codeforces, and CodeChef synchronization.
+              Rankings use verified LeetCode and Codeforces metrics. CodeChef counts are unverified and do not affect standings.
             </p>
           </div>
 
@@ -191,13 +191,11 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
             </p>
             <p className="text-[11px] text-slate-500 font-mono">
               {dimension === 'overall'
-                ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 4) + (CC Solves × 1) + (Streak × 5)'
+                ? 'Score = (LC Easy × 1) + (LC Med × 3) + (LC Hard × 5) + (CF Solves × 4) + (Streak × 5)'
                 : dimension === 'leetcode'
                 ? 'Ranked strictly by verified LeetCode problem solve count (with Hard problem tie-break)'
                 : dimension === 'codeforces'
                 ? 'Ranked by official Codeforces contest rating and solved problems count'
-                : dimension === 'codechef'
-                ? 'Ranked by verified CodeChef division rating and star tier'
                 : 'Ranked by active consecutive daily coding streaks in IST'}
             </p>
           </div>
@@ -216,10 +214,10 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
               #2
             </div>
             <div className="relative mb-2">
-              <img
+              <UserAvatar
+                name={topThree[1].student.name}
                 src={topThree[1].student.avatarUrl}
-                alt={topThree[1].student.name}
-                className="w-16 h-16 rounded-full border-2 border-slate-400 dark:border-slate-500 object-cover shadow-md"
+                className="w-16 h-16 border-2 border-slate-400 shadow-md dark:border-slate-500"
               />
             </div>
             <h3 className="text-base font-black text-slate-950 dark:text-white">
@@ -263,10 +261,10 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
             </div>
             <div className="relative mb-2">
               <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-600 opacity-60 blur-sm animate-pulse" />
-              <img
+              <UserAvatar
+                name={topThree[0].student.name}
                 src={topThree[0].student.avatarUrl}
-                alt={topThree[0].student.name}
-                className="relative w-20 h-20 rounded-full border-4 border-amber-400 object-cover shadow-xl"
+                className="relative w-20 h-20 border-4 border-amber-400 shadow-xl"
               />
             </div>
             <h3 className="text-lg font-black text-slate-950 dark:text-white mt-1">
@@ -307,10 +305,10 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
               #3
             </div>
             <div className="relative mb-2">
-              <img
+              <UserAvatar
+                name={topThree[2].student.name}
                 src={topThree[2].student.avatarUrl}
-                alt={topThree[2].student.name}
-                className="w-16 h-16 rounded-full border-2 border-amber-700 object-cover shadow-md"
+                className="w-16 h-16 border-2 border-amber-700 shadow-md"
               />
             </div>
             <h3 className="text-base font-black text-slate-950 dark:text-white">
@@ -436,7 +434,7 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                   <th className="py-3 px-3">Department</th>
                   <th className="py-3 px-3">LeetCode (E/M/H)</th>
                   <th className="py-3 px-3">Codeforces</th>
-                  <th className="py-3 px-3">CodeChef</th>
+                  <th className="py-3 px-3">CodeChef (Self-reported)</th>
                   <th className="py-3 px-3">Streak</th>
                   <th className="py-3 px-3 text-right font-mono">
                     {dimensionTabs.find((d) => d.id === dimension)?.label || 'Score'}
@@ -474,10 +472,10 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                     {/* Student Info */}
                     <td className="py-3.5 px-3">
                       <div className="flex items-center gap-2.5">
-                        <img
+                        <UserAvatar
+                          name={entry.student.name}
                           src={entry.student.avatarUrl}
-                          alt={entry.student.name}
-                          className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                          className="w-8 h-8 border border-slate-200 dark:border-slate-700"
                         />
                         <div>
                           <p className="font-bold text-slate-900 dark:text-white">
@@ -526,7 +524,7 @@ export const BatchLeaderboardView: React.FC<BatchLeaderboardViewProps> = ({
                         {entry.ccSolves}
                       </span>
                       <span className="text-[10px] text-slate-400 ml-1.5">
-                        ({entry.ccStars})
+                        (self-reported)
                       </span>
                     </td>
 

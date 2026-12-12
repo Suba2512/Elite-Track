@@ -365,7 +365,8 @@ export const api = {
    */
   async syncCodingPlatform(
     platform: string,
-    handleOrUrl: string
+    handleOrUrl: string,
+    selfReportedBadges?: string[]
   ): Promise<{
     success: boolean;
     verified: boolean;
@@ -375,6 +376,10 @@ export const api = {
     easySolved?: number;
     mediumSolved?: number;
     hardSolved?: number;
+    problemRatingRanges?: Record<string, number>;
+    contestsCount?: number;
+    badges?: string[];
+    badgesSource?: 'leetcode' | 'self-reported';
     rating?: number;
     rank?: string;
     error?: string;
@@ -384,7 +389,7 @@ export const api = {
       const res = await fetch(`${API_BASE}/coding/sync`, {
         method: 'POST',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ platform, handleOrUrl }),
+        body: JSON.stringify({ platform, handleOrUrl, selfReportedBadges }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -403,6 +408,29 @@ export const api = {
         verificationType: 'Pending verification',
         backendUnreachable: true,
         error: err?.message || 'Verification server unavailable',
+      };
+    }
+  },
+
+  async deleteCodingPlatform(platform: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/coding/profile`, {
+        method: 'DELETE',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ platform }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success !== true) {
+        return {
+          success: false,
+          error: data.error || `Profile removal failed (HTTP ${res.status})`,
+        };
+      }
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Profile removal server unavailable',
       };
     }
   },

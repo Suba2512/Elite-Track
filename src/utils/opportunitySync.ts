@@ -54,6 +54,13 @@ export function normalizePipelineStage(rawStatus?: string | null): PipelineStage
   return 'Fetched';
 }
 
+const DIRECT_PUBLISH_CONTEST_PLATFORMS = new Set(['codeforces', 'leetcode', 'codechef']);
+
+export function isDirectPublishContest(opportunity: Pick<Opportunity, 'category' | 'source'>): boolean {
+  return opportunity.category === 'Contest' &&
+    DIRECT_PUBLISH_CONTEST_PLATFORMS.has(opportunity.source.trim().toLowerCase());
+}
+
 /**
  * Parses an opportunity cutoff date/timestamp into epoch ms.
  * Date-only display strings (without time/timezone) resolve to 23:59:59.999 of that day

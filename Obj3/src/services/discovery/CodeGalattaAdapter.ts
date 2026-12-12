@@ -144,6 +144,8 @@ export class CodeGalattaAdapter extends SourceAdapter {
         sourceId: this.sourceId,
         platform: this.platform,
         status: 'failed',
+        fetchMode: 'failed',
+        isFallback: false,
         events: [],
         error: err.message,
         durationMs: Date.now() - startTime,

@@ -404,6 +404,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                         onChange={(e) => setDepartment(e.target.value)}
                         className="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-slate-700/80 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 transition-all cursor-pointer"
                       >
+                        <option value="">Select your academic department</option>
                         <option value="Computer Science & Engineering">Computer Science & Engineering</option>
                         <option value="Information Technology">Information Technology</option>
                         <option value="Artificial Intelligence & Data Science">Artificial Intelligence & Data Science</option>
@@ -431,7 +432,7 @@ export const BookOnboardingScene: React.FC<BookOnboardingSceneProps> = ({
                 {step === 3 && (
                   <div className="mt-4 space-y-3">
                     <p className="text-[11px] text-slate-400 font-mono">
-                      Enter handles or links. Live stats will automatically sync with institutional placement rankings:
+                      Link LeetCode, Codeforces, or GitHub now. You can add CodeChef and other platforms from your profile after onboarding.
                     </p>
 
                     <div className="space-y-2.5 max-h-[310px] overflow-y-auto pr-1">

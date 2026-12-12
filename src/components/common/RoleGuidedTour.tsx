@@ -41,8 +41,8 @@ export const ROLE_TOUR_STEPS: Record<UserRole, GuidedTourStep[]> = {
       title: 'Connect Your Coding Accounts',
       areaLabel: 'Coding Profiles',
       description:
-        'Add your LeetCode, Codeforces, CodeChef, or GitHub username and click Sync so your real solved numbers update here automatically.',
-      tip: 'Once synced, your department leaderboard position updates too.',
+        'Add LeetCode, Codeforces, or GitHub to sync verified stats. Add CodeChef under Other Platforms with a manually entered, unverified count.',
+      tip: 'Only verified platform stats affect the department leaderboard.',
       studentTab: 'coding-profiles',
     },
     {
@@ -212,6 +212,7 @@ export function getTourStorageKey(role: UserRole): string {
 
 interface RoleGuidedTourProps {
   role: UserRole;
+  displayTitle?: string;
   isOpen: boolean;
   onClose: (markCompleted?: boolean) => void;
   onNavigateStudentTab?: (tab: StudentTab) => void;
@@ -219,11 +220,18 @@ interface RoleGuidedTourProps {
 
 export const RoleGuidedTour: React.FC<RoleGuidedTourProps> = ({
   role,
+  displayTitle,
   isOpen,
   onClose,
   onNavigateStudentTab,
 }) => {
   const steps = getTourStepsForRole(role);
+  const tourLabel =
+    displayTitle === 'Dean'
+      ? 'Quick Guide for the Dean'
+      : displayTitle === 'Elite Squad Overview'
+        ? 'Quick Guide for Elite Squad Overview'
+        : ROLE_TOUR_LABELS[role];
   const [stepIndex, setStepIndex] = useState(0);
 
   useEffect(() => {
@@ -241,7 +249,7 @@ export const RoleGuidedTour: React.FC<RoleGuidedTourProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={ROLE_TOUR_LABELS[role]}
+      aria-label={tourLabel}
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm animate-in fade-in duration-200"
     >
       <div className="w-full max-w-md rounded-[26px] bg-white/95 dark:bg-[#0B1726]/95 backdrop-blur-2xl border border-amber-500/40 shadow-[0_24px_60px_-12px_rgba(245,158,11,0.32)] p-5 sm:p-6 space-y-4">
@@ -253,7 +261,7 @@ export const RoleGuidedTour: React.FC<RoleGuidedTourProps> = ({
             </span>
             <div>
               <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                {ROLE_TOUR_LABELS[role]}
+                {tourLabel}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                 Step {safeIndex + 1} of {steps.length} · {currentStep.areaLabel}

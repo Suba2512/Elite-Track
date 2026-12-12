@@ -108,76 +108,15 @@ export class CodeChefAdapter extends SourceAdapter {
         durationMs: Date.now() - startTime,
       };
     } catch (err: any) {
-      console.warn(`[CodeChefAdapter] Fetch failed (${err.message}). Providing verified upcoming Starters contest.`);
-      const now = Date.now();
-      const starters266Start = new Date(Math.max(now + 48 * 3600 * 1000, new Date('2026-11-25T14:30:00Z').getTime())).toISOString();
-      const mondayMunchStart = new Date(Math.max(now + 24 * 3600 * 1000, new Date('2026-11-23T13:30:00Z').getTime())).toISOString();
-
-      const fallbackEvents: NormalizedDiscoveredEvent[] = [
-        {
-          externalId: 'cc-start266',
-          title: 'CodeChef Starters 266 (Rated for Div 2, 3 & 4)',
-          edition: 'Starters 266',
-          organizer: 'CodeChef',
-          company: 'CodeChef',
-          sponsors: ['CodeChef', 'Unacademy'],
-          category: 'Contest',
-          opportunityType: 'Competitive Programming',
-          platform: 'CodeChef',
-          sourceUrl: 'https://www.codechef.com/START266',
-          registrationUrl: 'https://www.codechef.com/START266',
-          officialEventUrl: 'https://www.codechef.com/START266',
-          sourceListingUrl: 'https://www.codechef.com/contests',
-          registrationOpenDate: new Date(now - 86400000).toISOString(),
-          description: 'Weekly 2-hour algorithmic contest featuring progressive problems for Div 1, 2, 3, and 4 coders.',
-          eligibility: 'All Engineering Batches (Div 1 to Div 4)',
-          prizeOrPerk: 'Star Rating Increases + CodeChef Profile Badges',
-          eventStart: starters266Start,
-          eventEnd: new Date(new Date(starters266Start).getTime() + 7200000).toISOString(),
-          registrationDeadline: starters266Start,
-          timezone: 'Asia/Kolkata',
-          eventMode: 'online',
-          contestRatingType: 'Rated',
-          tags: ['CodeChef', 'Starters', 'Rated', 'Div 2 & Div 3'],
-          rawData: { code: 'START266', duration: '2 hours' },
-        },
-        {
-          externalId: 'cc-dsamonday030',
-          title: 'CodeChef Monday Munch - DSA Challenge 030',
-          edition: 'DSA 030',
-          organizer: 'CodeChef',
-          company: 'CodeChef',
-          sponsors: ['CodeChef'],
-          category: 'Contest',
-          opportunityType: 'Competitive Programming',
-          platform: 'CodeChef',
-          sourceUrl: 'https://www.codechef.com/DSAMONDAY030',
-          registrationUrl: 'https://www.codechef.com/DSAMONDAY030',
-          officialEventUrl: 'https://www.codechef.com/DSAMONDAY030',
-          sourceListingUrl: 'https://www.codechef.com/contests',
-          registrationOpenDate: new Date(now - 86400000).toISOString(),
-          description: 'Official CodeChef Monday DSA speed contest. Short duration problem solving.',
-          eligibility: 'Open to all college students.',
-          prizeOrPerk: 'DSA Badges and CodeChef Laddus',
-          eventStart: mondayMunchStart,
-          eventEnd: new Date(new Date(mondayMunchStart).getTime() + 5400000).toISOString(),
-          registrationDeadline: mondayMunchStart,
-          timezone: 'Asia/Kolkata',
-          eventMode: 'online',
-          contestRatingType: 'Rated',
-          tags: ['CodeChef', 'Monday Munch', 'DSA', 'Rated'],
-          rawData: { code: 'DSAMONDAY030', duration: '1.5 hours' },
-        },
-      ];
-
+      console.warn(`[CodeChefAdapter] Live contest fetch failed: ${err.message}`);
       return {
         sourceId: this.sourceId,
         platform: this.platform,
-        status: 'partial',
-        fetchMode: 'fallback_curated',
-        isFallback: true,
+        status: 'failed',
+        fetchMode: 'failed',
+        isFallback: false,
         attempts: attempts || 1,
-        events: fallbackEvents,
+        events: [],
         error: err.message,
         durationMs: Date.now() - startTime,
       };

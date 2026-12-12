@@ -3,6 +3,14 @@ import { ENV } from '../config/env.js';
 import { queryOne } from '../db/database.js';
 import { AuthenticatedRequest, requireAuth } from '../middleware/authMiddleware.js';
 import { StudentRecordDB } from '../models/types.js';
+import {
+  CodeforcesSubmission,
+  summarizeCodeforcesSolvedSubmissions,
+} from '../services/codeforcesProfileStats.js';
+import {
+  LeetCodeBadgeSource,
+  resolveLeetCodeBadges,
+} from '../services/leetcodeProfileBadges.js';
 
 export type SupportedCodingPlatform = 'LeetCode' | 'Codeforces' | 'CodeChef' | 'GitHub';
 
@@ -22,6 +30,10 @@ export interface ServerCodingStats {
   easySolved?: number;
   mediumSolved?: number;
   hardSolved?: number;
+  problemRatingRanges?: Record<string, number>;
+  contestsCount?: number;
+  badges?: string[];
+  badgesSource?: LeetCodeBadgeSource;
   rating?: number;
   rank?: string;
   globalRankNum?: number;
@@ -31,13 +43,25 @@ export interface ServerCodingStats {
 
 export type CodingSyncFetcher = (
   platform: SupportedCodingPlatform,
-  handle: string
+  handle: string,
+  selfReportedBadges?: string[]
 ) => Promise<ServerCodingStats>;
 
 export type CodingMetricsPersister = (
   studentId: string,
   dbPlatform: string,
   stats: ServerCodingStats
+) => Promise<void>;
+
+export type SelfReportedCodeChefPersister = (
+  studentId: string,
+  handle: string,
+  solvedCount: number
+) => Promise<void>;
+
+export type CodingProfileDeleter = (
+  studentId: string,
+  platform: string
 ) => Promise<void>;
 
 const SUPPORTED_PLATFORMS: Record<string, SupportedCodingPlatform> = {
@@ -77,6 +101,22 @@ export function extractSafePlatformHandle(platform: SupportedCodingPlatform, raw
   const trimmed = String(rawInput || '').trim().replace(/^@+/, '');
   if (!trimmed) return '';
 
+  if (platform === 'CodeChef') {
+    const isCodeChefUrl = /^https?:\/\//i.test(trimmed) || /^(?:www\.)?codechef\.com(?:\/|$)/i.test(trimmed);
+    if (!isCodeChefUrl) {
+      return HANDLE_REGEX.test(trimmed) ? trimmed : '';
+    }
+
+    try {
+      const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+      if (!['codechef.com', 'www.codechef.com'].includes(parsed.hostname.toLowerCase())) return '';
+      const parts = parsed.pathname.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
+      return parts[0] === 'users' && HANDLE_REGEX.test(parts[1] || '') ? parts[1] : '';
+    } catch {
+      return '';
+    }
+  }
+
   let candidate = trimmed;
   if (trimmed.includes('/') || trimmed.includes('.')) {
     try {
@@ -90,8 +130,6 @@ export function extractSafePlatformHandle(platform: SupportedCodingPlatform, raw
         candidate = parts[0] === 'u' && parts[1] ? parts[1] : parts[0] || '';
       } else if (platform === 'Codeforces') {
         candidate = parts[0] === 'profile' && parts[1] ? parts[1] : parts[0] || '';
-      } else if (platform === 'CodeChef') {
-        candidate = parts[0] === 'users' && parts[1] ? parts[1] : parts[0] || '';
       } else {
         candidate = parts[0] || '';
       }
@@ -101,6 +139,21 @@ export function extractSafePlatformHandle(platform: SupportedCodingPlatform, raw
   }
 
   return HANDLE_REGEX.test(candidate) ? candidate : '';
+}
+
+export function parseCodeChefSolvedCount(html: string): number | null {
+  const sections = html.matchAll(
+    /<section\b[^>]*class=["'][^"']*\bproblems-solved\b[^"']*["'][^>]*>([\s\S]*?)<\/section>/gi
+  );
+  for (const section of sections) {
+    const match = section[1].match(
+      /<h3\b[^>]*>\s*Total\s+Problems\s+Solved\s*:\s*((?:\d{1,3}(?:,\d{3})+|\d+))\s*<\/h3>/i
+    );
+    if (!match) continue;
+    const count = Number(match[1].replace(/,/g, ''));
+    if (Number.isSafeInteger(count) && count >= 0 && count <= 1_000_000) return count;
+  }
+  return null;
 }
 
 async function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = 6000): Promise<globalThis.Response> {
@@ -115,9 +168,51 @@ async function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = 600
 
 export async function fetchOfficialCodingStats(
   platform: SupportedCodingPlatform,
-  handle: string
+  handle: string,
+  selfReportedBadges?: string[]
 ): Promise<ServerCodingStats> {
   try {
+    if (platform === 'CodeChef') {
+      const profileRes = await fetchWithTimeout(
+        `https://www.codechef.com/users/${encodeURIComponent(handle)}`,
+        {
+          headers: {
+            Accept: 'text/html',
+            'User-Agent': 'EliteTrack-Profile-Reader',
+          },
+        },
+        8000
+      );
+      if (!profileRes.ok) {
+        return {
+          success: false,
+          platform,
+          handle,
+          solvedCount: 0,
+          error: `CodeChef returned HTTP ${profileRes.status}`,
+        };
+      }
+      const contentLength = Number(profileRes.headers.get('content-length') || 0);
+      if (contentLength > 1_000_000) {
+        return { success: false, platform, handle, solvedCount: 0, error: 'CodeChef profile response was too large.' };
+      }
+      const html = await profileRes.text();
+      if (html.length > 1_000_000) {
+        return { success: false, platform, handle, solvedCount: 0, error: 'CodeChef profile response was too large.' };
+      }
+      const solvedCount = parseCodeChefSolvedCount(html);
+      if (solvedCount === null) {
+        return {
+          success: false,
+          platform,
+          handle,
+          solvedCount: 0,
+          error: 'CodeChef did not provide a readable solved total for this public profile.',
+        };
+      }
+      return { success: true, platform, handle, solvedCount };
+    }
+
     if (platform === 'Codeforces') {
       const infoRes = await fetchWithTimeout(
         `https://codeforces.com/api/user.info?handles=${encodeURIComponent(handle)}`
@@ -134,23 +229,37 @@ export async function fetchOfficialCodingStats(
       const statusRes = await fetchWithTimeout(
         `https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=2000`
       );
-      const uniqueSolved = new Set<string>();
+      let submissions: CodeforcesSubmission[] = [];
       if (statusRes.ok) {
         const statusData: any = await statusRes.json();
         if (statusData.status === 'OK' && Array.isArray(statusData.result)) {
-          for (const sub of statusData.result) {
-            if (sub.verdict === 'OK' && sub.problem) {
-              uniqueSolved.add(`${sub.problem.contestId || 'p'}-${sub.problem.index}-${sub.problem.name}`);
-            }
+          submissions = statusData.result;
+        }
+      }
+
+      const { solvedCount, problemRatingRanges } = summarizeCodeforcesSolvedSubmissions(submissions);
+      let contestsCount: number | undefined;
+      try {
+        const ratingRes = await fetchWithTimeout(
+          `https://codeforces.com/api/user.rating?handle=${encodeURIComponent(handle)}`
+        );
+        if (ratingRes.ok) {
+          const ratingData: any = await ratingRes.json();
+          if (ratingData.status === 'OK' && Array.isArray(ratingData.result)) {
+            contestsCount = ratingData.result.length;
           }
         }
+      } catch (err) {
+        console.warn('[CodingSync] Codeforces contest history unavailable:', err);
       }
 
       return {
         success: true,
         platform,
         handle: userInfo.handle || handle,
-        solvedCount: uniqueSolved.size,
+        solvedCount,
+        problemRatingRanges,
+        contestsCount,
         rating: userInfo.rating || userInfo.maxRating || 0,
         rank: userInfo.rank || 'Unrated',
       };
@@ -189,6 +298,32 @@ export async function fetchOfficialCodingStats(
       const mediumSolved = getCount('Medium');
       const hardSolved = getCount('Hard');
       const total = getCount('All') || easySolved + mediumSolved + hardSolved;
+      let badgeData: unknown;
+      try {
+        const badgeRes = await fetchWithTimeout('https://leetcode.com/graphql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: `query userBadges($username: String!) {
+              matchedUser(username: $username) {
+                badges { displayName }
+              }
+            }`,
+            variables: { username: matchedUser.username || handle },
+          }),
+        });
+        if (!badgeRes.ok) {
+          throw new Error(`LeetCode badge request returned HTTP ${badgeRes.status}`);
+        }
+        const badgeResponse: any = await badgeRes.json();
+        if (badgeResponse?.errors?.length) {
+          throw new Error('LeetCode badge query was unavailable');
+        }
+        badgeData = badgeResponse?.data?.matchedUser?.badges;
+      } catch (err) {
+        console.warn('[CodingSync] LeetCode badges unavailable; using self-reported badges when supplied:', err);
+      }
+      const { badges, badgesSource } = resolveLeetCodeBadges(badgeData, selfReportedBadges);
 
       return {
         success: true,
@@ -200,6 +335,8 @@ export async function fetchOfficialCodingStats(
         hardSolved,
         globalRankNum: matchedUser.profile?.ranking || undefined,
         rank: matchedUser.profile?.ranking ? `#${matchedUser.profile.ranking}` : undefined,
+        badges,
+        badgesSource,
       };
     }
 
@@ -221,24 +358,7 @@ export async function fetchOfficialCodingStats(
       };
     }
 
-    // CodeChef
-    const ccRes = await fetchWithTimeout(`https://codechef-api.vercel.app/handle/${encodeURIComponent(handle)}`);
-    if (!ccRes.ok) {
-      return { success: false, platform, handle, solvedCount: 0, error: `CodeChef API returned HTTP ${ccRes.status}` };
-    }
-    const ccData: any = await ccRes.json();
-    if (!ccData || ccData.success === false) {
-      return { success: false, platform, handle, solvedCount: 0, error: 'CodeChef profile not found' };
-    }
-    return {
-      success: true,
-      platform,
-      handle,
-      solvedCount: Number(ccData.totalProblemsSolved || ccData.solved || 0),
-      rating: Number(ccData.currentRating || ccData.rating || 0),
-      rank: ccData.stars || '1★',
-      globalRankNum: ccData.globalRank ? Number(ccData.globalRank) : undefined,
-    };
+    return { success: false, platform, handle, solvedCount: 0, error: `Unsupported platform: ${platform}` };
   } catch (err: any) {
     return {
       success: false,
@@ -271,6 +391,12 @@ export async function persistVerifiedStatsToSupabase(
     rating: stats.rating ? Math.round(stats.rating) : null,
     global_rank: stats.globalRankNum || null,
     repos_count: stats.reposCount ? Math.max(0, Math.round(stats.reposCount)) : 0,
+    metadata: {
+      contestsCount: stats.contestsCount ?? null,
+      problemRatingRanges: stats.problemRatingRanges ?? null,
+      badges: stats.badges ?? null,
+      badgesSource: stats.badgesSource ?? null,
+    },
     verification_status: 'auto_verified',
     last_attempted_sync_at: nowIso,
     last_successful_sync_at: nowIso,
@@ -328,6 +454,123 @@ export async function persistVerifiedStatsToSupabase(
   }
 }
 
+export async function persistSelfReportedCodeChefStatsToSupabase(
+  studentId: string,
+  handle: string,
+  solvedCount: number
+): Promise<void> {
+  if (!ENV.SUPABASE_URL || !ENV.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED');
+  }
+
+  const nowIso = new Date().toISOString();
+  const payload = {
+    student_id: studentId,
+    platform: 'codechef',
+    custom_platform_name: null,
+    handle_or_url: handle,
+    total_solved: solvedCount,
+    easy_solved: null,
+    medium_solved: null,
+    hard_solved: null,
+    rating: null,
+    global_rank: null,
+    repos_count: 0,
+    verification_status: 'self_reported',
+    last_attempted_sync_at: null,
+    last_successful_sync_at: null,
+    sync_error_reason: null,
+    updated_at: nowIso,
+  };
+  const query = new URLSearchParams({
+    student_id: `eq.${studentId}`,
+    platform: 'eq.codechef',
+    select: 'id',
+  });
+  const lookupRes = await fetchWithTimeout(
+    `${ENV.SUPABASE_URL}/rest/v1/coding_profiles?${query.toString()}`,
+    {
+      headers: {
+        apikey: ENV.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+    }
+  );
+  if (!lookupRes.ok) {
+    throw new Error(`Supabase CodeChef profile lookup failed (${lookupRes.status})`);
+  }
+
+  const rows = (await lookupRes.json()) as Array<{ id: string }>;
+  if (rows[0]?.id) {
+    const updateRes = await fetchWithTimeout(
+      `${ENV.SUPABASE_URL}/rest/v1/coding_profiles?id=eq.${encodeURIComponent(rows[0].id)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: ENV.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!updateRes.ok) {
+      throw new Error(`Supabase CodeChef profile update failed (${updateRes.status})`);
+    }
+    return;
+  }
+
+  const insertRes = await fetchWithTimeout(`${ENV.SUPABASE_URL}/rest/v1/coding_profiles`, {
+    method: 'POST',
+    headers: {
+      apikey: ENV.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!insertRes.ok) {
+    throw new Error(`Supabase CodeChef profile insert failed (${insertRes.status})`);
+  }
+}
+
+export async function deleteCodingProfileFromSupabase(
+  studentId: string,
+  platform: string
+): Promise<void> {
+  if (!ENV.SUPABASE_URL || !ENV.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED');
+  }
+
+  const cleanPlatform = platform.trim();
+  const platformKey = cleanPlatform.toLowerCase();
+  const isStandardPlatform = Object.prototype.hasOwnProperty.call(SUPPORTED_PLATFORMS, platformKey);
+  const filters = new URLSearchParams({
+    student_id: `eq.${studentId}`,
+    platform: `eq.${isStandardPlatform ? platformKey : 'other'}`,
+  });
+  if (!isStandardPlatform) {
+    filters.set('custom_platform_name', `eq.${cleanPlatform}`);
+  }
+
+  const res = await fetchWithTimeout(
+    `${ENV.SUPABASE_URL}/rest/v1/coding_profiles?${filters.toString()}`,
+    {
+      method: 'DELETE',
+      headers: {
+        apikey: ENV.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`,
+        Prefer: 'return=minimal',
+      },
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Supabase coding profile delete failed (${res.status})`);
+  }
+}
+
 export async function resolveTargetStudentFromSupabase(
   studentId: string
 ): Promise<TargetStudentInfo | null> {
@@ -366,12 +609,123 @@ export async function resolveTargetStudentFromSupabase(
 export function createCodingRouter(deps?: {
   fetcher?: CodingSyncFetcher;
   persister?: CodingMetricsPersister;
+  manualCodeChefPersister?: SelfReportedCodeChefPersister;
   targetResolver?: TargetStudentResolver;
+  profileDeleter?: CodingProfileDeleter;
 }) {
   const router = Router();
   const fetcher = deps?.fetcher || fetchOfficialCodingStats;
   const persister = deps?.persister || persistVerifiedStatsToSupabase;
+  const manualCodeChefPersister = deps?.manualCodeChefPersister || persistSelfReportedCodeChefStatsToSupabase;
   const targetResolver = deps?.targetResolver || resolveTargetStudentFromSupabase;
+  const profileDeleter = deps?.profileDeleter || deleteCodingProfileFromSupabase;
+
+  router.post('/profile/codechef/fetch', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    if (req.userRole !== 'student') {
+      res.status(403).json({ error: 'Only students may fetch their own CodeChef profile count.' });
+      return;
+    }
+    if (!req.userId) {
+      res.status(401).json({ error: 'Student identity is required.' });
+      return;
+    }
+
+    const handle = extractSafePlatformHandle('CodeChef', String(req.body?.handleOrUrl || ''));
+    if (!handle) {
+      res.status(400).json({ error: 'Enter a valid CodeChef profile URL or handle.' });
+      return;
+    }
+
+    try {
+      const stats = await fetcher('CodeChef', handle);
+      if (
+        !stats.success ||
+        !Number.isSafeInteger(stats.solvedCount) ||
+        stats.solvedCount < 0 ||
+        stats.solvedCount > 1_000_000
+      ) {
+        res.status(502).json({
+          error: stats.error || 'Could not read the solved total from this CodeChef profile. Enter it manually instead.',
+        });
+        return;
+      }
+      res.json({
+        success: true,
+        verified: false,
+        source: 'CodeChef public profile',
+        handle: stats.handle || handle,
+        solvedCount: stats.solvedCount,
+      });
+    } catch (err: any) {
+      console.error('[CodeChefProfileFetch] Failed to fetch public profile count:', err);
+      res.status(502).json({
+        error: 'Could not fetch the CodeChef profile count. Enter it manually instead.',
+      });
+    }
+  });
+
+  router.post('/profile/manual', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    if (req.userRole !== 'student') {
+      res.status(403).json({ error: 'Only students may save their own self-reported CodeChef stats.' });
+      return;
+    }
+
+    if (!req.userId) {
+      res.status(401).json({ error: 'Student identity is required.' });
+      return;
+    }
+
+    const handle = extractSafePlatformHandle('CodeChef', String(req.body?.handleOrUrl || ''));
+    const solvedCount = Number(req.body?.solvedCount);
+    if (!handle || !Number.isSafeInteger(solvedCount) || solvedCount < 0 || solvedCount > 1_000_000) {
+      res.status(400).json({ error: 'Enter a valid CodeChef profile and a whole-number solved count from 0 to 1,000,000.' });
+      return;
+    }
+
+    try {
+      await manualCodeChefPersister(req.userId, handle, solvedCount);
+      res.json({
+        success: true,
+        verified: false,
+        verificationType: 'Self-reported',
+        platform: 'CodeChef',
+        handle,
+        solvedCount,
+      });
+    } catch (err: any) {
+      if (err?.message === 'SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED') {
+        res.status(503).json({ error: 'Saving self-reported CodeChef stats is temporarily unavailable.' });
+        return;
+      }
+      console.error('[CodeChefManualProfile] Failed to save self-reported stats:', err);
+      res.status(500).json({ error: 'Could not save your CodeChef stats. Please try again.' });
+    }
+  });
+
+  router.delete('/profile', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    if (req.userRole !== 'student') {
+      res.status(403).json({ error: 'Only students may remove their own coding profiles.' });
+      return;
+    }
+
+    const platform = String(req.body?.platform || '').trim();
+    if (!platform || platform.length > 80 || !req.userId) {
+      res.status(400).json({ error: 'A valid coding platform is required.' });
+      return;
+    }
+
+    try {
+      await profileDeleter(req.userId, platform);
+      res.json({ success: true, platform });
+    } catch (err: any) {
+      if (err?.message === 'SUPABASE_SERVICE_ROLE_KEY_UNCONFIGURED') {
+        res.status(503).json({ error: 'Profile removal is temporarily unavailable.' });
+        return;
+      }
+      console.error('[CodingProfileDelete] Failed to remove profile:', err);
+      res.status(500).json({ error: 'Could not remove the coding profile. Please try again.' });
+    }
+  });
 
   /**
    * Server-side verified coding platform sync.
@@ -381,7 +735,7 @@ export function createCodingRouter(deps?: {
     try {
       const rawPlatform = String(req.body?.platform || '').trim().toLowerCase();
       const normalizedPlatform = SUPPORTED_PLATFORMS[rawPlatform];
-      if (!normalizedPlatform) {
+      if (!normalizedPlatform || normalizedPlatform === 'CodeChef') {
         res.status(400).json({ error: 'Unsupported coding platform for server verification.' });
         return;
       }
@@ -447,7 +801,15 @@ export function createCodingRouter(deps?: {
       }
 
       // Fetch live telemetry strictly from trusted upstream platform APIs (never req.body metrics)
-      const stats = await fetcher(normalizedPlatform, safeHandle);
+      const selfReportedBadges =
+        normalizedPlatform === 'LeetCode' && Array.isArray(req.body?.selfReportedBadges)
+          ? req.body.selfReportedBadges
+              .filter((badge: unknown): badge is string => typeof badge === 'string')
+              .map((badge: string) => badge.trim().slice(0, 80))
+              .filter(Boolean)
+              .slice(0, 20)
+          : undefined;
+      const stats = await fetcher(normalizedPlatform, safeHandle, selfReportedBadges);
       if (!stats.success) {
         res.status(502).json({
           success: false,
@@ -475,6 +837,10 @@ export function createCodingRouter(deps?: {
         easySolved: stats.easySolved ?? 0,
         mediumSolved: stats.mediumSolved ?? 0,
         hardSolved: stats.hardSolved ?? 0,
+        problemRatingRanges: stats.problemRatingRanges,
+        contestsCount: stats.contestsCount,
+        badges: stats.badges,
+        badgesSource: stats.badgesSource,
         rating: stats.rating ?? 0,
         rank: stats.rank,
         lastSynced: new Date().toISOString(),

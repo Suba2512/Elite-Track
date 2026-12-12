@@ -78,7 +78,6 @@ export interface NightlyReportDependencies {
 const DB_PLATFORM_TO_SUPPORTED: Record<string, SupportedCodingPlatform> = {
   leetcode: 'LeetCode',
   codeforces: 'Codeforces',
-  codechef: 'CodeChef',
   github: 'GitHub',
 };
 
