@@ -56,6 +56,9 @@ export function runSeeds(options: { includeDemoData?: boolean } = {}): void {
   ];
 
   const now = new Date().toISOString();
+  const paypalDeadline = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  const paypalEventStart = new Date(Date.now() + 17 * 24 * 60 * 60 * 1000).toISOString();
+  const paypalEventEnd = new Date(Date.now() + (17 * 24 + 9) * 60 * 60 * 1000).toISOString();
 
   for (const s of sources) {
     const existing = queryOne('SELECT id FROM opportunity_sources WHERE id = ?', [s.id]);
@@ -930,15 +933,15 @@ export function runSeeds(options: { includeDemoData?: boolean } = {}): void {
       registration_url: 'https://mycareernet.com/paypal-campus-recharge',
       official_event_url: 'https://mycareernet.com/paypal-campus-recharge',
       source_listing_url: 'https://mycareernet.com/challenges/paypal-recharge',
-      registration_open_date: '2026-11-15T00:00:00Z',
+      registration_open_date: now,
       is_registration_url_valid: 1,
       link_verified_at: now,
       description: 'Algorithmic challenge + REST API idempotency & fraud-detection design problem fetched from MyCareerNet.',
       eligibility: '2026 Batch B.E / B.Tech (CGPA 7.5+)',
       prize_or_perk: 'PayPal Chennai / Bengaluru SDE-1 Fast-Track + MacBook Air',
-      event_start: '2026-12-14T09:00:00Z',
-      event_end: '2026-12-14T18:00:00Z',
-      registration_deadline: '2026-12-11T23:59:59Z',
+      event_start: paypalEventStart,
+      event_end: paypalEventEnd,
+      registration_deadline: paypalDeadline,
       timezone: 'Asia/Kolkata',
       event_mode: 'online',
       contest_rating_type: 'Unknown',
