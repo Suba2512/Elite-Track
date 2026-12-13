@@ -26,7 +26,11 @@ import { BatchLeaderboardView } from '../common/BatchLeaderboardView';
 import { BatchScopeBar } from '../common/BatchScopeBar';
 import { CodingActivityHeatmap } from '../common/CodingActivityHeatmap';
 import { api } from '../../utils/apiClient';
-import { isDirectPublishContest, isOpportunityExpired } from '../../utils/opportunitySync';
+import {
+  getExactOpportunityUrl,
+  isFacultyReviewableOpportunity,
+  isOpportunityExpired,
+} from '../../utils/opportunitySync';
 import {
   createMentorDirective,
   fetchPendingAchievements,
@@ -199,9 +203,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
       s.rollNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.department.toLowerCase().includes(searchTerm.toLowerCase())
   );
-  const facultyReviewOpportunities = opportunities.filter(
-    (opp) => !isDirectPublishContest(opp) && !isOpportunityExpired(opp)
-  );
+  const facultyReviewOpportunities = opportunities.filter(isFacultyReviewableOpportunity);
 
   const handleCreateDirective = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -754,6 +756,17 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                         <strong className="text-xs text-slate-900 dark:text-white">{opp.title}</strong>
                       </div>
                       <p className="text-[11px] text-slate-500">{opp.company} · Deadline: {opp.deadline}</p>
+                      {getExactOpportunityUrl(opp) && (
+                        <a
+                          href={getExactOpportunityUrl(opp)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                        >
+                          Open exact event link
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">

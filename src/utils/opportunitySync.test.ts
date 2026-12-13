@@ -4,6 +4,7 @@ import { Opportunity } from '../types';
 import {
   computeOpportunityDaysLeft,
   isDirectPublishContest,
+  isFacultyReviewableOpportunity,
   isOpportunityExpired,
   loadUnifiedOpportunities,
   normalizeOpportunityUrl,
@@ -43,6 +44,27 @@ test('direct platform contests bypass faculty opportunity review without changin
 
   assert.equal(isDirectPublishContest(makeOpp({ category: 'Hackathon', source: 'Codeforces' })), false);
   assert.equal(isDirectPublishContest(makeOpp({ category: 'Contest', source: 'Unstop' })), false);
+});
+
+test('faculty review only includes live opportunities with exact event links', () => {
+  const exactEvent = makeOpp({
+    id: 'opp-exact',
+    officialEventUrl: 'https://unstop.com/hackathons/nec-ai-challenge',
+  });
+  const genericPortal = makeOpp({
+    id: 'opp-generic',
+    officialEventUrl: 'https://unstop.com',
+    registrationUrl: 'https://unstop.com',
+  });
+  const expiredExactEvent = makeOpp({
+    id: 'opp-expired',
+    officialEventUrl: 'https://devpost.com/software/nec-ai-challenge',
+    deadline: 'Dec 01, 2026',
+  });
+
+  assert.equal(isFacultyReviewableOpportunity(exactEvent), true);
+  assert.equal(isFacultyReviewableOpportunity(genericPortal), false);
+  assert.equal(isFacultyReviewableOpportunity(expiredExactEvent), false);
 });
 
 test('loadUnifiedOpportunities returns Obj3 opportunities when Supabase table is empty', async () => {

@@ -61,6 +61,60 @@ export function isDirectPublishContest(opportunity: Pick<Opportunity, 'category'
     DIRECT_PUBLISH_CONTEST_PLATFORMS.has(opportunity.source.trim().toLowerCase());
 }
 
+const GENERIC_EVENT_PATHS = new Set([
+  '/',
+  '/home',
+  '/contest',
+  '/contests',
+  '/event',
+  '/events',
+  '/hackathon',
+  '/hackathons',
+  '/opportunities',
+  '/jobs',
+  '/careers',
+  '/internships',
+]);
+
+/**
+ * Returns a safe, exact event URL. Root pages and generic listing routes are excluded
+ * so faculty never approve a portal homepage as a specific opportunity.
+ */
+export function getExactOpportunityUrl(opportunity: Opportunity): string {
+  const candidates = [
+    opportunity.officialEventUrl,
+    opportunity.registrationUrl,
+    opportunity.sourceListingUrl,
+  ];
+
+  for (const candidate of candidates) {
+    const raw = String(candidate || '').trim();
+    if (!raw || raw === '#') continue;
+
+    try {
+      const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+      if (!['http:', 'https:'].includes(parsed.protocol)) continue;
+      if (!parsed.hostname.includes('.') || parsed.username || parsed.password) continue;
+
+      const path = parsed.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+      if (GENERIC_EVENT_PATHS.has(path)) continue;
+      return parsed.toString();
+    } catch {
+      continue;
+    }
+  }
+
+  return '';
+}
+
+export function isFacultyReviewableOpportunity(opportunity: Opportunity): boolean {
+  return (
+    !isDirectPublishContest(opportunity) &&
+    !isOpportunityExpired(opportunity) &&
+    Boolean(getExactOpportunityUrl(opportunity))
+  );
+}
+
 /**
  * Parses an opportunity cutoff date/timestamp into epoch ms.
  * Date-only display strings (without time/timezone) resolve to 23:59:59.999 of that day
