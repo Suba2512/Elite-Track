@@ -1100,7 +1100,7 @@ export default function App() {
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-400 hidden sm:block cursor-default select-none">
-                  National Engineering College · Placement & Coding Development
+                  National Engineering College · Elite Squad
                 </p>
               </div>
             </div>

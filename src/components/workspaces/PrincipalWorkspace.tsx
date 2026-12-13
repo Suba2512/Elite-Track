@@ -253,14 +253,14 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0A0A0E] text-amber-400 border border-amber-500/30">
-              Institutional Governance · Office of the {executiveTitle}
+              NEC Elite Squad · {executiveTitle}
             </span>
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">National Engineering College</span>
           </div>
           <div className="flex items-center gap-2 mt-1">
             <h1 className="text-xl sm:text-2xl font-bold font-serif-display text-slate-900 dark:text-white">
-              Executive Performance & Placement Dashboard
+              Executive Elite Squad Dashboard
             </h1>
             {onEditProfile && (
               <button

@@ -272,7 +272,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              Placement Faculty Workspace
+              Elite Squad Faculty
             </span>
             {mentorDept && !/^(research\s*&?\s*development|dean|none|general)$/i.test(mentorDept.trim()) && (
               <>

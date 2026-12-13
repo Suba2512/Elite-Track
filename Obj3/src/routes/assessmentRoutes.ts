@@ -128,9 +128,27 @@ async function defaultScreenshotExtractor(params: {
     },
   });
 
-  const text = (response as any)?.text || '';
-  if (!text) return [];
-  const parsed = JSON.parse(text);
+  const rawText =
+    typeof (response as any)?.text === 'function'
+      ? (response as any).text()
+      : (response as any)?.text ||
+        (response as any)?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || '').join('') ||
+        '';
+  const cleanedText = String(rawText)
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleanedText) return [];
+
+  let parsed: any;
+  try {
+    parsed = JSON.parse(cleanedText);
+  } catch {
+    const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return [];
+    parsed = JSON.parse(jsonMatch[0]);
+  }
   const rawList = Array.isArray(parsed?.rows) ? parsed.rows : Array.isArray(parsed) ? parsed : [];
 
   return rawList
@@ -308,9 +326,20 @@ export function createAssessmentRouter(deps?: {
           count: rows.length,
         });
       } catch (err: any) {
+        console.error('[AssessmentScreenshot] Extraction failed:', err);
+        const rawMsg = String(err?.message || '').toLowerCase();
+        let friendlyMessage =
+          'Could not read scores from this screenshot. Try cropping closely to the score table, or use Copy-Paste Mode instead.';
+        if (rawMsg.includes('429') || rawMsg.includes('quota') || rawMsg.includes('rate')) {
+          friendlyMessage =
+            'Screenshot reading is temporarily busy. Please wait a moment and try again, or use Copy-Paste Mode.';
+        } else if (rawMsg.includes('api key') || rawMsg.includes('401') || rawMsg.includes('403')) {
+          friendlyMessage =
+            'Screenshot reading is not available right now. Please use Copy-Paste Mode or Excel/CSV upload.';
+        }
         res.status(502).json({
           error: 'SCREENSHOT_EXTRACT_FAILED',
-          message: err?.message || 'Unable to read rows from screenshot. Try cropping closely to the score table or use Copy-Paste Mode.',
+          message: friendlyMessage,
         });
       }
     }

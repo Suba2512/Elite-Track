@@ -142,7 +142,7 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <BrandLogo variant="symbol" size="xs" className="h-5 w-auto" />
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              {isGeneralOversight ? 'Elite Squad Overview' : 'Department Governance & Academic Head'}
+              {isGeneralOversight ? 'Elite Squad Overview' : `NEC Elite Squad · ${department}`}
             </span>
             {!isGeneralOversight && (
               <>
@@ -167,10 +167,10 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
             )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {isGeneralOversight ? 'Coordinator:' : 'Head of Department:'} <strong>{hodName}</strong>.{' '}
+            {isGeneralOversight ? 'Elite Squad:' : 'Head of Department:'} <strong>{hodName}</strong>.{' '}
             {isGeneralOversight
-              ? 'Monitoring cross-department student performance, faculty milestones, and placement prep.'
-              : 'Monitoring branch-wide student performance, faculty milestones, and placement prep.'}
+              ? 'Cross-department coding pulse and Elite Squad readiness.'
+              : 'Branch coding pulse and Elite Squad readiness.'}
           </p>
         </div>
 
