@@ -576,6 +576,24 @@ export default function App() {
 
   const [isRoleSwitcherOpen, setIsRoleSwitcherOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isRoleSwitcherOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-role-switcher]')) return;
+      setIsRoleSwitcherOpen(false);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsRoleSwitcherOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isRoleSwitcherOpen]);
+
   const handleSwitchPreviewRole = async (
     targetRole: UserRole,
     targetDept: string = 'CSE',
@@ -1052,6 +1070,7 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  data-role-switcher
                   onClick={() => setIsRoleSwitcherOpen((prev) => !prev)}
                   className="px-2.5 py-1 rounded-lg bg-black/20 hover:bg-black/35 text-slate-950 font-bold text-[11px] transition-colors cursor-pointer"
                 >
@@ -1213,7 +1232,10 @@ export default function App() {
 
                   {/* Dropdown Menu */}
                   {isRoleSwitcherOpen && (
-                    <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#0A0A0E] border border-amber-500/40 shadow-2xl p-3 z-50 animate-in fade-in-50 backdrop-blur-2xl space-y-1">
+                    <div
+                      data-role-switcher
+                      className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#0A0A0E] border border-amber-500/40 shadow-2xl p-3 z-50 animate-in fade-in-50 backdrop-blur-2xl space-y-1"
+                    >
                       <div className="px-3 py-2 border-b border-white/10 mb-2 flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 font-mono">
                           Institutional Role Switcher

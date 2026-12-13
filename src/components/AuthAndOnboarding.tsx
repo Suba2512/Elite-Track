@@ -16,6 +16,7 @@ import {
 import { NoCtrlVLoginScene } from './auth/NoCtrlVLoginScene';
 import { BookOnboardingScene } from './auth/BookOnboardingScene';
 import { BrandLogo } from './common/BrandLogo';
+import { triggerParticleFeedback } from './common/UxEnhancements';
 
 interface AuthAndOnboardingProps {
   screen: Exclude<AuthScreen, 'authenticated'>;
@@ -366,6 +367,7 @@ export const AuthAndOnboarding: React.FC<AuthAndOnboardingProps> = ({
       localStorage.removeItem('elite_track_draft_gh');
     }
 
+    triggerParticleFeedback();
     onTriggerToast('success', 'Profile Initialized', 'Welcome to your placement preparation workspace.');
     onNavigateAuth('authenticated');
   };

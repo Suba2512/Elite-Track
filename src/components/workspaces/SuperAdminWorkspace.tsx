@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { HoldToConfirmButton } from '../common/UxEnhancements';
 import {
   Activity,
   AlertTriangle,
@@ -866,14 +867,13 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
                       </p>
                     </div>
                     {a.role !== 'super_admin' && (
-                      <button
-                        type="button"
-                        onClick={() => handleRevokeApproval(a.email)}
+                      <HoldToConfirmButton
+                        onConfirm={() => handleRevokeApproval(a.email)}
                         className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                        title="Revoke allowlist entry"
+                        title="Hold to revoke allowlist entry"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </HoldToConfirmButton>
                     )}
                   </div>
                 ))}

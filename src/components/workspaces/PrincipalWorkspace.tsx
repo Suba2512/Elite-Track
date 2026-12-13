@@ -354,45 +354,45 @@ export const PrincipalWorkspace: React.FC<PrincipalWorkspaceProps> = ({
       {/* Tab 1: Institution Overview */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          {/* Executive Stat Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          {/* Executive Metrics Strip */}
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+            <div className="px-6 py-5">
               <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold">Total Tracked Students</span>
+                <span className="text-xs font-medium tracking-wide">Total Tracked Students</span>
                 <Users className="w-4 h-4 text-blue-600" />
               </div>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white">{totalStudents}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Across 3 Autonomous Departments (CSE, IT, AI&DS)</p>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white">{totalStudents}</p>
+              <p className="text-[11px] text-slate-500 mt-1">CSE, IT, AI&DS departments</p>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="px-6 py-5">
               <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold">Cumulative Problems Solved</span>
+                <span className="text-xs font-medium tracking-wide">Cumulative Problems Solved</span>
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
               </div>
-              <p className="text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
+              <p className="text-3xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {totalSolvedInstitution.toLocaleString()}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">Avg {avgSolvedInstitution} problems per student</p>
+              <p className="text-[11px] text-slate-500 mt-1">Avg {avgSolvedInstitution} per student</p>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="px-6 py-5">
               <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold">Placement Ready (Tier 1)</span>
+                <span className="text-xs font-medium tracking-wide">Placement Ready (Tier 1)</span>
                 <Award className="w-4 h-4 text-amber-600" />
               </div>
-              <p className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">{totalPlacementReady}</p>
+              <p className="text-3xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">{totalPlacementReady}</p>
               <p className="text-[11px] text-slate-500 mt-1">
-                {totalStudents > 0 ? Math.round((totalPlacementReady / totalStudents) * 100) : 0}% batch readiness (300+ Solves)
+                {totalStudents > 0 ? Math.round((totalPlacementReady / totalStudents) * 100) : 0}% readiness (300+ solves)
               </p>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="px-6 py-5">
               <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold">Institutional Directives</span>
+                <span className="text-xs font-medium tracking-wide">Institutional Directives</span>
                 <Clock className="w-4 h-4 text-purple-600" />
               </div>
-              <p className="text-2xl font-bold font-mono text-purple-700 dark:text-purple-400">{commands.length}</p>
+              <p className="text-3xl font-bold font-mono tabular-nums text-purple-700 dark:text-purple-400">{commands.length}</p>
               <p className="text-[11px] text-slate-500 mt-1">Active milestone mandates</p>
             </div>
           </div>

@@ -233,37 +233,37 @@ export const HodWorkspace: React.FC<HodWorkspaceProps> = ({
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Department Strength</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Department Strength</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {deptStudents.length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Registered candidates</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Registered candidates</span>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Branch Problems Solved</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Branch Problems Solved</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {totalDeptSolved}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Aggregated solves</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Aggregated solves</span>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Average Solves / Student</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Average Solves / Student</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {avgSolvedPerStudent}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Performance index</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Performance index</span>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Active Directives</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Active Directives</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {deptCommands.length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Assigned milestones</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Assigned milestones</span>
             </div>
           </div>
 

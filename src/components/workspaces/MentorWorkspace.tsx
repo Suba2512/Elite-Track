@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { HoldToConfirmButton } from '../common/UxEnhancements';
 import {
   Users,
   CheckCircle2,
@@ -367,47 +368,47 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
       {/* TAB 1: OVERVIEW DASHBOARD */}
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
-          {/* Metrics Overview Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Registered Students</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+          {/* Editorial Metrics Strip (replaces repetitive individual cards while preserving exact color tokens) */}
+          <div className="bg-white dark:bg-[#0E2033] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Registered Students</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {scopedStudents.length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">
+              <span className="text-[11px] text-slate-400 mt-1 block">
                 {selectedBatch === 'All' ? 'All active batches' : `Batch ${selectedBatch}`}
               </span>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Active Directives</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Active Directives</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {commands.length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Milestones assigned</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Milestones assigned</span>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Total Problems Solved</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Total Problems Solved</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {scopedStudents.reduce((acc, s) => acc + (s.totalSolved || 0), 0)}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Verified across platforms</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Verified across platforms</span>
             </div>
 
-            <div className="bg-white dark:bg-[#0E2033] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-semibold text-slate-500">Approved Opportunities</span>
-              <p className="text-2xl font-bold font-mono text-[#0A192F] dark:text-white mt-1">
+            <div className="px-6 py-5">
+              <span className="text-xs font-medium tracking-wide text-slate-500">Approved Opportunities</span>
+              <p className="text-3xl font-bold font-mono tabular-nums text-[#0A192F] dark:text-white mt-1.5">
                 {opportunities.filter((o) => o.pipelineStage === 'Approved' && !isOpportunityExpired(o)).length}
               </p>
-              <span className="text-[11px] text-slate-400 mt-0.5 block">Upcoming & live for students</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">Upcoming & live for students</span>
             </div>
           </div>
 
           {/* Recent Directives Table */}
           <div className="bg-white dark:bg-[#0E2033] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold font-serif-display text-[#0A192F] dark:text-white">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h2 className="text-lg font-bold font-serif-display text-[#0A192F] dark:text-white">
                 Active Placement Directives
               </h2>
               <button
@@ -444,7 +445,7 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <span className="text-xs font-mono tabular-nums font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                         {cmd.studentReplies.filter((r) => r.status === 'Done').length} Completed
                       </span>
                     </div>
@@ -781,14 +782,14 @@ export const MentorWorkspace: React.FC<MentorWorkspaceProps> = ({
                         </button>
                       )}
                       {opp.pipelineStage !== 'Rejected' && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpportunityDecision(opp, 'rejected')}
+                        <HoldToConfirmButton
+                          onConfirm={() => handleOpportunityDecision(opp, 'rejected')}
                           className="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold text-xs inline-flex items-center gap-1"
+                          title="Hold to reject opportunity"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           <span>Reject</span>
-                        </button>
+                        </HoldToConfirmButton>
                       )}
                       <button
                         type="button"
