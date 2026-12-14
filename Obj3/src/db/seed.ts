@@ -14,6 +14,14 @@ export function runSeeds(options: { includeDemoData?: boolean } = {}): void {
       integration_status: 'Active',
     },
     {
+      id: 'src-unstop',
+      name: 'Unstop',
+      source_type: 'hackathon',
+      base_url: 'https://unstop.com',
+      enabled: 1,
+      integration_status: 'Active',
+    },
+    {
       id: 'src-mycareernet',
       name: 'MyCareernet',
       source_type: 'hackathon',

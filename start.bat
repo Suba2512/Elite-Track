@@ -3,7 +3,7 @@ title Elite Track — National Engineering College (Autonomous)
 color 0B
 
 echo =======================================================================
-echo   ELITE TRACK — INSTITUTIONAL PERFORMANCE & PLACEMENT SYSTEM
+echo   ELITE TRACK - INSTITUTIONAL PERFORMANCE AND ELITE SQUAD SYSTEM
 echo   National Engineering College (Autonomous), Kovilpatti
 echo =======================================================================
 echo.
@@ -12,7 +12,7 @@ echo.
 where node >nul 2>nul
 if %errorlevel% neq 0 (
     echo [ERROR] Node.js is not installed or not in your system PATH!
-    echo Please download and install Node.js (LTS) from https://nodejs.org/
+    echo Please download and install Node.js LTS from https://nodejs.org/
     echo.
     pause
     exit /b 1
@@ -38,11 +38,11 @@ if exist "Obj3\" (
         popd
     )
 
-    echo [1/2] Starting Elite Track Backend Engine (Port 5000)...
-    start "Elite Track Backend Engine" cmd /k "cd /d \"%~dp0Obj3\" && echo [Backend Service Active on Port 5000] && npm run dev"
+    echo [1/2] Starting Elite Track Backend Engine on Port 5000...
+    start "Elite Track Backend Engine" /D "%~dp0Obj3" cmd /k "echo [Backend Service Active on Port 5000] && npm run dev"
 )
 
-echo [2/2] Starting Frontend Application (Port 3000)...
+echo [2/2] Starting Frontend Application on Port 3000...
 timeout /t 2 /nobreak >nul
 
 :: 4. Automatically open user's default browser to Elite Track

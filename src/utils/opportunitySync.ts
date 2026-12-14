@@ -76,9 +76,27 @@ const GENERIC_EVENT_PATHS = new Set([
   '/internships',
 ]);
 
+const ROOT_PORTAL_HOSTS = new Set([
+  'devpost.com',
+  'www.devpost.com',
+  'unstop.com',
+  'www.unstop.com',
+  'codeforces.com',
+  'www.codeforces.com',
+  'leetcode.com',
+  'www.leetcode.com',
+  'codechef.com',
+  'www.codechef.com',
+  'codegalatta.com',
+  'www.codegalatta.com',
+  'hackerrank.com',
+  'www.hackerrank.com',
+]);
+
 /**
- * Returns a safe, exact event URL. Root pages and generic listing routes are excluded
- * so faculty never approve a portal homepage as a specific opportunity.
+ * Returns a safe, exact event URL. Root portal homepages and generic listing routes are excluded
+ * so faculty never approve a portal homepage as a specific opportunity, while event subdomains
+ * (such as <event>.devpost.com/) are preserved.
  */
 export function getExactOpportunityUrl(opportunity: Opportunity): string {
   const candidates = [
@@ -96,8 +114,10 @@ export function getExactOpportunityUrl(opportunity: Opportunity): string {
       if (!['http:', 'https:'].includes(parsed.protocol)) continue;
       if (!parsed.hostname.includes('.') || parsed.username || parsed.password) continue;
 
+      const host = parsed.hostname.toLowerCase();
       const path = parsed.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-      if (GENERIC_EVENT_PATHS.has(path)) continue;
+      if (path === '/' && ROOT_PORTAL_HOSTS.has(host)) continue;
+      if (path !== '/' && GENERIC_EVENT_PATHS.has(path)) continue;
       return parsed.toString();
     } catch {
       continue;

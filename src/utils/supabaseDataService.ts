@@ -5,6 +5,7 @@
  */
 
 import { supabase } from './supabaseClient';
+import { api } from './apiClient';
 import {
   StudentRecord,
   CodingPlatformProfile,
@@ -1029,34 +1030,58 @@ export async function fetchLiveOpportunitiesDetailed(
   role: UserRole,
   _studentId?: string
 ): Promise<{ opportunities: Opportunity[]; error: string | null }> {
-  if (!supabase) return { opportunities: [], error: null };
+  const now = Date.now();
+  let supaOpps: Opportunity[] = [];
+  let supaError: string | null = null;
 
-  try {
-    let query = supabase.from('opportunities').select('*');
+  if (supabase) {
+    try {
+      let query = supabase.from('opportunities').select('*');
 
-    // Students strictly only see Approved opportunities
-    if (role === 'student') {
-      query = query.eq('status', 'approved');
+      // Students strictly only see Approved opportunities
+      if (role === 'student') {
+        query = query.eq('status', 'approved');
+      }
+
+      const { data: rows, error } = await query.order('registration_deadline', { ascending: true });
+      if (error) {
+        supaError = `Supabase opportunities error: ${error.message}`;
+      } else if (rows && rows.length > 0) {
+        supaOpps = rows.map((r: any) => mapSupabaseOpportunityRecord(r, now));
+      }
+    } catch (err: any) {
+      console.warn('[supabaseDataService] Error fetching opportunities:', err);
+      supaError = err?.message || 'Failed to query Supabase opportunities.';
     }
-
-    const { data: rows, error } = await query.order('registration_deadline', { ascending: true });
-
-    if (error) {
-      return { opportunities: [], error: `Supabase opportunities error: ${error.message}` };
-    }
-    if (!rows || rows.length === 0) {
-      return { opportunities: [], error: null };
-    }
-
-    const now = Date.now();
-    return {
-      opportunities: rows.map((r: any) => mapSupabaseOpportunityRecord(r, now)),
-      error: null,
-    };
-  } catch (err: any) {
-    console.warn('[supabaseDataService] Error fetching opportunities:', err);
-    return { opportunities: [], error: err?.message || 'Failed to query Supabase opportunities.' };
   }
+
+  let backendOpps: Opportunity[] = [];
+  try {
+    const res = await api.getOpportunities(role);
+    if (Array.isArray(res)) {
+      backendOpps = res.filter((o: Opportunity) =>
+        role === 'student' ? o.pipelineStage === 'Approved' : true
+      );
+    }
+  } catch (err) {
+    console.warn('[supabaseDataService] Obj3 opportunities fetch skipped:', err);
+  }
+
+  // Merge without duplicates (Supabase institutional store + Obj3 discovery store)
+  const seenKeys = new Set<string>();
+  const merged: Opportunity[] = [];
+  for (const opp of [...supaOpps, ...backendOpps]) {
+    const key = `${String(opp.title || '').trim().toLowerCase()}::${String(opp.source || '').trim().toLowerCase()}`;
+    if (!opp.id || seenKeys.has(opp.id) || (key !== '::' && seenKeys.has(key))) continue;
+    seenKeys.add(opp.id);
+    if (key !== '::') seenKeys.add(key);
+    merged.push(opp);
+  }
+
+  return {
+    opportunities: merged,
+    error: merged.length > 0 ? null : supaError,
+  };
 }
 
 /**

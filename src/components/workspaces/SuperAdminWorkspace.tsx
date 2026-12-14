@@ -1182,24 +1182,7 @@ export const SuperAdminWorkspace: React.FC<SuperAdminWorkspaceProps> = ({
                             Verify
                           </button>
                         )}
-                        {o.approval_status !== 'Approved' && o.event_status !== 'Expired' && (
-                          <button
-                            type="button"
-                            onClick={() => handleOppStage(o.id, 'Approved')}
-                            className="px-2 py-1 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[10px] font-bold cursor-pointer"
-                          >
-                            Approve
-                          </button>
-                        )}
-                        {o.approval_status !== 'Rejected' && (
-                          <button
-                            type="button"
-                            onClick={() => handleOppStage(o.id, 'Rejected')}
-                            className="px-2 py-1 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[10px] font-bold cursor-pointer"
-                          >
-                            Reject
-                          </button>
-                        )}
+                        <span className="text-[10px] text-slate-400">Faculty-managed</span>
                       </td>
                     </tr>
                   ))}

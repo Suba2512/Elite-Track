@@ -15,6 +15,7 @@ import { CodeGalattaAdapter } from './CodeGalattaAdapter.js';
 import { DevpostAdapter } from './DevpostAdapter.js';
 import { LeetCodeAdapter } from './LeetCodeAdapter.js';
 import { MyCareernetAdapter } from './MyCareernetAdapter.js';
+import { UnstopAdapter } from './UnstopAdapter.js';
 import { SourceAdapter, SourceFetchResult } from './SourceAdapter.js';
 
 export interface DiscoveryExecutionSummary {
@@ -33,6 +34,7 @@ export class DiscoveryEngine {
 
   constructor() {
     this.registerAdapter(new DevpostAdapter());
+    this.registerAdapter(new UnstopAdapter());
     this.registerAdapter(new MyCareernetAdapter());
     this.registerAdapter(new CodeforcesAdapter());
     this.registerAdapter(new CodeChefAdapter());

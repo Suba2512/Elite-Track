@@ -54,7 +54,7 @@ opportunityRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Respons
 
     // Enforce upcoming-only across ALL roles by default so historical/finished events stay hidden
     if (includeExpired !== 'true' && includeExpired !== '1') {
-      sql += " AND event_status NOT IN ('Expired', 'Completed', 'Cancelled') AND datetime(registration_deadline) >= datetime(?) AND (event_end IS NULL OR datetime(event_end) >= datetime(?))";
+      sql += " AND event_status NOT IN ('Expired', 'Completed', 'Cancelled') AND (registration_deadline IS NULL OR datetime(registration_deadline) >= datetime(?)) AND (event_end IS NULL OR datetime(event_end) >= datetime(?))";
       params.push(nowIso, nowIso);
     }
 
