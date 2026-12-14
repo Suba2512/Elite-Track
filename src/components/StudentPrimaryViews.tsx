@@ -1808,7 +1808,7 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
         </section>
       </div>
 
-      {/* LeetCode-Style 12-Month & Month-Wise Activity Heatmap + Effort Split */}
+      {/* LeetCode-Style 12-Month & Month-Wise Activity Heatmap */}
       <div className="space-y-6">
         <CodingActivityHeatmap
           student={student}
@@ -1819,57 +1819,6 @@ export const StudentPrimaryViews: React.FC<StudentPrimaryViewsProps> = ({
             })
           }
         />
-
-        {/* Contests vs Hackathons vs Practice Split */}
-        <section className="glass-card rounded-[26px] p-6 space-y-4">
-          <div>
-            <h2 className="text-lg font-bold font-serif-display">
-              Preparation Split
-            </h2>
-            <p className="text-xs text-[#5C7C89]">
-              Recorded distribution across solved problems, contests, and hackathons
-            </p>
-          </div>
-
-          {(() => {
-            const pCount = totalSolved;
-            const cCount = student.contestsCount || 0;
-            const hCount = student.hackathonsCount || 0;
-            const denom = Math.max(pCount + cCount + hCount, 1);
-            const hasAny = pCount + cCount + hCount > 0;
-            const pPct = hasAny ? Math.round((pCount / denom) * 100) : 0;
-            const cPct = hasAny ? Math.round((cCount / denom) * 100) : 0;
-            const hPct = hasAny ? Math.max(0, 100 - pPct - cPct) : 0;
-            return (
-              <>
-                <div className="w-full h-4 rounded-full overflow-hidden flex bg-[#E8D8C3]/60 dark:bg-white/10">
-                  {hasAny && (
-                    <>
-                      <div className="bg-[#1F4959] h-full" style={{ width: `${pPct}%` }} title={`Problems ${pPct}%`} />
-                      <div className="bg-[#C9825B] h-full" style={{ width: `${cPct}%` }} title={`Contests ${cPct}%`} />
-                      <div className="bg-[#D9A441] h-full" style={{ width: `${hPct}%` }} title={`Hackathons ${hPct}%`} />
-                    </>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
-                    <p className="font-mono-num font-bold text-base text-[#1F4959] dark:text-[#CFE0E3]">{pCount}</p>
-                    <p className="text-[#5C7C89]">Solved ({pPct}%)</p>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
-                    <p className="font-mono-num font-bold text-base text-[#C9825B]">{cCount}</p>
-                    <p className="text-[#5C7C89]">Contests ({cPct}%)</p>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/55 dark:bg-white/5 border border-[#1F4959]/10">
-                    <p className="font-mono-num font-bold text-base text-[#D9A441]">{hCount}</p>
-                    <p className="text-[#5C7C89]">Hackathons ({hPct}%)</p>
-                  </div>
-                </div>
-              </>
-            );
-          })()}
-        </section>
       </div>
     </div>
   );
